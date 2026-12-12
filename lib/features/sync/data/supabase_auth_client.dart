@@ -137,6 +137,7 @@ class IoSupabaseAuthTransport implements SupabaseAuthTransport {
       const Duration(seconds: 20),
     );
     headers.forEach(request.headers.set);
+    request.followRedirects = false;
     request.headers.contentType = ContentType.json;
     request.write(body);
     final response = await request.close().timeout(
@@ -168,6 +169,7 @@ class IoSupabaseAuthTransport implements SupabaseAuthTransport {
       const Duration(seconds: 20),
     );
     headers.forEach(request.headers.set);
+    request.followRedirects = false;
     final response = await request.close().timeout(
       const Duration(seconds: 20),
     );
