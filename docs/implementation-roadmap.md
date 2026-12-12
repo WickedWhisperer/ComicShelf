@@ -290,7 +290,7 @@ The source engine keeps OPDS/manifest providers portable and separate from local
 **Branch:** feat/metadata-connectors  
 **Base:** feat/android-source-runtime (stacked on PR 9)  
 **Milestone:** 6  
-**Status:** Implementation slice complete; CI and live-provider/device validation are the release gate. PR 9 remains open and must pass its Android build before the stack is merged.
+**Status:** Implementation slice complete; push-triggered CI passed (format, analyze, 87 tests and Android debug APK). A duplicate PR-event run is being retried after transient Maven Central HTTP 429. Live-provider/device validation remains outstanding. PR 9 remains open and must be merged before this stack.
 
 ### Implementation record
 
