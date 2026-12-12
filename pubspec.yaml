@@ -14,6 +14,11 @@ dependencies:
   flutter_riverpod: ^3.5.0
   go_router: ^18.2.0
   drift: ^2.36.0
+  archive: ^4.7.1
+  crypto: ^3.0.8
+  image: ^4.13.1
+  path_provider: ^2.1.6
+  xml: ^7.2.0
 
 dev_dependencies:
   flutter_test:
