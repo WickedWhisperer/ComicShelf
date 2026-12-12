@@ -5,50 +5,6 @@ import '../domain/comic_info_metadata.dart';
 class ComicInfoParser {
   static const int maximumXmlBytes = 1024 * 1024;
 
-  static const Set<String> _knownFields = {
-    'Title',
-    'Series',
-    'Number',
-    'Count',
-    'Volume',
-    'AlternateSeries',
-    'AlternateNumber',
-    'AlternateCount',
-    'Summary',
-    'Notes',
-    'Year',
-    'Month',
-    'Day',
-    'Writer',
-    'Penciller',
-    'Inker',
-    'Colorist',
-    'Letterer',
-    'CoverArtist',
-    'Editor',
-    'Translator',
-    'Publisher',
-    'Imprint',
-    'Genre',
-    'Web',
-    'PageCount',
-    'LanguageISO',
-    'Format',
-    'BlackAndWhite',
-    'Manga',
-    'Characters',
-    'Teams',
-    'Locations',
-    'MainCharacterOrTeam',
-    'ScanInformation',
-    'StoryArc',
-    'StoryArcNumber',
-    'SeriesGroup',
-    'AgeRating',
-    'CommunityRating',
-    'GTIN',
-    'Tags',
-  };
 
   ComicInfoParseResult parse(String xml) {
     if (xml.length > maximumXmlBytes) {
@@ -85,9 +41,10 @@ class ComicInfoParser {
       }
 
       final pages = <ComicInfoPage>[];
-      final pagesElement = root.childElements
-          .where((element) => element.name.local == 'Pages')
-          .firstOrNull;
+      final pagesElements = root.childElements.where(
+        (element) => element.name.local == 'Pages',
+      );
+      final pagesElement = pagesElements.isEmpty ? null : pagesElements.first;
       if (pagesElement != null) {
         for (final page in pagesElement.childElements) {
           if (page.name.local != 'Page') continue;
