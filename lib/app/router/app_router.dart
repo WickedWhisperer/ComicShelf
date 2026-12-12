@@ -5,6 +5,7 @@ import '../../features/library/presentation/library_screen.dart';
 import '../../features/library/presentation/comic_detail_screen.dart';
 import '../../features/catalogue/presentation/catalogue_screen.dart';
 import '../../features/reader/presentation/reader_screen.dart';
+import '../../features/reading_orders/presentation/reading_lists_screen.dart';
 import '../shell/app_shell.dart';
 
 final GoRouter appRouter = GoRouter(
@@ -64,6 +65,10 @@ final GoRouter appRouter = GoRouter(
           ],
         ),
       ],
+    ),
+    GoRoute(
+      path: '/reading-lists',
+      builder: (context, state) => const ReadingListsScreen(),
     ),
     GoRoute(
       path: '/reader/:comicId',
