@@ -328,6 +328,7 @@ class _ReadingListDetailScreenState
 
   Future<void> _addCatalogueIssue() async {
     final db = await ref.read(comicShelfDatabaseProvider.future);
+    if (!mounted) return;
     final search = TextEditingController();
     var results = db.searchCatalogueSeries('');
     final selectedSeries = await showDialog<ComicSeries>(
