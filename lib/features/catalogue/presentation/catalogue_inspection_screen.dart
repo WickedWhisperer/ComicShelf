@@ -178,25 +178,25 @@ class _CatalogueInspectionScreenState
           controller: _tabs,
           tabs: const [
             Tab(text: 'Creators', icon: Icon(Icons.people_outline)),
-            Tab(text: 'Metadata sources', icon: Icon(Icons.fact_check_outlined)),
+            Tab(
+              text: 'Metadata sources',
+              icon: Icon(Icons.fact_check_outlined),
+            ),
           ],
         ),
       ),
       body: TabBarView(
         controller: _tabs,
-        children: [
-          _buildCreators(),
-          _buildProvenance(),
-        ],
+        children: [_buildCreators(), _buildProvenance()],
       ),
     );
   }
 
   Widget _buildCreators() {
     return FutureBuilder<List<Creator>>(
-      future: ref.watch(comicShelfDatabaseProvider.future).then(
-        (database) => database.searchCreators(_query),
-      ),
+      future: ref
+          .watch(comicShelfDatabaseProvider.future)
+          .then((database) => database.searchCreators(_query)),
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const Center(child: CircularProgressIndicator());
@@ -264,9 +264,9 @@ class _CatalogueInspectionScreenState
 
   Widget _buildProvenance() {
     return FutureBuilder<List<Map<String, Object?>>>(
-      future: ref.watch(comicShelfDatabaseProvider.future).then(
-        (database) => database.getMetadataProvenance(),
-      ),
+      future: ref
+          .watch(comicShelfDatabaseProvider.future)
+          .then((database) => database.getMetadataProvenance()),
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const Center(child: CircularProgressIndicator());
