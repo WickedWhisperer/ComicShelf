@@ -80,7 +80,7 @@ class ExtensionPackageInspector(private val context: Context) {
             val extensionName = metadata?.getString(EXTENSION_NAME_KEY)
                 ?.takeIf { it.isNotBlank() } ?: appLabel ?: info.packageName
 
-            return mapOf(
+            return mapOf<String, Any?>(
                 "packageName" to info.packageName,
                 "name" to extensionName,
                 "versionName" to info.versionName,
