@@ -48,7 +48,7 @@ void main() {
 
     expect(
       () => SyncEvent.fromJson(const {
-        'eventId': 'event',
+        'eventId': '33333333-3333-4333-8333-333333333333',
         'deviceId': '44444444-4444-4444-8444-444444444444',
         'entityType': 'bookmark',
         'entityId': 'bookmark',
