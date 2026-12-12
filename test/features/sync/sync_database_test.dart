@@ -1,0 +1,138 @@
+import 'package:comic_shelf/features/library/data/comic_shelf_database.dart';
+import 'package:comic_shelf/features/sync/data/sync_database_extension.dart';
+import 'package:comic_shelf/features/sync/domain/sync_event.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  late ComicShelfDatabase database;
+
+  setUp(() {
+    database = ComicShelfDatabase(NativeDatabase.memory());
+  });
+
+  tearDown(() async {
+    await database.close();
+  });
+
+  SyncEvent event({
+    String id = 'event-1',
+    DateTime? createdAt,
+  }) => SyncEvent(
+    eventId: id,
+    deviceId: 'device-1',
+    entityType: 'bookmark',
+    entityId: 'bookmark-1',
+    operation: SyncOperation.upsert,
+    payload: const {'pageIndex': 4, 'label': 'Resume here'},
+    createdAt: createdAt ?? DateTime.utc(2026, 12, 12, 10),
+    schemaVersion: 1,
+  );
+
+  test('creates and persists one installation device identity', () async {
+    final first = await database.getOrCreateSyncDeviceId();
+    final second = await database.getOrCreateSyncDeviceId();
+
+    expect(first, matches(RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+    )));
+    expect(second, first);
+  });
+
+  test('outbox events are idempotent and acknowledged events leave the queue', () async {
+    await database.enqueueSyncEvent(event());
+    await database.enqueueSyncEvent(event());
+
+    var pending = await database.getPendingSyncEvents(
+      now: DateTime.utc(2026, 12, 13),
+    );
+    expect(pending, hasLength(1));
+    expect(pending.single.event.payload['pageIndex'], 4);
+
+    await database.acknowledgeSyncEvents(['event-1']);
+    pending = await database.getPendingSyncEvents(
+      now: DateTime.utc(2026, 12, 13),
+    );
+    expect(pending, isEmpty);
+  });
+
+  test('failed event is deferred and stores only a safe failure code', () async {
+    await database.enqueueSyncEvent(event());
+    await database.recordSyncFailure(
+      eventId: 'event-1',
+      nextAttempt: 2,
+      retryAt: DateTime.utc(2026, 12, 14),
+      failureCode: 'network_unavailable',
+    );
+
+    expect(
+      await database.getPendingSyncEvents(now: DateTime.utc(2026, 12, 13)),
+      isEmpty,
+    );
+    final pending = await database.getPendingSyncEvents(
+      now: DateTime.utc(2026, 12, 15),
+    );
+    expect(pending.single.attemptCount, 2);
+
+    final row = await database.customSelect(
+      "SELECT last_error_code FROM sync_outbox WHERE event_id = 'event-1'",
+    ).getSingle();
+    expect(row.data['last_error_code'], 'network_unavailable');
+  });
+
+  test('checkpoint cursor is scoped to user and device and can advance', () async {
+    await database.saveSyncCheckpoint(
+      SyncCheckpoint(
+        userId: 'user-1',
+        deviceId: 'device-1',
+        lastPulledCursor: 12,
+        lastSuccessAt: DateTime.utc(2026, 12, 12),
+      ),
+    );
+    await database.saveSyncCheckpoint(
+      SyncCheckpoint(
+        userId: 'user-1',
+        deviceId: 'device-1',
+        lastPulledCursor: 18,
+        lastSuccessAt: DateTime.utc(2026, 12, 13),
+      ),
+    );
+
+    final checkpoint = await database.getSyncCheckpoint(
+      userId: 'user-1',
+      deviceId: 'device-1',
+    );
+    expect(checkpoint?.lastPulledCursor, 18);
+    expect(checkpoint?.lastSuccessAt, DateTime.utc(2026, 12, 13));
+    expect(
+      await database.getSyncCheckpoint(
+        userId: 'another-user',
+        deviceId: 'device-1',
+      ),
+      isNull,
+    );
+  });
+
+  test('mutation and outbox event roll back together on failure', () async {
+    await expectLater(
+      database.commitWithSyncEvent<void>(
+        event: event(),
+        mutation: () async {
+          await database.customInsert(
+            "INSERT INTO sync_outbox (event_id, device_id, entity_type, "
+            "entity_id, operation, payload_json, created_at, schema_version, "
+            "next_attempt_at) VALUES ('mutation-side-effect', 'device-1', "
+            "'bookmark', 'bookmark-1', 'upsert', '{}', 1, 1, 1)",
+          );
+          throw StateError('simulate local mutation failure');
+        },
+      ),
+      throwsStateError,
+    );
+
+    expect(
+      await database.getPendingSyncEvents(now: DateTime.utc(2026, 12, 13)),
+      isEmpty,
+    );
+  });
+}
