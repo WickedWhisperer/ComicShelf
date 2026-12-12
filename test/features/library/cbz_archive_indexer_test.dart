@@ -32,6 +32,15 @@ void main() {
     );
   }
 
+  Future<ComicArchiveIndex> indexBytes(List<int> bytes) async {
+    final archiveFile = File('${temporaryDirectory.path}/fixture.cbz');
+    await archiveFile.writeAsBytes(bytes);
+    return indexer.index(
+      archivePath: archiveFile.path,
+      comicId: 'test-comic',
+    );
+  }
+
   List<int> tinyPng() {
     final bitmap = image.Image(width: 2, height: 2);
     return image.encodePng(bitmap);
@@ -94,6 +103,46 @@ void main() {
       ..addFile(ArchiveFile.bytes('1.png', tinyPng()));
 
     await expectLater(indexArchive(archive), throwsA(isA<FormatException>()));
+  });
+
+  test('rejects symbolic links even when they point inside the archive', () async {
+    final archive = Archive()
+      ..addFile(ArchiveFile.symlink('linked-page.png', '1.png'))
+      ..addFile(ArchiveFile.bytes('1.png', tinyPng()));
+
+    await expectLater(indexArchive(archive), throwsA(isA<FormatException>()));
+  });
+
+  test('rejects a high-ratio compressed archive before decoding page data', () async {
+    final archive = Archive()
+      ..addFile(
+        ArchiveFile.bytes('1.png', List<int>.filled(2 * 1024 * 1024, 0)),
+      );
+
+    await expectLater(indexArchive(archive), throwsA(isA<FormatException>()));
+  });
+
+  test('keeps a readable archive when ComicInfo.xml is malformed', () async {
+    final archive = Archive()
+      ..addFile(ArchiveFile.bytes('1.png', tinyPng()))
+      ..addFile(ArchiveFile.string('ComicInfo.xml', '<ComicInfo><Series>broken'));
+
+    final result = await indexArchive(archive);
+
+    expect(result.pages, hasLength(1));
+    expect(result.metadata, isNull);
+    expect(result.warning, contains('malformed'));
+  });
+
+  test('rejects a truncated ZIP instead of accepting a partial index', () async {
+    final archive = Archive()
+      ..addFile(ArchiveFile.bytes('1.png', tinyPng()));
+    final encoded = ZipEncoder().encode(archive);
+
+    await expectLater(
+      indexBytes(encoded.sublist(0, encoded.length - 10)),
+      throwsA(anything),
+    );
   });
 
   test('rejects archives with no supported raster image signatures', () async {
