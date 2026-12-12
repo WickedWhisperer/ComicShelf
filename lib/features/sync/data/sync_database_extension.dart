@@ -225,9 +225,7 @@ extension SyncDatabaseExtension on ComicShelfDatabase {
   Future<String?> getSyncAccountLinkChoice(String userId) async {
     final row = await customSelect(
       'SELECT preference_value FROM library_preferences WHERE preference_key = ?',
-      variables: [
-        Variable.withString('sync.account_link.$userId'),
-      ],
+      variables: [Variable.withString('sync.account_link.$userId')],
     ).getSingleOrNull();
     return row?.data['preference_value'] as String?;
   }
@@ -257,5 +255,4 @@ extension SyncDatabaseExtension on ComicShelfDatabase {
       ],
     );
   }
-
 }
