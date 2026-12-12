@@ -28,11 +28,17 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Upload resolved lockfile (temporary bootstrap)
-        uses: actions/upload-artifact@v4
-        with:
-          name: resolved-pubspec-lock
-          path: pubspec.lock
+      - name: Commit resolved lockfile (temporary bootstrap)
+        if: github.ref == 'refs/heads/feat/local-comic-import'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add pubspec.lock
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git commit -m 'build: lock local import dependencies'
+          git push
 
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed .
