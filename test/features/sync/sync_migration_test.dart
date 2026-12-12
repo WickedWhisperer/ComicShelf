@@ -54,15 +54,15 @@ void main() {
           isTrue,
         );
 
- FLUTTER_ROOT: /opt/hostedtoolcache/flutter/stable-3.50.3-x64/flutter
- PUB_CACHE: /home/runner/.pub-cache
- cupertino_icons 1.0.9 (2.0.0 available)
- material_color_utilities 0.13.0 (0.13.1 available)
- test_api 0.7.14 (0.7.16 available)
- vector_math 2.4.3 (2.4.4 available)
- error • The name 'isNull' is defined in the libraries 'package:drift/src/runtime/query_builder/query_builder.dart (via package:drift/drift.dart)' and 'package:matcher/src/core_matchers.dart (via package:flutter_test/flutter_test.dart)'. Try using 'as prefix' for one of the import directives, or hiding the name from all but one of the imports • test/features/sync/sync_event_applier_test.dart:98:23 • ambiguous_import
- error • The name 'isNull' is defined in the libraries 'package:drift/src/runtime/query_builder/query_builder.dart (via package:drift/drift.dart)' and 'package:matcher/src/core_matchers.dart (via package:flutter_test/flutter_test.dart)'. Try using 'as prefix' for one of the import directives, or hiding the name from all but one of the imports • test/features/sync/sync_event_applier_test.dart:125:21 • ambiguous_import
- error • The name 'isNull' is defined in the libraries 'package:drift/src/runtime/query_builder/query_builder.dart (via package:drift/drift.dart)' and 'package:matcher/src/core_matchers.dart (via package:flutter_test/flutter_test.dart)'. Try using 'as prefix' for one of the import directives, or hiding the name from all but one of the imports • test/features/sync/sync_event_applier_test.dart:159:23 • ambiguous_import
+        final comic = await database
+            .customSelect(
+              "SELECT id FROM local_comics WHERE id = 'existing-comic'",
+            )
+            .getSingle();
+        expect(comic.data['id'], 'existing-comic');
+
+        final deviceId = await database.getOrCreateSyncDeviceId();
+        expect(deviceId, isNotEmpty);
       } finally {
         await database.close();
         await directory.delete(recursive: true);
