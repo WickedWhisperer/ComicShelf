@@ -606,8 +606,7 @@ class _ReadingListDetailScreenState
           builder: (context) => SafeArea(
             child: Wrap(
               children: [
-                if (widget.listType != 'pull' && widget.listType != 'wishlist')
-                  ListTile(
+                ListTile(
                     leading: const Icon(Icons.search),
                     title: const Text('Add catalogue issue'),
                     onTap: () {
