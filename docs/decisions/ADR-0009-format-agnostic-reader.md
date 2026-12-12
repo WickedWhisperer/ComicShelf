@@ -12,7 +12,7 @@ PR 2 persists a local archive record and stable page index, while PR 3 provides 
 
 - Define ComicDocument, ComicPageDescriptor and ComicDocumentRepository as format-agnostic domain contracts.
 - Implement CBZ/ZIP as the first document adapter. The adapter reads only the requested page and validates the ZIP entry while decoding.
-- Reopen the SAF-backed source through the existing Android storage bridge for each reader session. A private temporary archive copy is deleted when the session closes; the user's original archive is never moved or modified.
+- Reopen the SAF-backed source through the existing Android storage bridge for each reader session. Verify the copied archive's size and SHA-256 against the imported record before decoding. A private temporary archive copy is deleted when the session closes; the user's original archive is never moved or modified.
 - Decode and downscale a requested raster page on a worker isolate. Keep a document-scoped LRU cache bounded by entry count and encoded byte size.
 - Persist zero-based original page progress in a separate schema-v3 table. Direction and fit mode never rewrite page identity.
 - If the persisted URI is no longer readable, offer file relinking only after SHA-256 matches the originally imported archive.
