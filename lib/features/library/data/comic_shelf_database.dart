@@ -5,6 +5,8 @@ import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../domain/comic_import_candidate.dart';
+import '../domain/library_category.dart';
+import '../domain/library_query.dart';
 import '../domain/local_comic.dart';
 
 class ComicShelfDatabase extends GeneratedDatabase {
