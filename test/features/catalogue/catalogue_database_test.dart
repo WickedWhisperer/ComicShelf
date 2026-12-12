@@ -121,13 +121,13 @@ void main() {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)''',
       variables: [
         drift.Variable.withString('local-1'),
-        const drift.Variable.withString('content://provider/comic'),
-        const drift.Variable.withString('local.cbz'),
+        drift.Variable.withString('content://provider/comic'),
+        drift.Variable.withString('local.cbz'),
         drift.Variable.withInt(100),
-        const drift.Variable.withInt(1),
-        const drift.Variable.withInt(1),
-        const drift.Variable.withString('/covers/local.jpg'),
-        const drift.Variable.withString('hash'),
+        drift.Variable.withInt(1),
+        drift.Variable.withInt(1),
+        drift.Variable.withString('/covers/local.jpg'),
+        drift.Variable.withString('hash'),
       ],
     );
 
