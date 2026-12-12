@@ -337,7 +337,7 @@ The UI keeps Mihon/Komikku's separation between local library, browse/search and
 **Branch:** `feat/optional-sync`  
 **Base:** `feat/android-source-runtime` (PR 10 merged)  
 **Milestone:** 7  
-**Status:** Local outbox, conflict foundation, Supabase event-store schema and initial email-auth UI/client are implemented. Authenticated event transport, account linking and backup/restore remain in progress.  
+**Status:** Local outbox, conflict foundation, Supabase event-store schema and initial email-auth UI/client are implemented. Account-link preview and explicit first-sync preference are implemented; authenticated event transport, typed event application and backup/restore remain in progress.  
 **Implementation record:**
 - Added schema v11 local installation identity, immutable sync outbox and per-user/device pull checkpoints, with an additive v10→v11 migration.
 - Added versioned JSON sync event contracts and persistent UUIDv4 device identity.
@@ -348,6 +348,8 @@ The UI keeps Mihon/Komikku's separation between local library, browse/search and
 - Added a versioned `.comicvault` ZIP codec using the specified `comicvault-backup` manifest fields, database schema version, include/exclude groups, data-file layout and per-file SHA-256 checksums. Strict section/field allowlists, safe source-repository URLs and archive/expanded-size/path validation are enforced. Database snapshot extraction, export UI and transactional merge/replace restore remain outstanding.
 - Added optional Supabase email/password authentication using build-time `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` values. Refresh tokens use the existing Android Keystore-backed credential bridge; access tokens remain in memory. The More destination links to the account screen, which clearly distinguishes authentication from active sync.
 - Added auth client tests for password grant, confirmation-required signup, refresh-token rotation, revoked refresh tokens, retryable network failures and sanitized errors.
+- Added an authenticated first-link preview: local syncable entity counts are read from Drift, and the signed-in user's append-only cloud event count is fetched with PostgREST exact-count semantics. The UI offers upload-and-merge, download-cloud and keep-separate choices; the selected preference is stored per account in local preferences.
+- The preview explicitly labels the cloud total as an event count, not a distinct-record count. No transfer begins when the preference is saved; the server currently has no materialized per-entity projection, and typed event application/transport are still pending.
 - Supabase migration and RLS tests have passed in the local Supabase CI workflow. Flutter CI passed on the initial sync foundation; the latest auth/UI commits are awaiting their CI run.
   
 **Remaining implementation sequence:**
