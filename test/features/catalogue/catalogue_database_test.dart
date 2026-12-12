@@ -113,31 +113,22 @@ void main() {
     },
   );
 
-
   test('keeps duplicate issue numbers and collected-edition contents distinct', () async {
     await database.insertPublisher(
-      const Publisher(id: 'publisher-1', name: 'Example Press', slug: 'example'),
+      const Publisher(
+        id: 'publisher-1',
+        name: 'Example Press',
+        slug: 'example',
+      ),
     );
     await database.insertSeries(
-      const ComicSeries(
-        id: 'series-1',
-        title: 'Example',
-        sortTitle: 'Example',
-      ),
+      const ComicSeries(id: 'series-1', title: 'Example', sortTitle: 'Example'),
     );
     await database.insertIssue(
-      const ComicIssue(
-        id: 'issue-a',
-        seriesId: 'series-1',
-        displayNumber: '1',
-      ),
+      const ComicIssue(id: 'issue-a', seriesId: 'series-1', displayNumber: '1'),
     );
     await database.insertIssue(
-      const ComicIssue(
-        id: 'issue-b',
-        seriesId: 'series-1',
-        displayNumber: '1',
-      ),
+      const ComicIssue(id: 'issue-b', seriesId: 'series-1', displayNumber: '1'),
     );
     await database.insertIssueVariant(
       const IssueVariant(
@@ -163,13 +154,19 @@ void main() {
     );
 
     final issueCount = await database
-        .customSelect("SELECT COUNT(*) AS count FROM issue WHERE series_id = 'series-1'")
+        .customSelect(
+          "SELECT COUNT(*) AS count FROM issue WHERE series_id = 'series-1'",
+        )
         .getSingle();
     final editionCount = await database
-        .customSelect("SELECT COUNT(*) AS count FROM edition_issue WHERE edition_id = 'edition-1'")
+        .customSelect(
+          "SELECT COUNT(*) AS count FROM edition_issue WHERE edition_id = 'edition-1'",
+        )
         .getSingle();
     final variantCount = await database
-        .customSelect("SELECT COUNT(*) AS count FROM issue_variant WHERE id = 'variant-1'")
+        .customSelect(
+          "SELECT COUNT(*) AS count FROM issue_variant WHERE id = 'variant-1'",
+        )
         .getSingle();
 
     expect(issueCount.data['count'], 2);

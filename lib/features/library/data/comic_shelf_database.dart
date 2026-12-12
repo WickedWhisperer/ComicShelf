@@ -527,7 +527,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
         Variable.withString(issue.id),
         Variable.withString(issue.seriesId),
         Variable.withString(issue.displayNumber),
-        Variable<double>(issue.numberSort ?? issueNumberSortValue(issue.displayNumber)),
+        Variable<double>(
+          issue.numberSort ?? issueNumberSortValue(issue.displayNumber),
+        ),
         Variable<String>(issue.title),
         Variable<String>(issue.coverDate),
         Variable<String>(issue.storeDate),
