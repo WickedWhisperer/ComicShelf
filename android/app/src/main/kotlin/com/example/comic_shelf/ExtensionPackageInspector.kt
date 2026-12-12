@@ -87,7 +87,7 @@ class ExtensionPackageInspector(private val context: Context) {
                 "versionCode" to packageVersionCode(info),
                 "apiVersion" to apiVersion,
                 "supportedApiVersion" to SUPPORTED_API_VERSION,
-                "language" to metadata?.getString(LANGUAGE_KEY) ?: "und",
+                "language" to (metadata?.getString(LANGUAGE_KEY) ?: "und"),
                 "capabilities" to (metadata?.getString(CAPABILITIES_KEY)
                     ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList<String>()),
                 "contentWarning" to metadata?.getString(WARNING_KEY),
