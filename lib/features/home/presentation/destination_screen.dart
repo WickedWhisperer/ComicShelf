@@ -94,6 +94,12 @@ class DestinationScreen extends StatelessWidget {
                     icon: const Icon(Icons.format_list_numbered),
                     label: const Text('Reading lists and events'),
                   ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => context.push('/account-sync'),
+                    icon: const Icon(Icons.cloud_sync_outlined),
+                    label: const Text('Account & sync'),
+                  ),
                 ],
               ],
             ),
