@@ -2,13 +2,14 @@
 -- Apply only after reviewing the project-specific Supabase Auth configuration.
 -- The client receives no UPDATE/DELETE privileges on immutable sync events.
 
-create table if not exists public.sync_devices (
+create table if not exists public.devices (
   user_id uuid not null references auth.users(id) on delete cascade,
   id uuid not null,
   label text not null default 'ComicShelf device',
   platform text not null check (platform in ('android', 'ios', 'macos', 'windows', 'linux', 'web', 'unknown')),
   created_at timestamptz not null default now(),
   last_seen_at timestamptz not null default now(),
+  sync_cursor bigint not null default 0,
   primary key (user_id, id)
 );
 
@@ -40,7 +41,7 @@ create table if not exists public.sync_events (
   constraint sync_events_idempotent unique (user_id, event_id),
   constraint sync_events_device_owner
     foreign key (user_id, device_id)
-    references public.sync_devices(user_id, id)
+    references public.devices(user_id, id)
     on delete cascade,
   constraint sync_events_payload_size
     check (pg_column_size(payload) <= 262144)
@@ -52,35 +53,35 @@ create index if not exists sync_events_user_revision
 create index if not exists sync_events_user_entity
   on public.sync_events(user_id, entity_type, entity_id);
 
-alter table public.sync_devices enable row level security;
+alter table public.devices enable row level security;
 alter table public.sync_events enable row level security;
 
-revoke all on table public.sync_devices from anon, authenticated;
+revoke all on table public.devices from anon, authenticated;
 revoke all on table public.sync_events from anon, authenticated;
 
-grant select on table public.sync_devices to authenticated;
+grant select on table public.devices to authenticated;
 grant insert (user_id, id, label, platform)
-  on table public.sync_devices to authenticated;
+  on table public.devices to authenticated;
 grant update (label, platform)
-  on table public.sync_devices to authenticated;
+  on table public.devices to authenticated;
 grant select on table public.sync_events to authenticated;
 grant insert (
   user_id, device_id, event_id, entity_type, entity_id,
   operation, payload, schema_version
 ) on table public.sync_events to authenticated;
 
-create policy "Users can read their own sync devices"
-  on public.sync_devices for select
+create policy "Users can read their own devices"
+  on public.devices for select
   to authenticated
   using ((select auth.uid()) = user_id);
 
-create policy "Users can register their own sync devices"
-  on public.sync_devices for insert
+create policy "Users can register their own devices"
+  on public.devices for insert
   to authenticated
   with check ((select auth.uid()) = user_id);
 
-create policy "Users can update their own sync devices"
-  on public.sync_devices for update
+create policy "Users can update their own devices"
+  on public.devices for update
   to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
