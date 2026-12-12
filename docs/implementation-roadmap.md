@@ -345,7 +345,7 @@ The UI keeps Mihon/Komikku's separation between local library, browse/search and
 - Added bounded pending batches, acknowledgement, retry scheduling and allowlisted failure codes so raw server errors/tokens are not persisted.
 - Added deterministic per-entity conflict policies: manual read state outranks automatic progress; page position has stable timestamp/device/event ordering; concurrent same-base text edits retain a conflict copy.
 - Added a Supabase append-only event-store migration with per-user RLS, device ownership constraints, idempotent event IDs and no client update/delete privilege on accepted events.
-- Added a versioned `.comicvault` ZIP container codec with a manifest, per-section SHA-256 checksums, strict section/field allowlists, fingerprint-based reading-state references and archive/expanded-size/path validation. Database snapshot extraction and transactional restore are still outstanding.
+- Added a versioned `.comicvault` ZIP codec using the specified `comicvault-backup` manifest fields, database schema version, include/exclude groups, data-file layout and per-file SHA-256 checksums. Strict section/field allowlists, safe source-repository URLs and archive/expanded-size/path validation are enforced. Database snapshot extraction, export UI and transactional merge/replace restore remain outstanding.
 - Added Dart event, outbox, conflict and migration tests. The backend migration still requires execution and RLS verification against a disposable Supabase project.
   
 **Remaining implementation sequence:**
