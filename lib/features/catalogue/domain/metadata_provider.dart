@@ -28,6 +28,7 @@ class ExternalMetadataCandidate {
     this.apiVersion,
     this.mappingVersion,
     this.artworkProvenance,
+    this.relatedExternalIds = const {},
     this.publisher,
     this.volume,
     this.startYear,
@@ -51,6 +52,7 @@ class ExternalMetadataCandidate {
   final String? apiVersion;
   final String? mappingVersion;
   final ArtworkProvenance? artworkProvenance;
+  final Map<String, String> relatedExternalIds;
   final String? publisher;
   final String? volume;
   final int? startYear;
