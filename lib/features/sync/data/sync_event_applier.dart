@@ -41,6 +41,16 @@ extension SyncEventApplier on ComicShelfDatabase {
       }
 
       final payload = const SyncPayloadCodecRegistry().decodeEvent(event);
+      // Item order is list-revision scoped. The v1 item payload has no list
+      // revision, so applying concurrent reorder events as independent LWW
+      // rows could create duplicate sequence indexes or silently reorder a
+      // list. Keep the event retryable until the revisioned contract exists.
+      if (payload is ReadingListItemPayload) {
+        return const SyncApplyResult(
+          SyncApplyStatus.deferred,
+          reason: 'reading_list_revision_required',
+        );
+      }
       if (await _shouldIgnoreStaleEvent(event, payload.toJson())) {
         await customInsert(
           'INSERT INTO sync_applied_event (event_id, entity_type, entity_id, applied_at) VALUES (?, ?, ?, ?)',
@@ -54,16 +64,6 @@ extension SyncEventApplier on ComicShelfDatabase {
         return const SyncApplyResult(
           SyncApplyStatus.applied,
           reason: 'stale_event_ignored',
-        );
-      }
-      // Item order is list-revision scoped. The v1 item payload has no list
-      // revision, so applying concurrent reorder events as independent LWW
-      // rows could create duplicate sequence indexes or silently reorder a
-      // list. Keep the event retryable until the revisioned contract exists.
-      if (payload is ReadingListItemPayload) {
-        return const SyncApplyResult(
-          SyncApplyStatus.deferred,
-          reason: 'reading_list_revision_required',
         );
       }
 
