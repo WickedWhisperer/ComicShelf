@@ -161,7 +161,9 @@ void main() {
     },
   );
 
-  test('explicit local read actions persist the manual-state marker', () async {
+  test(
+    'explicit local read actions persist the manual-state marker',
+    () async {
     await database.customStatement(
       "INSERT INTO series (id, title, sort_title, created_at, updated_at) VALUES ('series-1', 'Series', 'Series', 1, 1)",
     );
@@ -170,13 +172,16 @@ void main() {
     );
 
     await database.setIssueReadStatus('issue-1', IssueReadingStatus.read);
-    final state = await database.customSelect(
-      'SELECT read_state_is_manual FROM user_issue_state WHERE issue_id = ?',
-      variables: [Variable.withString('issue-1')],
-    ).getSingle();
+      final state = await database
+          .customSelect(
+            'SELECT read_state_is_manual FROM user_issue_state WHERE issue_id = ?',
+            variables: [Variable.withString('issue-1')],
+          )
+          .getSingle();
 
-    expect(state.data['read_state_is_manual'], 1);
-  });
+      expect(state.data['read_state_is_manual'], 1);
+    },
+  );
 
   test(
     'manual read state is not overwritten by later automatic progress',
