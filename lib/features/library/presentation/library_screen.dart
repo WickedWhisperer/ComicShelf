@@ -78,7 +78,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     for (final category in categories)
                       ListTile(
                         title: Text(category.name),
-                        subtitle: Text(category.itemCount.toString() + ' comics'),
+                        subtitle: Text('${category.itemCount} comics'),
                         leading: Icon(category.hidden ? Icons.visibility_off : Icons.folder_outlined),
                         trailing: PopupMenuButton<String>(
                           onSelected: (action) async {
