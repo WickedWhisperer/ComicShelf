@@ -72,6 +72,27 @@ void main() {
     expect(result.autoMatch, isNull);
   });
 
+
+  test('barcode match cannot override a conflicting series identity', () {
+    final candidate = CatalogueIssueCandidate(
+      issue: issueOne,
+      series: series,
+      barcode: '123456789',
+    );
+    final result = rankIssueMatches(
+      const IssueMatchInput(
+        barcode: '123456789',
+        seriesTitle: 'Superman',
+        displayNumber: '1',
+      ),
+      [candidate],
+    );
+
+    expect(result.rankedCandidates.single.score, 95);
+    expect(result.rankedCandidates.single.mismatches, contains('series title'));
+    expect(result.autoMatch, isNull);
+  });
+
   test('display-number suffixes are matched exactly', () {
     final base = CatalogueIssueCandidate(issue: issueOne, series: series);
     final result = rankIssueMatches(
