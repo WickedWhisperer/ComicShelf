@@ -1,0 +1,36 @@
+name: Temporary metadata formatter
+
+on:
+  push:
+    branches:
+      - feat/metadata-connectors
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/metadata-connectors
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+      - name: Apply analyzer fixes
+        run: dart fix --apply --code=prefer_interpolation_to_compose_strings
+      - name: Format Dart sources
+        run: dart format .
+      - name: Commit formatting
+        run: |
+          if git diff --quiet; then
+            echo "No formatting changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -m "style: apply metadata analyzer fixes"
+          git push origin HEAD:feat/metadata-connectors
