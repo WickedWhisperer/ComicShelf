@@ -174,8 +174,7 @@ IssueMatchResult rankIssueMatches(
     final hasIdentityConflict = ranked.first.mismatches.any(
       identityFields.contains,
     );
-    if (ranked.first.score - runnerUp >= minimumLead &&
-        !hasIdentityConflict) {
+    if (ranked.first.score - runnerUp >= minimumLead && !hasIdentityConflict) {
       autoMatch = ranked.first;
     }
   }

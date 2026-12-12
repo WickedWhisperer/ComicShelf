@@ -72,7 +72,6 @@ void main() {
     expect(result.autoMatch, isNull);
   });
 
-
   test('barcode match cannot override a conflicting series identity', () {
     final candidate = CatalogueIssueCandidate(
       issue: issueOne,
