@@ -2345,7 +2345,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
     ''');
   }
 
-  Future<void> addSourceRecord({
+  Future<String> addSourceRecord({
     required String id,
     required String name,
     required String kind,
@@ -2365,6 +2365,11 @@ class ComicShelfDatabase extends GeneratedDatabase {
         Variable.withInt(DateTime.now().millisecondsSinceEpoch),
       ],
     );
+    final saved = await customSelect(
+      'SELECT id FROM comic_sources WHERE kind = ? AND base_uri = ? LIMIT 1',
+      variables: [Variable.withString(kind), Variable.withString(baseUri)],
+    ).getSingle();
+    return saved.data['id'] as String;
   }
 
   Future<List<SourceRecord>> getSourceRecords() async {
