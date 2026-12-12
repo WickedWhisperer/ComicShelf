@@ -19,7 +19,8 @@ class ReaderScreen extends ConsumerStatefulWidget {
   ConsumerState<ReaderScreen> createState() => _ReaderScreenState();
 }
 
-class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBindingObserver {
+class _ReaderScreenState extends ConsumerState<ReaderScreen>
+    with WidgetsBindingObserver {
   ComicDocument? _document;
   ReaderSessionController? _session;
   PageController? _pageController;
@@ -39,11 +40,21 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
   }
 
   Future<void> _openDocument() async {
-    setState(() { _opening = true; _openError = null; });
+    setState(() {
+      _opening = true;
+      _openError = null;
+    });
     try {
-      final document = await ref.read(comicDocumentRepositoryProvider).open(widget.comicId);
-      final progress = await (await _databaseFuture!).getReaderProgress(widget.comicId);
-      if (!mounted) { await document.close(); return; }
+      final document = await ref
+          .read(comicDocumentRepositoryProvider)
+          .open(widget.comicId);
+      final progress = await (await _databaseFuture!).getReaderProgress(
+        widget.comicId,
+      );
+      if (!mounted) {
+        await document.close();
+        return;
+      }
       final session = ReaderSessionController(
         pageCount: document.pageCount,
         initialPageIndex: progress.currentPageIndex,
@@ -52,11 +63,18 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
       setState(() {
         _document = document;
         _session = session;
-        _pageController = PageController(initialPage: session.currentPageIndex, keepPage: false);
+        _pageController = PageController(
+          initialPage: session.currentPageIndex,
+          keepPage: false,
+        );
         _opening = false;
       });
     } catch (error) {
-      if (mounted) setState(() { _openError = error; _opening = false; });
+      if (mounted)
+        setState(() {
+          _openError = error;
+          _opening = false;
+        });
     }
   }
 
@@ -67,7 +85,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
       await ref.read(comicDocumentRepositoryProvider).relink(widget.comicId);
       if (mounted) await _openDocument();
     } catch (error) {
-      if (mounted) setState(() { _openError = error; _opening = false; });
+      if (mounted)
+        setState(() {
+          _openError = error;
+          _opening = false;
+        });
     } finally {
       if (mounted) setState(() => _relinking = false);
     }
@@ -114,12 +136,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
 
   void _nextPage() {
     final session = _session;
-    if (session != null && session.canGoNext) _goToPage(session.currentPageIndex + 1);
+    if (session != null && session.canGoNext)
+      _goToPage(session.currentPageIndex + 1);
   }
 
   void _previousPage() {
     final session = _session;
-    if (session != null && session.canGoPrevious) _goToPage(session.currentPageIndex - 1);
+    if (session != null && session.canGoPrevious)
+      _goToPage(session.currentPageIndex - 1);
   }
 
   void _toggleDirection() {
@@ -137,9 +161,17 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
     if (session == null) return;
     final x = details.localPosition.dx;
     if (x < width * 0.28) {
-      if (session.direction == PageDirection.leftToRight) { _previousPage(); } else { _nextPage(); }
+      if (session.direction == PageDirection.leftToRight) {
+        _previousPage();
+      } else {
+        _nextPage();
+      }
     } else if (x > width * 0.72) {
-      if (session.direction == PageDirection.leftToRight) { _nextPage(); } else { _previousPage(); }
+      if (session.direction == PageDirection.leftToRight) {
+        _nextPage();
+      } else {
+        _previousPage();
+      }
     } else {
       setState(session.toggleControls);
     }
@@ -168,8 +200,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
     final document = _document;
     final session = _session;
     if (_opening) {
-      return const Scaffold(backgroundColor: Colors.black,
-        body: Center(child: CircularProgressIndicator(color: Colors.white)));
+      return const Scaffold(
+        backgroundColor: Colors.black,
+        body: Center(child: CircularProgressIndicator(color: Colors.white)),
+      );
     }
     if (_openError != null || document == null || session == null) {
       final message = _openError is FormatException
@@ -177,114 +211,216 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
           : 'The original comic file is unavailable. Its permission may have been revoked or the file may have moved.';
       return Scaffold(
         backgroundColor: Colors.black,
-        appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white,
-          title: const Text('Unable to open comic')),
-        body: Center(child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Padding(padding: const EdgeInsets.all(24), child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.broken_image_outlined, color: Colors.white70, size: 48),
-              const SizedBox(height: 16),
-              Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: _relinking ? null : _relinkDocument,
-                icon: _relinking
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.folder_open),
-                label: const Text('Locate original comic'),
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+          title: const Text('Unable to open comic'),
+        ),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.broken_image_outlined,
+                    color: Colors.white70,
+                    size: 48,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    onPressed: _relinking ? null : _relinkDocument,
+                    icon: _relinking
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.folder_open),
+                    label: const Text('Locate original comic'),
+                  ),
+                  TextButton(
+                    onPressed: () => context.pop(),
+                    child: const Text('Back to library'),
+                  ),
+                ],
               ),
-              TextButton(onPressed: () => context.pop(), child: const Text('Back to library')),
-            ],
-          )),
-        )),
+            ),
+          ),
+        ),
       );
     }
 
     return Scaffold(
       backgroundColor: Colors.black,
-      body: LayoutBuilder(builder: (context, constraints) {
-        final media = MediaQuery.of(context);
-        final targetWidth = (constraints.maxWidth * media.devicePixelRatio).round();
-        final targetHeight = (constraints.maxHeight * media.devicePixelRatio).round();
-        return Stack(fit: StackFit.expand, children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: (details) => _handlePageTap(details, constraints.maxWidth),
-            child: PageView.builder(
-              key: ValueKey(session.direction),
-              controller: _pageController,
-              reverse: session.direction == PageDirection.rightToLeft,
-              itemCount: document.pageCount,
-              onPageChanged: (index) {
-                session.goTo(index);
-                _scheduleProgressSave();
-                setState(() {});
-              },
-              itemBuilder: (context, index) => _ReaderPage(
-                key: ValueKey(document.pages[index].stableId),
-                document: document,
-                pageIndex: index,
-                targetWidth: targetWidth,
-                targetHeight: targetHeight,
-                fit: _boxFit(session.fitMode),
-              ),
-            ),
-          ),
-          if (session.controlsVisible) ...[
-            Positioned(top: 0, left: 0, right: 0, child: SafeArea(
-              bottom: false,
-              child: Container(color: Colors.black54,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Row(children: [
-                  IconButton(tooltip: 'Back', onPressed: () => context.pop(),
-                    color: Colors.white, icon: const Icon(Icons.arrow_back)),
-                  Expanded(child: Text(document.displayName, maxLines: 1,
-                    overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white))),
-                  IconButton(
-                    tooltip: session.direction == PageDirection.leftToRight
-                        ? 'Switch to right-to-left' : 'Switch to left-to-right',
-                    onPressed: _toggleDirection, color: Colors.white,
-                    icon: const Icon(Icons.swap_horiz)),
-                  PopupMenuButton<PageFitMode>(
-                    tooltip: 'Page fit', initialValue: session.fitMode, iconColor: Colors.white,
-                    onSelected: (mode) => setState(() => session.fitMode = mode),
-                    itemBuilder: (context) => const [
-                      PopupMenuItem(value: PageFitMode.fitScreen, child: Text('Fit screen')),
-                      PopupMenuItem(value: PageFitMode.fitWidth, child: Text('Fit width')),
-                      PopupMenuItem(value: PageFitMode.fitHeight, child: Text('Fit height')),
-                      PopupMenuItem(value: PageFitMode.originalSize, child: Text('Original size')),
-                    ],
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final media = MediaQuery.of(context);
+          final targetWidth = (constraints.maxWidth * media.devicePixelRatio)
+              .round();
+          final targetHeight = (constraints.maxHeight * media.devicePixelRatio)
+              .round();
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (details) =>
+                    _handlePageTap(details, constraints.maxWidth),
+                child: PageView.builder(
+                  key: ValueKey(session.direction),
+                  controller: _pageController,
+                  reverse: session.direction == PageDirection.rightToLeft,
+                  itemCount: document.pageCount,
+                  onPageChanged: (index) {
+                    session.goTo(index);
+                    _scheduleProgressSave();
+                    setState(() {});
+                  },
+                  itemBuilder: (context, index) => _ReaderPage(
+                    key: ValueKey(document.pages[index].stableId),
+                    document: document,
+                    pageIndex: index,
+                    targetWidth: targetWidth,
+                    targetHeight: targetHeight,
+                    fit: _boxFit(session.fitMode),
                   ),
-                ]),
+                ),
               ),
-            )),
-            Positioned(left: 0, right: 0, bottom: 0, child: SafeArea(
-              top: false,
-              child: Container(color: Colors.black54,
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Row(children: [
-                    IconButton(tooltip: 'Previous page', onPressed: session.canGoPrevious ? _previousPage : null,
-                      color: Colors.white, disabledColor: Colors.white24, icon: const Icon(Icons.chevron_left)),
-                    Expanded(child: Slider(
-                      value: session.currentPageIndex.toDouble(),
-                      min: 0,
-                      max: document.pageCount <= 1 ? 1 : (document.pageCount - 1).toDouble(),
-                      onChanged: document.pageCount <= 1 ? null : (value) => _goToPage(value.round()),
-                    )),
-                    IconButton(tooltip: 'Next page', onPressed: session.canGoNext ? _nextPage : null,
-                      color: Colors.white, disabledColor: Colors.white24, icon: const Icon(Icons.chevron_right)),
-                  ]),
-                  Text('Page ${session.currentPageIndex + 1} of ${document.pageCount}',
-                    style: const TextStyle(color: Colors.white70)),
-                ]),
-              ),
-            )),
-          ],
-        ]);
-      }),
+              if (session.controlsVisible) ...[
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Container(
+                      color: Colors.black54,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            tooltip: 'Back',
+                            onPressed: () => context.pop(),
+                            color: Colors.white,
+                            icon: const Icon(Icons.arrow_back),
+                          ),
+                          Expanded(
+                            child: Text(
+                              document.displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip:
+                                session.direction == PageDirection.leftToRight
+                                ? 'Switch to right-to-left'
+                                : 'Switch to left-to-right',
+                            onPressed: _toggleDirection,
+                            color: Colors.white,
+                            icon: const Icon(Icons.swap_horiz),
+                          ),
+                          PopupMenuButton<PageFitMode>(
+                            tooltip: 'Page fit',
+                            initialValue: session.fitMode,
+                            iconColor: Colors.white,
+                            onSelected: (mode) =>
+                                setState(() => session.fitMode = mode),
+                            itemBuilder: (context) => const [
+                              PopupMenuItem(
+                                value: PageFitMode.fitScreen,
+                                child: Text('Fit screen'),
+                              ),
+                              PopupMenuItem(
+                                value: PageFitMode.fitWidth,
+                                child: Text('Fit width'),
+                              ),
+                              PopupMenuItem(
+                                value: PageFitMode.fitHeight,
+                                child: Text('Fit height'),
+                              ),
+                              PopupMenuItem(
+                                value: PageFitMode.originalSize,
+                                child: Text('Original size'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: SafeArea(
+                    top: false,
+                    child: Container(
+                      color: Colors.black54,
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            children: [
+                              IconButton(
+                                tooltip: 'Previous page',
+                                onPressed: session.canGoPrevious
+                                    ? _previousPage
+                                    : null,
+                                color: Colors.white,
+                                disabledColor: Colors.white24,
+                                icon: const Icon(Icons.chevron_left),
+                              ),
+                              Expanded(
+                                child: Slider(
+                                  value: session.currentPageIndex.toDouble(),
+                                  min: 0,
+                                  max: document.pageCount <= 1
+                                      ? 1
+                                      : (document.pageCount - 1).toDouble(),
+                                  onChanged: document.pageCount <= 1
+                                      ? null
+                                      : (value) => _goToPage(value.round()),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Next page',
+                                onPressed: session.canGoNext ? _nextPage : null,
+                                color: Colors.white,
+                                disabledColor: Colors.white24,
+                                icon: const Icon(Icons.chevron_right),
+                              ),
+                            ],
+                          ),
+                          Text(
+                            'Page ${session.currentPageIndex + 1} of ${document.pageCount}',
+                            style: const TextStyle(color: Colors.white70),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -310,36 +446,73 @@ class _ReaderPage extends StatefulWidget {
 class _ReaderPageState extends State<_ReaderPage> {
   late Future<Uint8List> _page;
   Future<Uint8List> _load() => widget.document.loadPageImage(
-    widget.pageIndex, targetWidth: widget.targetWidth, targetHeight: widget.targetHeight);
+    widget.pageIndex,
+    targetWidth: widget.targetWidth,
+    targetHeight: widget.targetHeight,
+  );
   @override
-  void initState() { super.initState(); _page = _load(); }
+  void initState() {
+    super.initState();
+    _page = _load();
+  }
+
   @override
   void didUpdateWidget(covariant _ReaderPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.document != widget.document || oldWidget.pageIndex != widget.pageIndex ||
-        oldWidget.targetWidth != widget.targetWidth || oldWidget.targetHeight != widget.targetHeight) {
+    if (oldWidget.document != widget.document ||
+        oldWidget.pageIndex != widget.pageIndex ||
+        oldWidget.targetWidth != widget.targetWidth ||
+        oldWidget.targetHeight != widget.targetHeight) {
       _page = _load();
     }
   }
+
   @override
   Widget build(BuildContext context) => FutureBuilder<Uint8List>(
     future: _page,
     builder: (context, snapshot) {
       if (snapshot.hasError) {
-        return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.broken_image_outlined, color: Colors.white70, size: 44),
-          const SizedBox(height: 12),
-          const Text('This page could not be decoded.', style: TextStyle(color: Colors.white)),
-          TextButton.icon(onPressed: () => setState(() => _page = _load()),
-            icon: const Icon(Icons.refresh), label: const Text('Retry page')),
-        ]));
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.broken_image_outlined,
+                color: Colors.white70,
+                size: 44,
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'This page could not be decoded.',
+                style: TextStyle(color: Colors.white),
+              ),
+              TextButton.icon(
+                onPressed: () => setState(() => _page = _load()),
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry page'),
+              ),
+            ],
+          ),
+        );
       }
-      if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: Colors.white));
-      return Center(child: InteractiveViewer(
-        minScale: 1, maxScale: 4, boundaryMargin: const EdgeInsets.all(48),
-        child: SizedBox.expand(child: Image.memory(snapshot.data!, fit: widget.fit,
-          filterQuality: FilterQuality.medium)),
-      ));
+      if (!snapshot.hasData)
+        return const Center(
+          child: CircularProgressIndicator(color: Colors.white),
+        );
+      return Center(
+        child: InteractiveViewer(
+          minScale: 1,
+          maxScale: 4,
+          boundaryMargin: const EdgeInsets.all(48),
+          child: SizedBox.expand(
+            child: Image.memory(
+              snapshot.data!,
+              fit: widget.fit,
+              filterQuality: FilterQuality.medium,
+            ),
+          ),
+        ),
+      );
     },
   );
 }

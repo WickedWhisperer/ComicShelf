@@ -40,10 +40,7 @@ class ComicInfoMetadata {
 }
 
 class ComicInfoParseResult {
-  const ComicInfoParseResult({
-    this.metadata,
-    this.warning,
-  });
+  const ComicInfoParseResult({this.metadata, this.warning});
 
   final ComicInfoMetadata? metadata;
   final String? warning;

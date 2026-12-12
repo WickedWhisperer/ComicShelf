@@ -5,7 +5,9 @@ import '../../library/presentation/library_providers.dart';
 import '../data/local_comic_document_repository.dart';
 import '../domain/comic_document.dart';
 
-final comicDocumentRepositoryProvider = Provider<ComicDocumentRepository>((ref) {
+final comicDocumentRepositoryProvider = Provider<ComicDocumentRepository>((
+  ref,
+) {
   return LocalComicDocumentRepository(
     database: () => ref.read(comicShelfDatabaseProvider.future),
     storage: AndroidSafStorage(),

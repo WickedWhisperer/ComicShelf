@@ -13,10 +13,7 @@ import 'cbz_archive_indexer.dart';
 import 'comic_shelf_database.dart';
 
 class ComicImportService {
-  ComicImportService({
-    required this.storage,
-    required this.database,
-  });
+  ComicImportService({required this.storage, required this.database});
 
   static const int maximumArchiveBytes = 512 * 1024 * 1024;
 
@@ -49,21 +46,31 @@ class ComicImportService {
       try {
         if (!seenUris.add(document.uri)) {
           candidates.add(
-            _duplicateCandidate(document, 'This document was selected more than once.'),
+            _duplicateCandidate(
+              document,
+              'This document was selected more than once.',
+            ),
           );
           continue;
         }
         final lowerName = document.name.toLowerCase();
         if (!lowerName.endsWith('.cbz') && !lowerName.endsWith('.zip')) {
-          throw const FormatException('Only CBZ and ZIP archives are supported in this import step.');
+          throw const FormatException(
+            'Only CBZ and ZIP archives are supported in this import step.',
+          );
         }
         if (document.size != null && document.size! > maximumArchiveBytes) {
-          throw const FormatException('The selected archive exceeds the 512 MiB import limit.');
+          throw const FormatException(
+            'The selected archive exceeds the 512 MiB import limit.',
+          );
         }
 
         if (await database.containsSourceUri(document.uri)) {
           candidates.add(
-            _duplicateCandidate(document, 'This exact document is already in your library.'),
+            _duplicateCandidate(
+              document,
+              'This exact document is already in your library.',
+            ),
           );
           continue;
         }
@@ -222,9 +229,10 @@ class ComicImportService {
 
   String _newId() {
     final random = Random.secure();
-    final suffix = List<int>.generate(16, (_) => random.nextInt(256))
-        .map((value) => value.toRadixString(16).padLeft(2, '0'))
-        .join();
+    final suffix = List<int>.generate(
+      16,
+      (_) => random.nextInt(256),
+    ).map((value) => value.toRadixString(16).padLeft(2, '0')).join();
     return '${DateTime.now().microsecondsSinceEpoch}-$suffix';
   }
 }
@@ -241,13 +249,8 @@ class _ArchiveIndexRequest {
   final String coverDirectoryPath;
 }
 
-Future<ComicArchiveIndex> _indexArchiveInWorker(
-  _ArchiveIndexRequest request,
-) {
+Future<ComicArchiveIndex> _indexArchiveInWorker(_ArchiveIndexRequest request) {
   return ComicArchiveIndexer(
     coverDirectory: Directory(request.coverDirectoryPath),
-  ).index(
-    archivePath: request.archivePath,
-    comicId: request.comicId,
-  );
+  ).index(archivePath: request.archivePath, comicId: request.comicId);
 }

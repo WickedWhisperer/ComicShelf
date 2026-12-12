@@ -54,15 +54,27 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         final saved = await db.getLibraryPreference('displayMode');
         final savedSort = await db.getLibraryPreference('sort');
         final savedDescending = await db.getLibraryPreference('sortDescending');
-        final savedCategory = await db.getLibraryPreference('selectedCategoryId');
+        final savedCategory = await db.getLibraryPreference(
+          'selectedCategoryId',
+        );
         final categories = await db.getCategories();
-        final selected = categories.where((item) => item.id == savedCategory && !item.hidden);
+        final selected = categories.where(
+          (item) => item.id == savedCategory && !item.hidden,
+        );
         if (mounted) {
           setState(() {
-            if (saved != null && ['compactGrid', 'comfortableGrid', 'coverOnly', 'list'].contains(saved)) {
+            if (saved != null &&
+                [
+                  'compactGrid',
+                  'comfortableGrid',
+                  'coverOnly',
+                  'list',
+                ].contains(saved)) {
               _displayMode = saved;
             }
-            final sorts = LibrarySort.values.where((item) => item.name == savedSort);
+            final sorts = LibrarySort.values.where(
+              (item) => item.name == savedSort,
+            );
             if (sorts.isNotEmpty) _sort = sorts.first;
             _descending = savedDescending != 'false';
             _categoryId = selected.isEmpty ? null : selected.first.id;
@@ -96,26 +108,51 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       ListTile(
                         title: Text(category.name),
                         subtitle: Text('${category.itemCount} comics'),
-                        leading: Icon(category.hidden ? Icons.visibility_off : Icons.folder_outlined),
+                        leading: Icon(
+                          category.hidden
+                              ? Icons.visibility_off
+                              : Icons.folder_outlined,
+                        ),
                         trailing: PopupMenuButton<String>(
                           onSelected: (action) async {
-                            final db = await ref.read(comicShelfDatabaseProvider.future);
+                            final db = await ref.read(
+                              comicShelfDatabaseProvider.future,
+                            );
                             if (!mounted) return;
                             if (action == 'visibility') {
-                              await db.setCategoryHidden(category.id, !category.hidden);
-                              if (_categoryId == category.id && !category.hidden) {
+                              await db.setCategoryHidden(
+                                category.id,
+                                !category.hidden,
+                              );
+                              if (_categoryId == category.id &&
+                                  !category.hidden) {
                                 setState(() => _categoryId = null);
                               }
                             } else if (action == 'rename') {
-                              final controller = TextEditingController(text: category.name);
+                              final controller = TextEditingController(
+                                text: category.name,
+                              );
                               final name = await showDialog<String>(
                                 context: context,
                                 builder: (dialogContext) => AlertDialog(
                                   title: const Text('Rename category'),
-                                  content: TextField(controller: controller, autofocus: true),
+                                  content: TextField(
+                                    controller: controller,
+                                    autofocus: true,
+                                  ),
                                   actions: [
-                                    TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-                                    FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Save')),
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(dialogContext),
+                                      child: const Text('Cancel'),
+                                    ),
+                                    FilledButton(
+                                      onPressed: () => Navigator.pop(
+                                        dialogContext,
+                                        controller.text,
+                                      ),
+                                      child: const Text('Save'),
+                                    ),
                                   ],
                                 ),
                               );
@@ -125,15 +162,30 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                               }
                             } else if (action == 'delete') {
                               await db.deleteCategory(category.id);
-                              if (_categoryId == category.id) { setState(() => _categoryId = null); }
+                              if (_categoryId == category.id) {
+                                setState(() => _categoryId = null);
+                              }
                             }
                             ref.invalidate(libraryCategoriesProvider);
                             ref.invalidate(libraryQueryProvider);
                           },
                           itemBuilder: (context) => [
-                            PopupMenuItem(value: 'visibility', child: Text(category.hidden ? 'Show category' : 'Hide category')),
-                            const PopupMenuItem(value: 'rename', child: Text('Rename')),
-                            const PopupMenuItem(value: 'delete', child: Text('Delete category')),
+                            PopupMenuItem(
+                              value: 'visibility',
+                              child: Text(
+                                category.hidden
+                                    ? 'Show category'
+                                    : 'Hide category',
+                              ),
+                            ),
+                            const PopupMenuItem(
+                              value: 'rename',
+                              child: Text('Rename'),
+                            ),
+                            const PopupMenuItem(
+                              value: 'delete',
+                              child: Text('Delete category'),
+                            ),
                           ],
                         ),
                       ),
@@ -141,9 +193,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
           FilledButton.icon(
-            onPressed: () { Navigator.pop(dialogContext); _createCategory(); },
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _createCategory();
+            },
             icon: const Icon(Icons.add),
             label: const Text('Add category'),
           ),
@@ -159,10 +217,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   Future<void> _bulkRemoveFromCategory() async {
-    if (_categoryId == null || _selectedIds.isEmpty) { return; }
+    if (_categoryId == null || _selectedIds.isEmpty) {
+      return;
+    }
     final db = await ref.read(comicShelfDatabaseProvider.future);
     await db.removeCategoryFromComics(_selectedIds.toList(), _categoryId!);
-    setState(() { _selectedIds.clear(); _selectionMode = false; });
+    setState(() {
+      _selectedIds.clear();
+      _selectionMode = false;
+    });
     _refreshLibrary();
   }
 
@@ -198,7 +261,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   Future<void> _startImport(bool chooseFolder) async {
-    if (_isImporting) { return; }
+    if (_isImporting) {
+      return;
+    }
     setState(() {
       _isImporting = true;
       _cancelRequested = false;
@@ -210,7 +275,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       final documents = chooseFolder
           ? await storage.pickComicFolder()
           : await storage.pickComicFiles();
-      if (!mounted || documents.isEmpty) { return; }
+      if (!mounted || documents.isEmpty) {
+        return;
+      }
 
       final service = await ref.read(comicImportServiceProvider.future);
       final scan = await service.scanDocuments(
@@ -236,10 +303,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       if (shouldImport == true) {
         final imported = await service.importCandidates(scan.candidates);
         ref.invalidate(localLibraryProvider);
-      ref.invalidate(libraryQueryProvider);
-      ref.invalidate(libraryCategoriesProvider);
+        ref.invalidate(libraryQueryProvider);
+        ref.invalidate(libraryCategoriesProvider);
         if (mounted) {
-          final skipped = scan.candidates.where((item) => item.duplicate).length;
+          final skipped = scan.candidates
+              .where((item) => item.duplicate)
+              .length;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
@@ -259,12 +328,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     } on PlatformException catch (error) {
       ref.invalidate(localLibraryProvider);
       if (mounted) {
-        _showMessage(error.message ?? 'Android could not open the selected documents.');
+        _showMessage(
+          error.message ?? 'Android could not open the selected documents.',
+        );
       }
     } catch (_) {
       ref.invalidate(localLibraryProvider);
       if (mounted) {
-        _showMessage('The import could not be completed. Please try the files again.');
+        _showMessage(
+          'The import could not be completed. Please try the files again.',
+        );
       }
     } finally {
       if (mounted) {
@@ -291,7 +364,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (scan.cancelled)
-                  const Text('Scan stopped after the current file. Review the files found so far.'),
+                  const Text(
+                    'Scan stopped after the current file. Review the files found so far.',
+                  ),
                 Text(
                   '$importable ready to import · '
                   '${scan.candidates.length - importable} duplicates',
@@ -366,11 +441,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
-
 
   void _refreshLibrary() {
     ref.invalidate(localLibraryProvider);
@@ -386,19 +459,29 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         title: const Text('New category'),
         content: TextField(controller: controller, autofocus: true),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Create')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('Create'),
+          ),
         ],
       ),
     );
     controller.dispose();
-    if (name == null || name.trim().isEmpty) { return; }
+    if (name == null || name.trim().isEmpty) {
+      return;
+    }
     final db = await ref.read(comicShelfDatabaseProvider.future);
     try {
       await db.createCategory(name);
       ref.invalidate(libraryCategoriesProvider);
     } catch (_) {
-      if (mounted) { _showMessage('That category already exists.'); }
+      if (mounted) {
+        _showMessage('That category already exists.');
+      }
     }
   }
 
@@ -410,33 +493,52 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   Future<void> _removeSelected() async {
-    if (_selectedIds.isEmpty) { return; }
+    if (_selectedIds.isEmpty) {
+      return;
+    }
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Remove from library?'),
-        content: const Text('ComicShelf records and generated covers will be removed. Original comic archives will not be deleted or changed.'),
+        content: const Text(
+          'ComicShelf records and generated covers will be removed. Original comic archives will not be deleted or changed.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Remove')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Remove'),
+          ),
         ],
       ),
     );
-    if (ok != true) { return; }
+    if (ok != true) {
+      return;
+    }
     final db = await ref.read(comicShelfDatabaseProvider.future);
     final covers = await db.removeComicsFromLibrary(_selectedIds.toList());
     for (final path in covers) {
       try {
         final file = File(path);
-        if (file.existsSync()) { file.deleteSync(); }
+        if (file.existsSync()) {
+          file.deleteSync();
+        }
       } catch (_) {}
     }
-    setState(() { _selectedIds.clear(); _selectionMode = false; });
+    setState(() {
+      _selectedIds.clear();
+      _selectionMode = false;
+    });
     _refreshLibrary();
   }
 
   Future<void> _addSelectedToCategory(List<LibraryCategory> categories) async {
-    if (_selectedIds.isEmpty || categories.isEmpty) { return; }
+    if (_selectedIds.isEmpty || categories.isEmpty) {
+      return;
+    }
     final id = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -450,10 +552,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         ],
       ),
     );
-    if (id == null) { return; }
+    if (id == null) {
+      return;
+    }
     final db = await ref.read(comicShelfDatabaseProvider.future);
     await db.addCategoryToComics(_selectedIds.toList(), id);
-    setState(() { _selectedIds.clear(); _selectionMode = false; });
+    setState(() {
+      _selectedIds.clear();
+      _selectionMode = false;
+    });
     _refreshLibrary();
   }
 
@@ -472,7 +579,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 for (final sort in LibrarySort.values)
                   DropdownMenuItem(value: sort, child: Text(sort.name)),
               ],
-              onChanged: (value) => Navigator.pop(context, (value!, _descending)),
+              onChanged: (value) =>
+                  Navigator.pop(context, (value!, _descending)),
             ),
             SwitchListTile(
               value: _descending,
@@ -484,7 +592,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       ),
     );
     if (result != null) {
-      setState(() { _sort = result.$1; _descending = result.$2; });
+      setState(() {
+        _sort = result.$1;
+        _descending = result.$2;
+      });
       final db = await ref.read(comicShelfDatabaseProvider.future);
       await db.saveLibraryPreference('sort', _sort.name);
       await db.saveLibraryPreference('sortDescending', _descending.toString());
@@ -501,244 +612,464 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: publisher, decoration: const InputDecoration(labelText: 'Publisher')),
-            TextField(controller: year, decoration: const InputDecoration(labelText: 'Year')),
+            TextField(
+              controller: publisher,
+              decoration: const InputDecoration(labelText: 'Publisher'),
+            ),
+            TextField(
+              controller: year,
+              decoration: const InputDecoration(labelText: 'Year'),
+            ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, (null, null)), child: const Text('Clear')),
-          FilledButton(onPressed: () => Navigator.pop(context, (
-            publisher.text.trim().isEmpty ? null : publisher.text.trim(),
-            year.text.trim().isEmpty ? null : year.text.trim(),
-          )), child: const Text('Apply')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, (null, null)),
+            child: const Text('Clear'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, (
+              publisher.text.trim().isEmpty ? null : publisher.text.trim(),
+              year.text.trim().isEmpty ? null : year.text.trim(),
+            )),
+            child: const Text('Apply'),
+          ),
         ],
       ),
     );
     publisher.dispose();
     year.dispose();
-    if (result != null) { setState(() { _publisher = result.$1; _year = result.$2; }); }
+    if (result != null) {
+      setState(() {
+        _publisher = result.$1;
+        _year = result.$2;
+      });
+    }
   }
-
 
   @override
   Widget build(BuildContext context) {
     final library = ref.watch(libraryQueryProvider(_query));
     final categoriesAsync = ref.watch(libraryCategoriesProvider);
-    final categories = categoriesAsync.asData?.value ?? const <LibraryCategory>[];
+    final categories =
+        categoriesAsync.asData?.value ?? const <LibraryCategory>[];
     final visibleCategories = categories.where((item) => !item.hidden).toList();
-    final selectedCategory = visibleCategories.where((item) => item.id == _categoryId);
-    final pageTitle = selectedCategory.isEmpty ? 'Library' : selectedCategory.first.name;
+    final selectedCategory = visibleCategories.where(
+      (item) => item.id == _categoryId,
+    );
+    final pageTitle = selectedCategory.isEmpty
+        ? 'Library'
+        : selectedCategory.first.name;
     return Scaffold(
       appBar: AppBar(
         title: _selectionMode
             ? Text('${_selectedIds.length} selected')
             : _searchExpanded
-                ? TextField(
-                    autofocus: true,
-                    decoration: const InputDecoration(hintText: 'Search library', border: InputBorder.none),
-                    onChanged: (value) => setState(() => _search = value),
-                  )
-                : Text(pageTitle),
+            ? TextField(
+                autofocus: true,
+                decoration: const InputDecoration(
+                  hintText: 'Search library',
+                  border: InputBorder.none,
+                ),
+                onChanged: (value) => setState(() => _search = value),
+              )
+            : Text(pageTitle),
         leading: _selectionMode
             ? IconButton(
-                onPressed: () => setState(() { _selectionMode = false; _selectedIds.clear(); }),
+                onPressed: () => setState(() {
+                  _selectionMode = false;
+                  _selectedIds.clear();
+                }),
                 icon: const Icon(Icons.close),
               )
             : null,
         actions: _selectionMode
             ? [
-                IconButton(onPressed: () => _addSelectedToCategory(categories), tooltip: 'Add to category', icon: const Icon(Icons.create_new_folder_outlined)),
-                IconButton(onPressed: _categoryId == null ? null : _bulkRemoveFromCategory, tooltip: 'Remove from category', icon: const Icon(Icons.folder_off_outlined)),
-                IconButton(onPressed: _removeSelected, tooltip: 'Remove from library', icon: const Icon(Icons.delete_outline)),
+                IconButton(
+                  onPressed: () => _addSelectedToCategory(categories),
+                  tooltip: 'Add to category',
+                  icon: const Icon(Icons.create_new_folder_outlined),
+                ),
+                IconButton(
+                  onPressed: _categoryId == null
+                      ? null
+                      : _bulkRemoveFromCategory,
+                  tooltip: 'Remove from category',
+                  icon: const Icon(Icons.folder_off_outlined),
+                ),
+                IconButton(
+                  onPressed: _removeSelected,
+                  tooltip: 'Remove from library',
+                  icon: const Icon(Icons.delete_outline),
+                ),
               ]
             : [
                 IconButton(
-                  onPressed: () => setState(() { _searchExpanded = !_searchExpanded; if (!_searchExpanded) _search = ''; }),
+                  onPressed: () => setState(() {
+                    _searchExpanded = !_searchExpanded;
+                    if (!_searchExpanded) _search = '';
+                  }),
                   tooltip: 'Search',
                   icon: Icon(_searchExpanded ? Icons.close : Icons.search),
                 ),
-                IconButton(onPressed: _filterLibrary, tooltip: 'Filter', icon: const Icon(Icons.filter_list)),
-                IconButton(onPressed: _sortLibrary, tooltip: 'Sort', icon: const Icon(Icons.sort)),
+                IconButton(
+                  onPressed: _filterLibrary,
+                  tooltip: 'Filter',
+                  icon: const Icon(Icons.filter_list),
+                ),
+                IconButton(
+                  onPressed: _sortLibrary,
+                  tooltip: 'Sort',
+                  icon: const Icon(Icons.sort),
+                ),
                 PopupMenuButton<String>(
                   onSelected: (value) {
-                    if (value == 'select') { setState(() => _selectionMode = true); }
-                    if (value == 'category') { _createCategory(); }
-                    if (value == 'manage') { _manageCategories(categories); }
-                    if (value == 'display') {
-                      const modes = ['compactGrid', 'comfortableGrid', 'coverOnly', 'list'];
-                      _setDisplayMode(modes[(modes.indexOf(_displayMode) + 1) % modes.length]);
+                    if (value == 'select') {
+                      setState(() => _selectionMode = true);
                     }
-                    if (value == 'clear') { setState(() {
-                      _search = '';
-                      _publisher = null;
-                      _year = null;
-                      _hasMetadata = null;
-                      _categoryId = null;
-                    }); }
+                    if (value == 'category') {
+                      _createCategory();
+                    }
+                    if (value == 'manage') {
+                      _manageCategories(categories);
+                    }
+                    if (value == 'display') {
+                      const modes = [
+                        'compactGrid',
+                        'comfortableGrid',
+                        'coverOnly',
+                        'list',
+                      ];
+                      _setDisplayMode(
+                        modes[(modes.indexOf(_displayMode) + 1) % modes.length],
+                      );
+                    }
+                    if (value == 'clear') {
+                      setState(() {
+                        _search = '';
+                        _publisher = null;
+                        _year = null;
+                        _hasMetadata = null;
+                        _categoryId = null;
+                      });
+                    }
                   },
                   itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'select', child: Text('Select comics')),
-                    PopupMenuItem(value: 'category', child: Text('Create category')),
-                    PopupMenuItem(value: 'manage', child: Text('Manage categories')),
-                    PopupMenuItem(value: 'display', child: Text('Change display mode')),
+                    PopupMenuItem(
+                      value: 'select',
+                      child: Text('Select comics'),
+                    ),
+                    PopupMenuItem(
+                      value: 'category',
+                      child: Text('Create category'),
+                    ),
+                    PopupMenuItem(
+                      value: 'manage',
+                      child: Text('Manage categories'),
+                    ),
+                    PopupMenuItem(
+                      value: 'display',
+                      child: Text('Change display mode'),
+                    ),
                     PopupMenuItem(value: 'clear', child: Text('Clear filters')),
                   ],
                 ),
               ],
         bottom: _isImporting
-            ? const PreferredSize(preferredSize: Size.fromHeight(3), child: LinearProgressIndicator())
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(3),
+                child: LinearProgressIndicator(),
+              )
             : null,
       ),
-      body: Column(children: [
-        if (visibleCategories.isNotEmpty)
-          SizedBox(
-            height: 52,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              children: [
-                ChoiceChip(label: const Text('All'), selected: _categoryId == null, onSelected: (_) => _selectCategory(null)),
-                for (final category in visibleCategories)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: ChoiceChip(
-                      label: Text('${category.name} · ${category.itemCount}'),
-                      selected: _categoryId == category.id,
-                      onSelected: (_) => _selectCategory(category.id),
-                    ),
+      body: Column(
+        children: [
+          if (visibleCategories.isNotEmpty)
+            SizedBox(
+              height: 52,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                children: [
+                  ChoiceChip(
+                    label: const Text('All'),
+                    selected: _categoryId == null,
+                    onSelected: (_) => _selectCategory(null),
                   ),
-                IconButton(onPressed: _createCategory, icon: const Icon(Icons.add), tooltip: 'Add category'),
-              ],
+                  for (final category in visibleCategories)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: ChoiceChip(
+                        label: Text('${category.name} · ${category.itemCount}'),
+                        selected: _categoryId == category.id,
+                        onSelected: (_) => _selectCategory(category.id),
+                      ),
+                    ),
+                  IconButton(
+                    onPressed: _createCategory,
+                    icon: const Icon(Icons.add),
+                    tooltip: 'Add category',
+                  ),
+                ],
+              ),
+            )
+          else
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _createCategory,
+                icon: const Icon(Icons.add),
+                label: const Text('Create category'),
+              ),
             ),
-          )
-        else
-          Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: _createCategory, icon: const Icon(Icons.add), label: const Text('Create category'))),
-        Expanded(
-          child: library.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, _) => _LibraryError(onRetry: _refreshLibrary),
-            data: (comics) {
-              if (comics.isEmpty) {
-                final noFilter = _search.isEmpty && _publisher == null && _year == null && _hasMetadata == null && _categoryId == null;
-                if (noFilter) { return _EmptyLibrary(isImporting: _isImporting, onImport: _showImportOptions); }
-                if (_categoryId != null && _search.isEmpty && _publisher == null && _year == null && _hasMetadata == null) {
-                  return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Text('This category is empty'),
-                    TextButton(onPressed: () => _selectCategory(null), child: const Text('Show all comics')),
-                  ]));
+          Expanded(
+            child: library.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (_, _) => _LibraryError(onRetry: _refreshLibrary),
+              data: (comics) {
+                if (comics.isEmpty) {
+                  final noFilter =
+                      _search.isEmpty &&
+                      _publisher == null &&
+                      _year == null &&
+                      _hasMetadata == null &&
+                      _categoryId == null;
+                  if (noFilter) {
+                    return _EmptyLibrary(
+                      isImporting: _isImporting,
+                      onImport: _showImportOptions,
+                    );
+                  }
+                  if (_categoryId != null &&
+                      _search.isEmpty &&
+                      _publisher == null &&
+                      _year == null &&
+                      _hasMetadata == null) {
+                    return Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('This category is empty'),
+                          TextButton(
+                            onPressed: () => _selectCategory(null),
+                            child: const Text('Show all comics'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                  return Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('No matching comics'),
+                        TextButton(
+                          onPressed: () => setState(() {
+                            _search = '';
+                            _publisher = null;
+                            _year = null;
+                            _hasMetadata = null;
+                            _categoryId = null;
+                          }),
+                          child: const Text('Clear filters'),
+                        ),
+                      ],
+                    ),
+                  );
                 }
-                return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  const Text('No matching comics'),
-                  TextButton(onPressed: () => setState(() {
-                    _search = '';
-                    _publisher = null;
-                    _year = null;
-                    _hasMetadata = null;
-                    _categoryId = null;
-                  }), child: const Text('Clear filters')),
-                ]));
-              }
-              if (_displayMode == 'list') {
+                if (_displayMode == 'list') {
+                  return RefreshIndicator(
+                    onRefresh: () async => _refreshLibrary(),
+                    child: ListView.builder(
+                      itemCount: comics.length,
+                      itemBuilder: (context, index) {
+                        final comic = comics[index];
+                        final selected = _selectedIds.contains(comic.id);
+                        return ListTile(
+                          selected: selected,
+                          onLongPress: () => _toggleSelected(comic),
+                          onTap: () => _selectionMode
+                              ? _toggleSelected(comic)
+                              : context.push('/library/comic/${comic.id}'),
+                          leading: SizedBox(
+                            width: 58,
+                            height: 78,
+                            child: Image.file(
+                              File(comic.coverPath),
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) =>
+                                  const Icon(Icons.menu_book),
+                            ),
+                          ),
+                          title: Text(comic.displayTitle),
+                          subtitle: Text(
+                            '${comic.effectivePublisher ?? 'Local comic'} · ${comic.pageCount} pages',
+                          ),
+                          trailing: selected
+                              ? const Icon(Icons.check_circle)
+                              : const Icon(Icons.chevron_right),
+                        );
+                      },
+                    ),
+                  );
+                }
+                final width = MediaQuery.sizeOf(context).width;
+                final columns =
+                    (width / (_displayMode == 'compactGrid' ? 132 : 154))
+                        .floor()
+                        .clamp(2, 8);
                 return RefreshIndicator(
                   onRefresh: () async => _refreshLibrary(),
-                  child: ListView.builder(
+                  child: GridView.builder(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 14,
+                      childAspectRatio: 0.58,
+                    ),
                     itemCount: comics.length,
                     itemBuilder: (context, index) {
                       final comic = comics[index];
                       final selected = _selectedIds.contains(comic.id);
-                      return ListTile(
-                        selected: selected,
+                      return GestureDetector(
                         onLongPress: () => _toggleSelected(comic),
-                        onTap: () => _selectionMode ? _toggleSelected(comic) : context.push('/library/comic/${comic.id}'),
-                        leading: SizedBox(
-                          width: 58,
-                          height: 78,
-                          child: Image.file(File(comic.coverPath), fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.menu_book)),
+                        onTap: () => _selectionMode
+                            ? _toggleSelected(comic)
+                            : context.push('/library/comic/${comic.id}'),
+                        child: Semantics(
+                          selected: selected,
+                          label: comic.displayTitle,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Image.file(
+                                        File(comic.coverPath),
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) =>
+                                            const ColoredBox(
+                                              color: Colors.black12,
+                                              child: Icon(Icons.menu_book),
+                                            ),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      top: 6,
+                                      left: 6,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          color: Colors.black54,
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
+                                        ),
+                                        child: const Padding(
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 3,
+                                          ),
+                                          child: Text(
+                                            'LOCAL',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 10,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    if (_displayMode == 'compactGrid')
+                                      Positioned(
+                                        left: 0,
+                                        right: 0,
+                                        bottom: 0,
+                                        child: ColoredBox(
+                                          color: Colors.black54,
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(6),
+                                            child: Text(
+                                              comic.displayTitle,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    if (selected)
+                                      Positioned.fill(
+                                        child: ColoredBox(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary
+                                              .withValues(alpha: 0.3),
+                                          child: const Align(
+                                            alignment: Alignment.topRight,
+                                            child: Icon(
+                                              Icons.check_circle,
+                                              size: 28,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              if (_displayMode != 'compactGrid' &&
+                                  _displayMode != 'coverOnly') ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  comic.displayTitle,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(
+                                  '${comic.pageCount} pages',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
-                        title: Text(comic.displayTitle),
-                        subtitle: Text('${comic.effectivePublisher ?? 'Local comic'} · ${comic.pageCount} pages'),
-                        trailing: selected ? const Icon(Icons.check_circle) : const Icon(Icons.chevron_right),
                       );
                     },
                   ),
                 );
-              }
-              final width = MediaQuery.sizeOf(context).width;
-              final columns = (width / (_displayMode == 'compactGrid' ? 132 : 154)).floor().clamp(2, 8);
-              return RefreshIndicator(
-                onRefresh: () async => _refreshLibrary(),
-                child: GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columns,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 14,
-                    childAspectRatio: 0.58,
-                  ),
-                  itemCount: comics.length,
-                  itemBuilder: (context, index) {
-                    final comic = comics[index];
-                    final selected = _selectedIds.contains(comic.id);
-                    return GestureDetector(
-                      onLongPress: () => _toggleSelected(comic),
-                      onTap: () => _selectionMode ? _toggleSelected(comic) : context.push('/library/comic/${comic.id}'),
-                      child: Semantics(
-                        selected: selected,
-                        label: comic.displayTitle,
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Expanded(child: Stack(fit: StackFit.expand, children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: Image.file(File(comic.coverPath), fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: Colors.black12, child: Icon(Icons.menu_book))),
-                            ),
-                            Positioned(
-                              top: 6,
-                              left: 6,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(4)),
-                                child: const Padding(padding: EdgeInsets.symmetric(horizontal: 6, vertical: 3), child: Text('LOCAL', style: TextStyle(color: Colors.white, fontSize: 10))),
-                              ),
-                            ),
-                            if (_displayMode == 'compactGrid')
-                              Positioned(left: 0, right: 0, bottom: 0, child: ColoredBox(
-                                color: Colors.black54,
-                                child: Padding(padding: const EdgeInsets.all(6), child: Text(comic.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white))),
-                              )),
-                            if (selected)
-                              Positioned.fill(child: ColoredBox(
-                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
-                                child: const Align(alignment: Alignment.topRight, child: Icon(Icons.check_circle, size: 28)),
-                              )),
-                          ])),
-                          if (_displayMode != 'compactGrid' && _displayMode != 'coverOnly') ...[
-                            const SizedBox(height: 6),
-                            Text(comic.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis),
-                            Text('${comic.pageCount} pages', style: Theme.of(context).textTheme.bodySmall),
-                          ],
-                        ]),
-                      ),
-                    );
-                  },
-                ),
-              );
-            },
+              },
+            ),
           ),
-        ),
-      ]),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _isImporting ? null : _showImportOptions,
-        icon: _isImporting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add),
-        label: Text(_isImporting ? (_progressText ?? 'Scanning') : 'Import comics'),
+        icon: _isImporting
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.add),
+        label: Text(
+          _isImporting ? (_progressText ?? 'Scanning') : 'Import comics',
+        ),
       ),
     );
   }
 }
 
 class _EmptyLibrary extends StatelessWidget {
-  const _EmptyLibrary({
-    required this.isImporting,
-    required this.onImport,
-  });
+  const _EmptyLibrary({required this.isImporting, required this.onImport});
 
   final bool isImporting;
   final VoidCallback onImport;
@@ -827,14 +1158,8 @@ class _ImportCandidateTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  candidate.displayTitle,
-                  style: theme.textTheme.titleSmall,
-                ),
-                Text(
-                  candidate.fileName,
-                  style: theme.textTheme.bodySmall,
-                ),
+                Text(candidate.displayTitle, style: theme.textTheme.titleSmall),
+                Text(candidate.fileName, style: theme.textTheme.bodySmall),
                 if (candidate.pages.isNotEmpty)
                   Text(
                     '${candidate.pages.length} pages · '
@@ -877,13 +1202,9 @@ class _LibraryError extends StatelessWidget {
         children: [
           const Text('Your local library could not be loaded.'),
           const SizedBox(height: 12),
-          FilledButton(
-            onPressed: onRetry,
-            child: const Text('Try again'),
-          ),
+          FilledButton(onPressed: onRetry, child: const Text('Try again')),
         ],
       ),
     );
   }
 }
-

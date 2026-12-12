@@ -17,7 +17,8 @@ class CbzComicDocument implements ComicDocument {
     required List<ComicPageDescriptor> pages,
     this.deleteArchiveOnClose = false,
     BoundedPageCache? cache,
-  }) : pages = List.unmodifiable(pages), _cache = cache ?? BoundedPageCache();
+  }) : pages = List.unmodifiable(pages),
+       _cache = cache ?? BoundedPageCache();
 
   static const int maximumPageBytes = 128 * 1024 * 1024;
   static const int maximumDecodedPixels = 40 * 1000 * 1000;
@@ -38,7 +39,8 @@ class CbzComicDocument implements ComicDocument {
   int get pageCount => pages.length;
 
   @override
-  Future<Uint8List> loadPageImage(int pageIndex, {
+  Future<Uint8List> loadPageImage(
+    int pageIndex, {
     required int targetWidth,
     required int targetHeight,
   }) async {
@@ -61,7 +63,8 @@ class CbzComicDocument implements ComicDocument {
       'maximumPageBytes': maximumPageBytes,
       'maximumDecodedPixels': maximumDecodedPixels,
     }, debugLabel: 'ComicShelf CBZ page decoder');
-    if (_closed) throw StateError('The document closed while a page was loading.');
+    if (_closed)
+      throw StateError('The document closed while a page was loading.');
     _cache.put(key, decoded);
     return decoded;
   }
@@ -90,29 +93,46 @@ Uint8List _decodeArchivePage(Map<String, Object> request) {
         break;
       }
     }
-    if (selected == null) throw FormatException('Page "$entryName" is missing from the archive.');
+    if (selected == null)
+      throw FormatException('Page "$entryName" is missing from the archive.');
     final maximumPageBytes = request['maximumPageBytes']! as int;
     if (selected.size <= 0 || selected.size > maximumPageBytes) {
-      throw const FormatException('This page exceeds the supported 128 MiB page limit.');
+      throw const FormatException(
+        'This page exceeds the supported 128 MiB page limit.',
+      );
     }
     final bytes = selected.readBytes();
-    if (bytes == null || bytes.isEmpty || bytes.lengthInBytes > maximumPageBytes) {
-      throw const FormatException('The page data is empty, damaged or too large.');
+    if (bytes == null ||
+        bytes.isEmpty ||
+        bytes.lengthInBytes > maximumPageBytes) {
+      throw const FormatException(
+        'The page data is empty, damaged or too large.',
+      );
     }
     image.Decoder.defaultMaxPixels = request['maximumDecodedPixels']! as int;
     final decoded = image.decodeImage(bytes, frame: 0);
-    if (decoded == null) throw const FormatException('This page is not a supported or valid image.');
+    if (decoded == null)
+      throw const FormatException(
+        'This page is not a supported or valid image.',
+      );
     final width = request['targetWidth']! as int;
     final height = request['targetHeight']! as int;
     final output = decoded.width > width || decoded.height > height
-        ? image.copyResize(decoded, width: width, height: height,
-            maintainAspect: true, interpolation: image.Interpolation.average)
+        ? image.copyResize(
+            decoded,
+            width: width,
+            height: height,
+            maintainAspect: true,
+            interpolation: image.Interpolation.average,
+          )
         : decoded;
     return output.hasAlpha
         ? Uint8List.fromList(image.encodePng(output))
         : Uint8List.fromList(image.encodeJpg(output, quality: 92));
   } on ArchiveException {
-    throw const FormatException('The archive or page data is damaged (ZIP/CRC validation failed).');
+    throw const FormatException(
+      'The archive or page data is damaged (ZIP/CRC validation failed).',
+    );
   } finally {
     input.closeSync();
   }

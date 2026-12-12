@@ -1,7 +1,9 @@
 import 'dart:typed_data';
 
 enum ComicDocumentFormat { cbz }
+
 enum PageDirection { leftToRight, rightToLeft }
+
 enum PageFitMode { fitScreen, fitWidth, fitHeight, originalSize }
 
 class ComicPageDescriptor {
@@ -29,7 +31,8 @@ abstract interface class ComicDocument {
   ComicDocumentFormat get format;
   int get pageCount;
   List<ComicPageDescriptor> get pages;
-  Future<Uint8List> loadPageImage(int pageIndex, {
+  Future<Uint8List> loadPageImage(
+    int pageIndex, {
     required int targetWidth,
     required int targetHeight,
   });

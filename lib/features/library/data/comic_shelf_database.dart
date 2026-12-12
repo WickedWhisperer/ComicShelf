@@ -30,8 +30,8 @@ class ComicShelfDatabase extends GeneratedDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (migrator) async {
-          await customStatement('''
+    onCreate: (migrator) async {
+      await customStatement('''
             CREATE TABLE local_comics (
               id TEXT PRIMARY KEY NOT NULL,
               source_uri TEXT NOT NULL UNIQUE,
@@ -59,7 +59,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
               year_override TEXT
             )
           ''');
-          await customStatement('''
+      await customStatement('''
             CREATE TABLE comic_pages (
               id TEXT PRIMARY KEY NOT NULL,
               comic_id TEXT NOT NULL REFERENCES local_comics(id) ON DELETE CASCADE,
@@ -73,16 +73,16 @@ class ComicShelfDatabase extends GeneratedDatabase {
               UNIQUE(comic_id, page_index)
             )
           ''');
-          await customStatement(
-            'CREATE INDEX comic_pages_comic_order ON comic_pages(comic_id, page_index)',
-          );
-          await customStatement(
-            'CREATE INDEX local_comics_imported_at ON local_comics(imported_at DESC)',
-          );
-          await customStatement(
-            'CREATE INDEX local_comics_sha256 ON local_comics(sha256)',
-          );
-          await customStatement('''
+      await customStatement(
+        'CREATE INDEX comic_pages_comic_order ON comic_pages(comic_id, page_index)',
+      );
+      await customStatement(
+        'CREATE INDEX local_comics_imported_at ON local_comics(imported_at DESC)',
+      );
+      await customStatement(
+        'CREATE INDEX local_comics_sha256 ON local_comics(sha256)',
+      );
+      await customStatement('''
             CREATE TABLE library_categories (
               id TEXT PRIMARY KEY NOT NULL,
               name TEXT NOT NULL,
@@ -91,40 +91,54 @@ class ComicShelfDatabase extends GeneratedDatabase {
               created_at INTEGER NOT NULL
             )
           ''');
-          await customStatement(
-            'CREATE UNIQUE INDEX library_categories_name ON library_categories(lower(name))',
-          );
-          await customStatement('''
+      await customStatement(
+        'CREATE UNIQUE INDEX library_categories_name ON library_categories(lower(name))',
+      );
+      await customStatement('''
             CREATE TABLE comic_category_assignments (
               comic_id TEXT NOT NULL REFERENCES local_comics(id) ON DELETE CASCADE,
               category_id TEXT NOT NULL REFERENCES library_categories(id) ON DELETE CASCADE,
               PRIMARY KEY(comic_id, category_id)
             )
           ''');
-          await customStatement('''
+      await customStatement('''
             CREATE TABLE library_preferences (
               preference_key TEXT PRIMARY KEY NOT NULL,
               preference_value TEXT NOT NULL
             )
           ''');
-          await customStatement('''
+      await customStatement('''
             CREATE TABLE comic_reader_progress (
               comic_id TEXT PRIMARY KEY NOT NULL REFERENCES local_comics(id) ON DELETE CASCADE,
               current_page_index INTEGER NOT NULL DEFAULT 0,
               updated_at INTEGER NOT NULL
             )
           ''');
-        },
-        onUpgrade: (migrator, from, to) async {
-          if (from < 2) {
-            await customStatement('ALTER TABLE local_comics ADD COLUMN title_override TEXT');
-            await customStatement('ALTER TABLE local_comics ADD COLUMN series_override TEXT');
-            await customStatement('ALTER TABLE local_comics ADD COLUMN issue_number_override TEXT');
-            await customStatement('ALTER TABLE local_comics ADD COLUMN volume_override TEXT');
-            await customStatement('ALTER TABLE local_comics ADD COLUMN publisher_override TEXT');
-            await customStatement('ALTER TABLE local_comics ADD COLUMN summary_override TEXT');
-            await customStatement('ALTER TABLE local_comics ADD COLUMN year_override TEXT');
-            await customStatement('''
+    },
+    onUpgrade: (migrator, from, to) async {
+      if (from < 2) {
+        await customStatement(
+          'ALTER TABLE local_comics ADD COLUMN title_override TEXT',
+        );
+        await customStatement(
+          'ALTER TABLE local_comics ADD COLUMN series_override TEXT',
+        );
+        await customStatement(
+          'ALTER TABLE local_comics ADD COLUMN issue_number_override TEXT',
+        );
+        await customStatement(
+          'ALTER TABLE local_comics ADD COLUMN volume_override TEXT',
+        );
+        await customStatement(
+          'ALTER TABLE local_comics ADD COLUMN publisher_override TEXT',
+        );
+        await customStatement(
+          'ALTER TABLE local_comics ADD COLUMN summary_override TEXT',
+        );
+        await customStatement(
+          'ALTER TABLE local_comics ADD COLUMN year_override TEXT',
+        );
+        await customStatement('''
               CREATE TABLE library_categories (
                 id TEXT PRIMARY KEY NOT NULL,
                 name TEXT NOT NULL,
@@ -133,40 +147,42 @@ class ComicShelfDatabase extends GeneratedDatabase {
                 created_at INTEGER NOT NULL
               )
             ''');
-            await customStatement(
-              'CREATE UNIQUE INDEX library_categories_name ON library_categories(lower(name))',
-            );
-            await customStatement('''
+        await customStatement(
+          'CREATE UNIQUE INDEX library_categories_name ON library_categories(lower(name))',
+        );
+        await customStatement('''
               CREATE TABLE comic_category_assignments (
                 comic_id TEXT NOT NULL REFERENCES local_comics(id) ON DELETE CASCADE,
                 category_id TEXT NOT NULL REFERENCES library_categories(id) ON DELETE CASCADE,
                 PRIMARY KEY(comic_id, category_id)
               )
             ''');
-            await customStatement('''
+        await customStatement('''
               CREATE TABLE library_preferences (
                 preference_key TEXT PRIMARY KEY NOT NULL,
                 preference_value TEXT NOT NULL
               )
             ''');
-          }
-          if (from < 3) {
-            await customStatement('''
+      }
+      if (from < 3) {
+        await customStatement('''
               CREATE TABLE comic_reader_progress (
                 comic_id TEXT PRIMARY KEY NOT NULL REFERENCES local_comics(id) ON DELETE CASCADE,
                 current_page_index INTEGER NOT NULL DEFAULT 0,
                 updated_at INTEGER NOT NULL
               )
             ''');
-          }
-        },
-        beforeOpen: (details) async {
-          await customStatement('PRAGMA foreign_keys = ON');
-          await customStatement('PRAGMA journal_mode = WAL');
-        },
-      );
+      }
+    },
+    beforeOpen: (details) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+      await customStatement('PRAGMA journal_mode = WAL');
+    },
+  );
 
-  Future<List<LocalComic>> getLibrary({LibraryQuery query = const LibraryQuery()}) async {
+  Future<List<LocalComic>> getLibrary({
+    LibraryQuery query = const LibraryQuery(),
+  }) async {
     final clauses = <String>[];
     final variables = <Variable>[];
 
@@ -195,7 +211,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
       }
     }
     if (query.publisher != null && query.publisher!.trim().isNotEmpty) {
-      clauses.add("""lower(coalesce(c.publisher_override, c.publisher, '')) = lower(?)""");
+      clauses.add(
+        """lower(coalesce(c.publisher_override, c.publisher, '')) = lower(?)""",
+      );
       variables.add(Variable.withString(query.publisher!.trim()));
     }
     if (query.year != null && query.year!.trim().isNotEmpty) {
@@ -211,17 +229,17 @@ class ComicShelfDatabase extends GeneratedDatabase {
           nullif(trim(coalesce(c.issue_number_override, c.issue_number, '')), '') IS NOT NULL
         )
       ''';
-      clauses.add(query.hasMetadata! ? metadataExpression : 'NOT $metadataExpression');
+      clauses.add(
+        query.hasMetadata! ? metadataExpression : 'NOT $metadataExpression',
+      );
     }
 
     final orderBy = switch (query.sort) {
-      LibrarySort.title =>
-        "coalesce(c.series_override, c.series, c.title_override, c.title, c.file_name) COLLATE NOCASE",
+      LibrarySort.title => "coalesce(c.series_override, c.series, c.title_override, c.title, c.file_name) COLLATE NOCASE",
       LibrarySort.dateAdded => 'c.imported_at',
       LibrarySort.publisher =>
         "coalesce(c.publisher_override, c.publisher, '') COLLATE NOCASE",
-      LibrarySort.series =>
-        "coalesce(c.series_override, c.series, c.title_override, c.title, c.file_name) COLLATE NOCASE",
+      LibrarySort.series => "coalesce(c.series_override, c.series, c.title_override, c.title, c.file_name) COLLATE NOCASE",
       LibrarySort.issueNumber =>
         "coalesce(c.issue_number_override, c.issue_number, '') COLLATE NOCASE",
       LibrarySort.year => "coalesce(c.year_override, c.year, '')",
@@ -251,7 +269,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
       sourceUri: data['source_uri'] as String,
       fileName: data['file_name'] as String,
       fileSize: data['file_size'] as int,
-      importedAt: DateTime.fromMillisecondsSinceEpoch(data['imported_at'] as int),
+      importedAt: DateTime.fromMillisecondsSinceEpoch(
+        data['imported_at'] as int,
+      ),
       pageCount: data['page_count'] as int,
       coverPath: data['cover_path'] as String,
       sha256: data['sha256'] as String?,
@@ -280,18 +300,24 @@ class ComicShelfDatabase extends GeneratedDatabase {
       GROUP BY c.id
       ORDER BY c.position ASC, c.name COLLATE NOCASE ASC
     ''').get();
-    return rows.map((row) => LibraryCategory(
-      id: row.data['id'] as String,
-      name: row.data['name'] as String,
-      position: row.data['position'] as int,
-      hidden: (row.data['is_hidden'] as int) == 1,
-      itemCount: row.data['item_count'] as int,
-    )).toList(growable: false);
+    return rows
+        .map(
+          (row) => LibraryCategory(
+            id: row.data['id'] as String,
+            name: row.data['name'] as String,
+            position: row.data['position'] as int,
+            hidden: (row.data['is_hidden'] as int) == 1,
+            itemCount: row.data['item_count'] as int,
+          ),
+        )
+        .toList(growable: false);
   }
 
   Future<String> createCategory(String name) async {
     final normalized = name.trim();
-    if (normalized.isEmpty) { throw ArgumentError('Category name cannot be empty.'); }
+    if (normalized.isEmpty) {
+      throw ArgumentError('Category name cannot be empty.');
+    }
     final row = await customSelect(
       'SELECT coalesce(max(position), -1) + 1 AS next_position FROM library_categories',
     ).getSingle();
@@ -310,7 +336,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
 
   Future<void> renameCategory(String id, String name) async {
     final normalized = name.trim();
-    if (normalized.isEmpty) { throw ArgumentError('Category name cannot be empty.'); }
+    if (normalized.isEmpty) {
+      throw ArgumentError('Category name cannot be empty.');
+    }
     await customUpdate(
       'UPDATE library_categories SET name = ? WHERE id = ?',
       variables: [Variable.withString(normalized), Variable.withString(id)],
@@ -328,7 +356,10 @@ class ComicShelfDatabase extends GeneratedDatabase {
     await customStatement('DELETE FROM library_categories WHERE id = ?', [id]);
   }
 
-  Future<void> updateComicCategories(String comicId, List<String> categoryIds) async {
+  Future<void> updateComicCategories(
+    String comicId,
+    List<String> categoryIds,
+  ) async {
     await transaction(() async {
       await customStatement(
         'DELETE FROM comic_category_assignments WHERE comic_id = ?',
@@ -346,20 +377,30 @@ class ComicShelfDatabase extends GeneratedDatabase {
     });
   }
 
-
-  Future<void> addCategoryToComics(List<String> comicIds, String categoryId) async {
+  Future<void> addCategoryToComics(
+    List<String> comicIds,
+    String categoryId,
+  ) async {
     await transaction(() async {
       for (final comicId in comicIds) {
         await customInsert(
           'INSERT INTO comic_category_assignments (comic_id, category_id) VALUES (?, ?) ON CONFLICT(comic_id, category_id) DO NOTHING',
-          variables: [Variable.withString(comicId), Variable.withString(categoryId)],
+          variables: [
+            Variable.withString(comicId),
+            Variable.withString(categoryId),
+          ],
         );
       }
     });
   }
 
-  Future<void> removeCategoryFromComics(List<String> comicIds, String categoryId) async {
-    if (comicIds.isEmpty) { return; }
+  Future<void> removeCategoryFromComics(
+    List<String> comicIds,
+    String categoryId,
+  ) async {
+    if (comicIds.isEmpty) {
+      return;
+    }
     final placeholders = List.filled(comicIds.length, '?').join(', ');
     await customStatement(
       'DELETE FROM comic_category_assignments WHERE category_id = ? AND comic_id IN ($placeholders)',
@@ -387,11 +428,21 @@ class ComicShelfDatabase extends GeneratedDatabase {
       ''',
       variables: [
         Variable<String>(title?.trim().isEmpty == true ? null : title?.trim()),
-        Variable<String>(series?.trim().isEmpty == true ? null : series?.trim()),
-        Variable<String>(issueNumber?.trim().isEmpty == true ? null : issueNumber?.trim()),
-        Variable<String>(volume?.trim().isEmpty == true ? null : volume?.trim()),
-        Variable<String>(publisher?.trim().isEmpty == true ? null : publisher?.trim()),
-        Variable<String>(summary?.trim().isEmpty == true ? null : summary?.trim()),
+        Variable<String>(
+          series?.trim().isEmpty == true ? null : series?.trim(),
+        ),
+        Variable<String>(
+          issueNumber?.trim().isEmpty == true ? null : issueNumber?.trim(),
+        ),
+        Variable<String>(
+          volume?.trim().isEmpty == true ? null : volume?.trim(),
+        ),
+        Variable<String>(
+          publisher?.trim().isEmpty == true ? null : publisher?.trim(),
+        ),
+        Variable<String>(
+          summary?.trim().isEmpty == true ? null : summary?.trim(),
+        ),
         Variable<String>(year?.trim().isEmpty == true ? null : year?.trim()),
         Variable.withString(comicId),
       ],
@@ -399,7 +450,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   Future<List<String>> removeComicsFromLibrary(List<String> comicIds) async {
-    if (comicIds.isEmpty) { return const []; }
+    if (comicIds.isEmpty) {
+      return const [];
+    }
     final placeholders = List.filled(comicIds.length, '?').join(', ');
     return transaction(() async {
       final rows = await customSelect(
@@ -510,16 +563,20 @@ class ComicShelfDatabase extends GeneratedDatabase {
       'SELECT * FROM comic_pages WHERE comic_id = ? ORDER BY page_index ASC',
       variables: [Variable.withString(comicId)],
     ).get();
-    return rows.map((row) => ComicPageIndexEntry(
-      index: row.data['page_index'] as int,
-      archivePath: row.data['archive_path'] as String,
-      uncompressedSize: row.data['uncompressed_size'] as int,
-      compressedSize: row.data['compressed_size'] as int,
-      crc32: row.data['crc32'] as int,
-      stableKey: row.data['id'] as String,
-      role: row.data['role'] as String?,
-      doublePage: (row.data['double_page'] as int) == 1,
-    )).toList(growable: false);
+    return rows
+        .map(
+          (row) => ComicPageIndexEntry(
+            index: row.data['page_index'] as int,
+            archivePath: row.data['archive_path'] as String,
+            uncompressedSize: row.data['uncompressed_size'] as int,
+            compressedSize: row.data['compressed_size'] as int,
+            crc32: row.data['crc32'] as int,
+            stableKey: row.data['id'] as String,
+            role: row.data['role'] as String?,
+            doublePage: (row.data['double_page'] as int) == 1,
+          ),
+        )
+        .toList(growable: false);
   }
 
   Future<ReaderProgress> getReaderProgress(String comicId) async {
@@ -527,15 +584,18 @@ class ComicShelfDatabase extends GeneratedDatabase {
       'SELECT current_page_index, updated_at FROM comic_reader_progress WHERE comic_id = ? LIMIT 1',
       variables: [Variable.withString(comicId)],
     ).get();
-    if (rows.isEmpty) return ReaderProgress(
-      comicId: comicId,
-      currentPageIndex: 0,
-      updatedAt: DateTime.fromMillisecondsSinceEpoch(0),
-    );
+    if (rows.isEmpty)
+      return ReaderProgress(
+        comicId: comicId,
+        currentPageIndex: 0,
+        updatedAt: DateTime.fromMillisecondsSinceEpoch(0),
+      );
     return ReaderProgress(
       comicId: comicId,
       currentPageIndex: rows.single.data['current_page_index'] as int,
-      updatedAt: DateTime.fromMillisecondsSinceEpoch(rows.single.data['updated_at'] as int),
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(
+        rows.single.data['updated_at'] as int,
+      ),
     );
   }
 
@@ -544,7 +604,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
     required int currentPageIndex,
     required int pageCount,
   }) async {
-    final safeIndex = pageCount <= 0 ? 0 : currentPageIndex.clamp(0, pageCount - 1).toInt();
+    final safeIndex = pageCount <= 0
+        ? 0
+        : currentPageIndex.clamp(0, pageCount - 1).toInt();
     await customInsert(
       '''
         INSERT INTO comic_reader_progress (comic_id, current_page_index, updated_at)
@@ -569,9 +631,8 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   Future<int> countComics() async {
-    final row = await customSelect(
-      'SELECT COUNT(*) AS total FROM local_comics',
-    ).getSingle();
+    final row = await customSelect('SELECT COUNT(*) AS total FROM local_comics')
+        .getSingle();
     return row.data['total'] as int;
   }
 }

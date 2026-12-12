@@ -59,11 +59,13 @@ void main() {
 
     final comics = await database.getLibrary();
     final count = await database.countComics();
-    final pages = await database.customSelect(
-      'SELECT page_index, archive_path FROM comic_pages '
-      'WHERE comic_id = ? ORDER BY page_index',
-      variables: [Variable.withString('comic-1')],
-    ).get();
+    final pages = await database
+        .customSelect(
+          'SELECT page_index, archive_path FROM comic_pages '
+          'WHERE comic_id = ? ORDER BY page_index',
+          variables: [Variable.withString('comic-1')],
+        )
+        .get();
 
     expect(count, 1);
     expect(comics.single.displayTitle, 'Example Series #4');
@@ -88,129 +90,142 @@ void main() {
 
     expect(await database.containsSourceUri(candidate.sourceUri), isTrue);
     expect(await database.containsHash(candidate.sha256), isTrue);
-    expect(await database.containsSourceUri('content://other/document'), isFalse);
-  });
-  test('supports categories, hidden state, filters and bulk assignment', () async {
-    final candidate = ComicImportCandidate(
-      id: 'comic-category',
-      sourceUri: 'content://provider/document/category',
-      fileName: 'category.cbz',
-      fileSize: 2048,
-      importedAt: DateTime.utc(2026, 12, 10),
-      sha256: 'category-hash',
-      coverPath: '/private/covers/category.jpg',
-      metadata: const ComicInfoMetadata(
-        fields: {
-          'Series': 'Detective Comics',
-          'Number': '27',
-          'Publisher': 'DC Comics',
-          'Year': '1939',
-        },
-        pages: [],
-        rawXml: '<ComicInfo />',
-      ),
-      pages: const [],
-    );
-    await database.insertImportedComic(candidate);
-    final categoryId = await database.createCategory('Favorites');
-    await database.updateComicCategories(candidate.id, [categoryId]);
-
-    final categories = await database.getCategories();
-    expect(categories.single.name, 'Favorites');
-    expect(categories.single.itemCount, 1);
-    await database.renameCategory(categoryId, 'Starred');
-    expect((await database.getCategories()).single.name, 'Starred');
-    await database.saveLibraryPreference('sort', 'title');
-    expect(await database.getLibraryPreference('sort'), 'title');
     expect(
-      (await database.getLibrary(query: LibraryQuery(categoryId: categoryId))).single.id,
-      candidate.id,
+      await database.containsSourceUri('content://other/document'),
+      isFalse,
     );
-    expect(
-      (await database.getLibrary(
-        query: const LibraryQuery(search: 'detective', descending: false),
-      )).single.displayTitle,
-      'Detective Comics #27',
-    );
-    expect(
-      (await database.getLibrary(
-        query: const LibraryQuery(publisher: 'dc comics', year: '1939'),
-      )),
-      hasLength(1),
-    );
-    await database.setCategoryHidden(categoryId, true);
-    expect((await database.getCategories()).single.hidden, isTrue);
-    await database.deleteCategory(categoryId);
-    expect(await database.getCategories(), isEmpty);
-    expect(await database.countComics(), 1);
   });
-
-  test('user metadata overrides do not replace imported ComicInfo values', () async {
-    final candidate = ComicImportCandidate(
-      id: 'comic-override',
-      sourceUri: 'content://provider/document/override',
-      fileName: 'override.cbz',
-      fileSize: 1024,
-      importedAt: DateTime.utc(2026, 12, 11),
-      sha256: 'override-hash',
-      coverPath: '/private/covers/override.jpg',
-      metadata: const ComicInfoMetadata(
-        fields: {'Series': 'Original Series', 'Number': '5'},
-        pages: [],
-        rawXml: '<ComicInfo><Series>Original Series</Series></ComicInfo>',
-      ),
-      pages: const [],
-    );
-    await database.insertImportedComic(candidate);
-    await database.updateMetadataOverrides(
-      comicId: candidate.id,
-      title: null,
-      series: 'My Corrected Series',
-      issueNumber: '5A',
-      volume: null,
-      publisher: null,
-      summary: null,
-      year: null,
-    );
-
-    final comic = await database.getComicById(candidate.id);
-    expect(comic!.series, 'Original Series');
-    expect(comic.seriesOverride, 'My Corrected Series');
-    expect(comic.issueNumber, '5');
-    expect(comic.displayTitle, 'My Corrected Series #5A');
-    await database.updateMetadataOverrides(
-      comicId: candidate.id,
-      title: 'Corrected Cover Title',
-      series: 'My Corrected Series',
-      issueNumber: '5A',
-      volume: null,
-      publisher: null,
-      summary: null,
-      year: null,
-    );
-    expect((await database.getComicById(candidate.id))!.displayTitle, 'Corrected Cover Title');
-  });
-
-  test('sorts the persisted library by title and file size', () async {
-    for (final item in [
-      ('comic-z', 'Zulu', 200),
-      ('comic-a', 'Alpha', 100),
-    ]) {
-      await database.insertImportedComic(ComicImportCandidate(
-        id: item.$1,
-        sourceUri: 'content://provider/document/${item.$1}',
-        fileName: '${item.$2}.cbz',
-        fileSize: item.$3,
-        importedAt: DateTime.utc(2026, 12, 12),
-        sha256: '${item.$1}-hash',
-        coverPath: '/private/covers/${item.$1}.jpg',
-        metadata: ComicInfoMetadata(
-          fields: {'Series': item.$2},
-          pages: const [],
+  test(
+    'supports categories, hidden state, filters and bulk assignment',
+    () async {
+      final candidate = ComicImportCandidate(
+        id: 'comic-category',
+        sourceUri: 'content://provider/document/category',
+        fileName: 'category.cbz',
+        fileSize: 2048,
+        importedAt: DateTime.utc(2026, 12, 10),
+        sha256: 'category-hash',
+        coverPath: '/private/covers/category.jpg',
+        metadata: const ComicInfoMetadata(
+          fields: {
+            'Series': 'Detective Comics',
+            'Number': '27',
+            'Publisher': 'DC Comics',
+            'Year': '1939',
+          },
+          pages: [],
           rawXml: '<ComicInfo />',
         ),
         pages: const [],
-      ));
+      );
+      await database.insertImportedComic(candidate);
+      final categoryId = await database.createCategory('Favorites');
+      await database.updateComicCategories(candidate.id, [categoryId]);
+
+      final categories = await database.getCategories();
+      expect(categories.single.name, 'Favorites');
+      expect(categories.single.itemCount, 1);
+      await database.renameCategory(categoryId, 'Starred');
+      expect((await database.getCategories()).single.name, 'Starred');
+      await database.saveLibraryPreference('sort', 'title');
+      expect(await database.getLibraryPreference('sort'), 'title');
+      expect(
+        (await database.getLibrary(query: LibraryQuery(categoryId: categoryId)))
+            .single
+            .id,
+        candidate.id,
+      );
+      expect(
+        (await database.getLibrary(
+          query: const LibraryQuery(search: 'detective', descending: false),
+        )).single.displayTitle,
+        'Detective Comics #27',
+      );
+      expect(
+        (await database.getLibrary(
+          query: const LibraryQuery(publisher: 'dc comics', year: '1939'),
+        )),
+        hasLength(1),
+      );
+      await database.setCategoryHidden(categoryId, true);
+      expect((await database.getCategories()).single.hidden, isTrue);
+      await database.deleteCategory(categoryId);
+      expect(await database.getCategories(), isEmpty);
+      expect(await database.countComics(), 1);
+    },
+  );
+
+  test(
+    'user metadata overrides do not replace imported ComicInfo values',
+    () async {
+      final candidate = ComicImportCandidate(
+        id: 'comic-override',
+        sourceUri: 'content://provider/document/override',
+        fileName: 'override.cbz',
+        fileSize: 1024,
+        importedAt: DateTime.utc(2026, 12, 11),
+        sha256: 'override-hash',
+        coverPath: '/private/covers/override.jpg',
+        metadata: const ComicInfoMetadata(
+          fields: {'Series': 'Original Series', 'Number': '5'},
+          pages: [],
+          rawXml: '<ComicInfo><Series>Original Series</Series></ComicInfo>',
+        ),
+        pages: const [],
+      );
+      await database.insertImportedComic(candidate);
+      await database.updateMetadataOverrides(
+        comicId: candidate.id,
+        title: null,
+        series: 'My Corrected Series',
+        issueNumber: '5A',
+        volume: null,
+        publisher: null,
+        summary: null,
+        year: null,
+      );
+
+      final comic = await database.getComicById(candidate.id);
+      expect(comic!.series, 'Original Series');
+      expect(comic.seriesOverride, 'My Corrected Series');
+      expect(comic.issueNumber, '5');
+      expect(comic.displayTitle, 'My Corrected Series #5A');
+      await database.updateMetadataOverrides(
+        comicId: candidate.id,
+        title: 'Corrected Cover Title',
+        series: 'My Corrected Series',
+        issueNumber: '5A',
+        volume: null,
+        publisher: null,
+        summary: null,
+        year: null,
+      );
+      expect(
+        (await database.getComicById(candidate.id))!.displayTitle,
+        'Corrected Cover Title',
+      );
+    },
+  );
+
+  test('sorts the persisted library by title and file size', () async {
+    for (final item in [('comic-z', 'Zulu', 200), ('comic-a', 'Alpha', 100)]) {
+      await database.insertImportedComic(
+        ComicImportCandidate(
+          id: item.$1,
+          sourceUri: 'content://provider/document/${item.$1}',
+          fileName: '${item.$2}.cbz',
+          fileSize: item.$3,
+          importedAt: DateTime.utc(2026, 12, 12),
+          sha256: '${item.$1}-hash',
+          coverPath: '/private/covers/${item.$1}.jpg',
+          metadata: ComicInfoMetadata(
+            fields: {'Series': item.$2},
+            pages: const [],
+            rawXml: '<ComicInfo />',
+          ),
+          pages: const [],
+        ),
+      );
     }
     final titleSorted = await database.getLibrary(
       query: const LibraryQuery(sort: LibrarySort.title, descending: false),
@@ -221,5 +236,4 @@ void main() {
     );
     expect(sizeSorted.map((comic) => comic.id), ['comic-a', 'comic-z']);
   });
-
 }

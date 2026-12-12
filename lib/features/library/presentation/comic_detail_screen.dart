@@ -12,12 +12,18 @@ class ComicDetailScreen extends ConsumerWidget {
 
   final String comicId;
 
-  Future<void> _editMetadata(BuildContext context, WidgetRef ref, LocalComic comic) async {
+  Future<void> _editMetadata(
+    BuildContext context,
+    WidgetRef ref,
+    LocalComic comic,
+  ) async {
     final title = TextEditingController(text: comic.effectiveTitle ?? '');
     final series = TextEditingController(text: comic.effectiveSeries ?? '');
     final issue = TextEditingController(text: comic.effectiveIssueNumber ?? '');
     final volume = TextEditingController(text: comic.effectiveVolume ?? '');
-    final publisher = TextEditingController(text: comic.effectivePublisher ?? '');
+    final publisher = TextEditingController(
+      text: comic.effectivePublisher ?? '',
+    );
     final year = TextEditingController(text: comic.effectiveYear ?? '');
     final summary = TextEditingController(text: comic.effectiveSummary ?? '');
     final save = await showDialog<bool>(
@@ -30,22 +36,53 @@ class ComicDetailScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(controller: series, decoration: const InputDecoration(labelText: 'Series')),
-                TextField(controller: title, decoration: const InputDecoration(labelText: 'Title')),
-                TextField(controller: issue, decoration: const InputDecoration(labelText: 'Issue number')),
-                TextField(controller: volume, decoration: const InputDecoration(labelText: 'Volume')),
-                TextField(controller: publisher, decoration: const InputDecoration(labelText: 'Publisher')),
-                TextField(controller: year, decoration: const InputDecoration(labelText: 'Year')),
-                TextField(controller: summary, minLines: 2, maxLines: 5, decoration: const InputDecoration(labelText: 'Summary')),
+                TextField(
+                  controller: series,
+                  decoration: const InputDecoration(labelText: 'Series'),
+                ),
+                TextField(
+                  controller: title,
+                  decoration: const InputDecoration(labelText: 'Title'),
+                ),
+                TextField(
+                  controller: issue,
+                  decoration: const InputDecoration(labelText: 'Issue number'),
+                ),
+                TextField(
+                  controller: volume,
+                  decoration: const InputDecoration(labelText: 'Volume'),
+                ),
+                TextField(
+                  controller: publisher,
+                  decoration: const InputDecoration(labelText: 'Publisher'),
+                ),
+                TextField(
+                  controller: year,
+                  decoration: const InputDecoration(labelText: 'Year'),
+                ),
+                TextField(
+                  controller: summary,
+                  minLines: 2,
+                  maxLines: 5,
+                  decoration: const InputDecoration(labelText: 'Summary'),
+                ),
                 const SizedBox(height: 8),
-                const Text('Edits are saved as user overrides. Embedded ComicInfo.xml values are preserved.'),
+                const Text(
+                  'Edits are saved as user overrides. Embedded ComicInfo.xml values are preserved.',
+                ),
               ],
             ),
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Save'),
+          ),
         ],
       ),
     );
@@ -83,30 +120,45 @@ class ComicDetailScreen extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: 'Edit metadata',
-            onPressed: comic.asData?.value == null ? null : () => _editMetadata(context, ref, comic.asData!.value!),
+            onPressed: comic.asData?.value == null
+                ? null
+                : () => _editMetadata(context, ref, comic.asData!.value!),
             icon: const Icon(Icons.edit_outlined),
           ),
         ],
       ),
       body: comic.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const Center(child: Text('Comic details could not be loaded.')),
+        error: (_, _) =>
+            const Center(child: Text('Comic details could not be loaded.')),
         data: (item) {
-          if (item == null) { return const Center(child: Text('This comic is no longer in the library.')); }
+          if (item == null) {
+            return const Center(
+              child: Text('This comic is no longer in the library.'),
+            );
+          }
           final theme = Theme.of(context);
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
               Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 240, maxHeight: 340),
-                  child: Image.file(File(item.coverPath), fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const Icon(Icons.menu_book, size: 80)),
+                  constraints: const BoxConstraints(
+                    maxWidth: 240,
+                    maxHeight: 340,
+                  ),
+                  child: Image.file(
+                    File(item.coverPath),
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) =>
+                        const Icon(Icons.menu_book, size: 80),
+                  ),
                 ),
               ),
               const SizedBox(height: 20),
               Text(item.displayTitle, style: theme.textTheme.headlineSmall),
-              if (item.effectivePublisher != null) Text(item.effectivePublisher!),
+              if (item.effectivePublisher != null)
+                Text(item.effectivePublisher!),
               if (item.effectiveYear != null) Text(item.effectiveYear!),
               if (item.effectiveSummary != null) ...[
                 const SizedBox(height: 12),
@@ -120,7 +172,10 @@ class ComicDetailScreen extends ConsumerWidget {
               const Divider(height: 32),
               Text('Comic metadata', style: theme.textTheme.titleMedium),
               _DetailRow(label: 'Series', value: item.effectiveSeries),
-              _DetailRow(label: 'Issue number', value: item.effectiveIssueNumber),
+              _DetailRow(
+                label: 'Issue number',
+                value: item.effectiveIssueNumber,
+              ),
               _DetailRow(label: 'Volume', value: item.effectiveVolume),
               _DetailRow(label: 'Publisher', value: item.effectivePublisher),
               _DetailRow(label: 'Year', value: item.effectiveYear),
@@ -129,7 +184,10 @@ class ComicDetailScreen extends ConsumerWidget {
               _DetailRow(label: 'File name', value: item.fileName),
               _DetailRow(label: 'Pages', value: item.pageCount.toString()),
               _DetailRow(label: 'File size', value: '${item.fileSize} bytes'),
-              _DetailRow(label: 'Imported', value: item.importedAt.toLocal().toString()),
+              _DetailRow(
+                label: 'Imported',
+                value: item.importedAt.toLocal().toString(),
+              ),
               _DetailRow(label: 'SHA-256', value: item.sha256),
               const SizedBox(height: 12),
               Text(
@@ -152,13 +210,18 @@ class _DetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (value == null || value!.isEmpty) { return const SizedBox.shrink(); }
+    if (value == null || value!.isEmpty) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 112, child: Text(label, style: Theme.of(context).textTheme.bodySmall)),
+          SizedBox(
+            width: 112,
+            child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+          ),
           Expanded(child: Text(value!)),
         ],
       ),

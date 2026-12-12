@@ -63,7 +63,9 @@ class LocalComic {
     final seriesTitle = effectiveSeries?.trim();
     if (seriesTitle != null && seriesTitle.isNotEmpty) {
       final number = effectiveIssueNumber?.trim();
-      return number == null || number.isEmpty ? seriesTitle : '$seriesTitle #$number';
+      return number == null || number.isEmpty
+          ? seriesTitle
+          : '$seriesTitle #$number';
     }
     final bookTitle = effectiveTitle?.trim();
     return bookTitle == null || bookTitle.isEmpty ? fileName : bookTitle;

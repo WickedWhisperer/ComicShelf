@@ -10,7 +10,9 @@ void main() {
   late Directory temporaryDirectory;
 
   setUp(() async {
-    temporaryDirectory = await Directory.systemTemp.createTemp('comic-reader-test-');
+    temporaryDirectory = await Directory.systemTemp.createTemp(
+      'comic-reader-test-',
+    );
   });
 
   tearDown(() async {
@@ -50,8 +52,16 @@ void main() {
       ],
     );
 
-    final first = await document.loadPageImage(0, targetWidth: 640, targetHeight: 900);
-    final second = await document.loadPageImage(0, targetWidth: 640, targetHeight: 900);
+    final first = await document.loadPageImage(
+      0,
+      targetWidth: 640,
+      targetHeight: 900,
+    );
+    final second = await document.loadPageImage(
+      0,
+      targetWidth: 640,
+      targetHeight: 900,
+    );
     final decoded = image.decodeImage(first);
 
     expect(decoded, isNotNull);

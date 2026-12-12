@@ -2,9 +2,11 @@ import 'dart:collection';
 import 'dart:typed_data';
 
 class BoundedPageCache {
-  BoundedPageCache({this.maximumEntries = 3, this.maximumBytes = 24 * 1024 * 1024})
-      : assert(maximumEntries > 0),
-        assert(maximumBytes > 0);
+  BoundedPageCache({
+    this.maximumEntries = 3,
+    this.maximumBytes = 24 * 1024 * 1024,
+  }) : assert(maximumEntries > 0),
+       assert(maximumBytes > 0);
 
   final int maximumEntries;
   final int maximumBytes;
@@ -24,7 +26,8 @@ class BoundedPageCache {
     final previous = _entries.remove(key);
     if (previous != null) _byteCount -= previous.lengthInBytes;
     while (_entries.isNotEmpty &&
-        (_entries.length >= maximumEntries || _byteCount + value.lengthInBytes > maximumBytes)) {
+        (_entries.length >= maximumEntries ||
+            _byteCount + value.lengthInBytes > maximumBytes)) {
       final oldest = _entries.remove(_entries.keys.first)!;
       _byteCount -= oldest.lengthInBytes;
     }

@@ -66,9 +66,8 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/reader/:comicId',
-      builder: (context, state) => ReaderScreen(
-        comicId: state.pathParameters['comicId']!,
-      ),
+      builder: (context, state) =>
+          ReaderScreen(comicId: state.pathParameters['comicId']!),
     ),
   ],
 );

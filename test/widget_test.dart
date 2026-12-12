@@ -11,7 +11,9 @@ void main() {
         overrides: [
           localLibraryProvider.overrideWith((ref) async => []),
           libraryQueryProvider.overrideWith((ref, query) async => []),
-          libraryCategoriesProvider.overrideWith((ref) async => <LibraryCategory>[]),
+          libraryCategoriesProvider.overrideWith(
+            (ref) async => <LibraryCategory>[],
+          ),
         ],
         child: const ComicShelfApp(),
       ),
