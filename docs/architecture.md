@@ -66,3 +66,58 @@ The reader consumes a format-agnostic `ComicDocument` / page-provider contract. 
 - Implement five persistent adaptive navigation destinations.
 - Add baseline ADRs and CI for format, analyze, test and Android debug build.
 - Do not create mock comic catalogues or pretend unfinished features work.
+
+
+## First local-import vertical slice (PR 2)
+
+The Library route is now connected to a real local repository. The import boundary is:
+
+```text
+LibraryScreen
+  → ComicImportService
+    → AndroidSafStorage (Dart interface)
+      → Kotlin SAF MethodChannel
+        → ContentResolver / DocumentsContract
+    → temporary app-private archive copy
+    → compute worker
+      → ComicArchiveIndexer
+        → ZIP central directory / page entry index
+        → ComicInfoParser
+        → bounded cover thumbnail
+    → ComicShelfDatabase (Drift / SQLite)
+      → local_comics
+      → comic_pages
+```
+
+### Storage invariants
+
+- Persist the original SAF content URI; never treat it as a permanent absolute path.
+- Persist a read grant when the provider supports it. A missing grant is surfaced as an import warning, not hidden.
+- The temporary copy is app-private and removed after indexing. The original comic archive is never modified or moved.
+- Comic page bytes remain in the source archive. SQLite stores metadata and page descriptors, not image blobs.
+- Cover thumbnails are app-private derived files and can be regenerated from the source archive.
+
+### Import invariants
+
+- Batch work is sequential and cancellation is observed between archives.
+- Archive/XML/image indexing is dispatched through Flutter's worker boundary on native platforms.
+- ZIP entry paths and declared resource sizes are checked before page indexing.
+- ComicInfo page indexes refer to original archive image-entry order. Natural filename ordering is only the fallback.
+- Duplicate identity is first source URI, then a streaming SHA-256 content hash.
+- A single malformed archive produces a per-file failure and does not abort the remaining batch.
+
+### Current database schema
+
+Schema version 1 contains:
+
+- `local_comics`: stable local ID, source URI, original filename, file size, import timestamp, SHA-256, ComicInfo fields/raw XML, cover thumbnail path, page count and metadata warning.
+- `comic_pages`: stable page key, parent comic ID, display index, archive entry path, compressed/uncompressed sizes, CRC32, ComicInfo page role and double-page marker.
+
+The first schema uses Drift's low-level SQL API with an explicit migration. Keep SQL schema changes versioned and add migration tests before changing the schema. As query complexity grows, prefer generated typed Drift table definitions and repository queries rather than allowing raw SQL to spread through presentation code.
+
+### Deliberately deferred
+
+- Format-agnostic `ComicDocument` and page-provider contract, page decoding, reader session and progress: PR 4.
+- Grid/list, categories, sorting, filters, search and bulk operations: PR 3.
+- Raw image-folder documents, PDF and RAR/CBR adapters: later format work.
+- Metadata providers, OPDS, source extensions, cloud sync and accounts: later milestones.
