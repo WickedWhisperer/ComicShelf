@@ -453,10 +453,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     switch (action) {
       case ReaderTapAction.previousPage:
         _previousPage();
+        break;
       case ReaderTapAction.nextPage:
         _nextPage();
+        break;
       case ReaderTapAction.toggleControls:
         setState(session.toggleControls);
+        break;
     }
   }
 
