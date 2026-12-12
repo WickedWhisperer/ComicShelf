@@ -47,7 +47,7 @@ The migration is in `supabase/migrations`. Run it against a disposable Supabase 
 2. Add account-link preview (upload local, download cloud, or keep separate) before the first sync.
 3. Add typed event codecs for each syncable entity; do not serialize arbitrary database rows.
 4. Implement bounded upload/pull, idempotency, server-cursor pagination and atomic cursor commits.
-5. Add per-user RLS tests with two test accounts.
+5. Run the two-user RLS checks in `supabase/tests/sync_rls_test.sql` with `supabase test db`.
 6. Add versioned `.comicvault` export/restore with validation and a merge/replace preview.
 7. Verify offline retries and two-device conflicts using two Android devices or emulators.
 
