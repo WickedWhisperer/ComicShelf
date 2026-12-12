@@ -1,4 +1,4 @@
-// ignore_for_file: prefer_interpolation_to_compose_strings
+// ignore_for_file: curly_braces_in_flow_control_structures, prefer_interpolation_to_compose_strings
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -466,7 +466,9 @@ class _ReadingListDetailScreenState
 
   Future<void> _toggleRead(Map<String, Object?> item) async {
     final issueId = item['issue_id'] as String?;
-    if (issueId == null) return;
+    if (issueId == null) {
+      return;
+    }
     final isRead = item['read_status'] == 'read';
     final db = await ref.read(comicShelfDatabaseProvider.future);
     await db.setIssueReadStatus(
