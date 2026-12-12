@@ -172,7 +172,7 @@ class ComicVaultBackupCodec {
       if (!entry.isFile ||
           path.startsWith('/') ||
           path.split('/').any((part) => part == '..') ||
-          path.contains('\\u0000') ||
+          path.contains('\u0000') ||
           files.containsKey(path)) {
         throw const FormatException('The ComicVault archive contains an unsafe entry.');
       }
