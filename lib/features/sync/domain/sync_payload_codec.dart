@@ -579,6 +579,7 @@ class SyncPayloadCodecRegistry {
     if (!supportedEntityTypes.contains(payload.entityType)) {
       throw FormatException('Unsupported sync entity: ${payload.entityType}');
     }
+    if (payload is SyncDeletePayload) return const {};
     final json = payload.toJson();
     return _decodePayload(payload.entityType, json).toJson();
   }
