@@ -1,8 +1,10 @@
 begin;
 
-select plan(5);
+create extension if not exists pgtap with schema extensions;
+select plan(6);
 
 insert into auth.users (
+  instance_id,
   id,
   aud,
   role,
@@ -15,6 +17,7 @@ insert into auth.users (
   updated_at
 ) values
   (
+    '00000000-0000-0000-0000-000000000000',
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     'authenticated',
     'authenticated',
@@ -27,6 +30,7 @@ insert into auth.users (
     now()
   ),
   (
+    '00000000-0000-0000-0000-000000000000',
     'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
     'authenticated',
     'authenticated',
@@ -118,7 +122,7 @@ select lives_ok(
 );
 
 select throws_ok(
-  $$
+  $
     insert into public.sync_events (
       user_id, device_id, event_id, entity_type, entity_id,
       operation, payload, schema_version
@@ -132,10 +136,22 @@ select throws_ok(
       '{}'::jsonb,
       1
     )
-  $$,
+  $,
   '42501',
   null,
   'owner A cannot append an event for owner B'
+);
+
+
+select throws_ok(
+  $
+    update public.sync_events
+    set payload = '{"changed":true}'::jsonb
+    where event_id = '33333333-3333-4333-8333-333333333333'
+  $,
+  '42501',
+  null,
+  'clients cannot update accepted immutable events'
 );
 
 reset role;
