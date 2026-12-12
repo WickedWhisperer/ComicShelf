@@ -11,10 +11,7 @@ class SyncRetryPolicy {
   final Duration maxDelay;
   final double jitterRatio;
 
-  Duration delayForAttempt(
-    int attempt, {
-    required double jitterSample,
-  }) {
+  Duration delayForAttempt(int attempt, {required double jitterSample}) {
     if (attempt < 1) {
       throw ArgumentError.value(attempt, 'attempt', 'Must be at least 1.');
     }
@@ -32,8 +29,7 @@ class SyncRetryPolicy {
       delay = doubled > maxDelay ? maxDelay : doubled;
     }
 
-    final jitterFactor =
-        (1 - jitterRatio) + (2 * jitterRatio * jitterSample);
+    final jitterFactor = (1 - jitterRatio) + (2 * jitterRatio * jitterSample);
     final jitteredMicros = (delay.inMicroseconds * jitterFactor).round();
     return Duration(
       microseconds: jitteredMicros.clamp(1, maxDelay.inMicroseconds).toInt(),

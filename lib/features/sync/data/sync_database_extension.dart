@@ -195,5 +195,4 @@ extension SyncDatabaseExtension on ComicShelfDatabase {
             ),
     );
   }
-
 }

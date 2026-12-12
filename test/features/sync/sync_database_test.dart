@@ -15,7 +15,10 @@ void main() {
     await database.close();
   });
 
-  SyncEvent event({String id = '11111111-1111-4111-8111-111111111111', DateTime? createdAt}) => SyncEvent(
+  SyncEvent event({
+    String id = '11111111-1111-4111-8111-111111111111',
+    DateTime? createdAt,
+  }) => SyncEvent(
     eventId: id,
     deviceId: '22222222-2222-4222-8222-222222222222',
     entityType: 'bookmark',
@@ -53,7 +56,9 @@ void main() {
       expect(pending, hasLength(1));
       expect(pending.single.event.payload['pageIndex'], 4);
 
-      await database.acknowledgeSyncEvents(['11111111-1111-4111-8111-111111111111']);
+      await database.acknowledgeSyncEvents([
+        '11111111-1111-4111-8111-111111111111',
+      ]);
       pending = await database.getPendingSyncEvents(
         now: DateTime.utc(2026, 12, 13),
       );
@@ -61,31 +66,34 @@ void main() {
     },
   );
 
-  test('failed event is deferred and stores only a safe failure code', () async {
-    await database.enqueueSyncEvent(event());
-    await database.recordSyncFailure(
-      eventId: '11111111-1111-4111-8111-111111111111',
-      nextAttempt: 2,
-      retryAt: DateTime.utc(2026, 12, 14),
-      failureCode: 'network_unavailable',
-    );
+  test(
+    'failed event is deferred and stores only a safe failure code',
+    () async {
+      await database.enqueueSyncEvent(event());
+      await database.recordSyncFailure(
+        eventId: '11111111-1111-4111-8111-111111111111',
+        nextAttempt: 2,
+        retryAt: DateTime.utc(2026, 12, 14),
+        failureCode: 'network_unavailable',
+      );
 
-    expect(
-      await database.getPendingSyncEvents(now: DateTime.utc(2026, 12, 13)),
-      isEmpty,
-    );
-    final pending = await database.getPendingSyncEvents(
-      now: DateTime.utc(2026, 12, 15),
-    );
-    expect(pending.single.attemptCount, 2);
+      expect(
+        await database.getPendingSyncEvents(now: DateTime.utc(2026, 12, 13)),
+        isEmpty,
+      );
+      final pending = await database.getPendingSyncEvents(
+        now: DateTime.utc(2026, 12, 15),
+      );
+      expect(pending.single.attemptCount, 2);
 
-    final row = await database
-        .customSelect(
-          "SELECT last_error_code FROM sync_outbox WHERE event_id = '11111111-1111-4111-8111-111111111111'",
-        )
-        .getSingle();
-    expect(row.data['last_error_code'], 'network_unavailable');
-  });
+      final row = await database
+          .customSelect(
+            "SELECT last_error_code FROM sync_outbox WHERE event_id = '11111111-1111-4111-8111-111111111111'",
+          )
+          .getSingle();
+      expect(row.data['last_error_code'], 'network_unavailable');
+    },
+  );
 
   test(
     'checkpoint cursor is scoped to user and device and can advance',
@@ -123,48 +131,51 @@ void main() {
     },
   );
 
-  test('local mutation rolls back when its outbox event cannot be queued', () async {
-    final invalidEvent = SyncEvent(
-      eventId: 'not-a-uuid',
-      deviceId: '22222222-2222-4222-8222-222222222222',
-      entityType: 'bookmark',
-      entityId: 'bookmark-1',
-      operation: SyncOperation.upsert,
-      payload: const {'pageIndex': 4},
-      createdAt: DateTime.utc(2026, 12, 12),
-      schemaVersion: 1,
-    );
-
-    await expectLater(
-      database.commitWithSyncEvent<void>(
-        event: invalidEvent,
-        mutation: () async {
-          await database.customInsert(
-            'INSERT INTO sync_checkpoint '
-            '(user_id, device_id, last_pulled_cursor, last_success_at) '
-            'VALUES (?, ?, ?, ?)',
-            variables: [
-              Variable.withString('user-rollback'),
-              Variable.withString('22222222-2222-4222-8222-222222222222'),
-              Variable.withInt(9),
-              Variable<int>(null),
-            ],
-          );
-        },
-      ),
-      throwsArgumentError,
-    );
-
-    expect(
-      await database.getSyncCheckpoint(
-        userId: 'user-rollback',
+  test(
+    'local mutation rolls back when its outbox event cannot be queued',
+    () async {
+      final invalidEvent = SyncEvent(
+        eventId: 'not-a-uuid',
         deviceId: '22222222-2222-4222-8222-222222222222',
-      ),
-      isNull,
-    );
-    expect(
-      await database.getPendingSyncEvents(now: DateTime.utc(2026, 12, 13)),
-      isEmpty,
-    );
-  });
+        entityType: 'bookmark',
+        entityId: 'bookmark-1',
+        operation: SyncOperation.upsert,
+        payload: const {'pageIndex': 4},
+        createdAt: DateTime.utc(2026, 12, 12),
+        schemaVersion: 1,
+      );
+
+      await expectLater(
+        database.commitWithSyncEvent<void>(
+          event: invalidEvent,
+          mutation: () async {
+            await database.customInsert(
+              'INSERT INTO sync_checkpoint '
+              '(user_id, device_id, last_pulled_cursor, last_success_at) '
+              'VALUES (?, ?, ?, ?)',
+              variables: [
+                Variable.withString('user-rollback'),
+                Variable.withString('22222222-2222-4222-8222-222222222222'),
+                Variable.withInt(9),
+                Variable<int>(null),
+              ],
+            );
+          },
+        ),
+        throwsArgumentError,
+      );
+
+      expect(
+        await database.getSyncCheckpoint(
+          userId: 'user-rollback',
+          deviceId: '22222222-2222-4222-8222-222222222222',
+        ),
+        isNull,
+      );
+      expect(
+        await database.getPendingSyncEvents(now: DateTime.utc(2026, 12, 13)),
+        isEmpty,
+      );
+    },
+  );
 }

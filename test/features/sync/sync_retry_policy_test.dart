@@ -37,11 +37,7 @@ void main() {
 
   test('retry timestamp is UTC and based on the failure time', () {
     final failedAt = DateTime(2026, 12, 12, 10);
-    final retryAt = policy.retryAt(
-      failedAt,
-      1,
-      jitterSample: 0.5,
-    );
+    final retryAt = policy.retryAt(failedAt, 1, jitterSample: 0.5);
 
     expect(retryAt.isUtc, isTrue);
     expect(retryAt.difference(failedAt.toUtc()), const Duration(seconds: 5));
