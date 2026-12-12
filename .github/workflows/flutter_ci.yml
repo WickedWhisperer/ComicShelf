@@ -26,6 +26,15 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Temporary typed-codec formatter output
+        run: |
+          dart format lib/features/sync/domain/sync_payload_codec.dart test/features/sync/sync_payload_codec_test.dart
+          for file in lib/features/sync/domain/sync_payload_codec.dart test/features/sync/sync_payload_codec_test.dart; do
+            echo "===FILE:$file==="
+            cat "$file"
+            echo "===END_FILE==="
+          done
+
       - name: Format Dart sources
         run: dart format --output=none --set-exit-if-changed .
 
