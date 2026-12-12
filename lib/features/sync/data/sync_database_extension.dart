@@ -234,11 +234,7 @@ extension SyncDatabaseExtension on ComicShelfDatabase {
     required String userId,
     required String choice,
   }) async {
-    const allowed = {
-      'uploadLocalAndMerge',
-      'downloadCloud',
-      'keepSeparate',
-    };
+    const allowed = {'uploadLocalAndMerge', 'downloadCloud', 'keepSeparate'};
     if (!allowed.contains(choice)) {
       throw ArgumentError.value(choice, 'choice', 'Unsupported link choice.');
     }
