@@ -608,7 +608,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
     int displayOrder = 0,
   }) async {
     await customInsert(
-      'INSERT INTO issue_credit (issue_id, creator_id, role, display_order) VALUES (?, ?, ?, ?)',
+      'INSERT INTO issue_credit (issue_id, creator_id, role, display_order) VALUES (?, ?, ?, ?) ON CONFLICT(issue_id, creator_id, role) DO NOTHING',
       variables: [
         Variable.withString(issueId),
         Variable.withString(creatorId),
