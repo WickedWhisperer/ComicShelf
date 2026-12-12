@@ -35,10 +35,10 @@ class CatalogueIssueCandidate extends IssueMatchInput {
     required this.issue,
     required this.series,
     this.providerIds = const {},
-    super.barcode,
-    super.publisher,
-    super.imprint,
-    super.creators,
+    String? barcode,
+    String? publisher,
+    String? imprint,
+    Set<String> creators = const {},
   }) : super(
          seriesTitle: series.title,
          startYear: series.startYear,
@@ -46,6 +46,10 @@ class CatalogueIssueCandidate extends IssueMatchInput {
          displayNumber: issue.displayNumber,
          issueTitle: issue.title,
          coverDate: issue.coverDate,
+         barcode: barcode,
+         publisher: publisher,
+         imprint: imprint,
+         creators: creators,
        );
 
   final ComicIssue issue;
