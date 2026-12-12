@@ -154,7 +154,7 @@ IssueMatchResult rankIssueMatches(
 
     return MatchCandidate(
       candidate: candidate,
-      score: score.clamp(0, 100),
+      score: score.clamp(0, 100).toInt(),
       matchedFields: List.unmodifiable(matched),
       mismatches: List.unmodifiable(mismatches),
     );
