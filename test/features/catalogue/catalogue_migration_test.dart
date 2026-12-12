@@ -6,53 +6,60 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('upgrades schema v4 to v5 without replacing local comic records', () async {
-    final directory = await Directory.systemTemp.createTemp('comic-shelf-v4-');
-    final database = ComicShelfDatabase(
-      NativeDatabase(
-        File('${directory.path}/comic-shelf.sqlite'),
-        setup: (db) {
-          db.execute(
-            'CREATE TABLE local_comics (id TEXT PRIMARY KEY NOT NULL)',
-          );
-          db.execute(
-            "INSERT INTO local_comics (id) VALUES ('local-comic-1')",
-          );
-          db.execute('PRAGMA user_version = 4');
-        },
-      ),
-    );
-
-    try {
-      final version = await database
-          .customSelect('PRAGMA user_version')
-          .getSingle();
-      expect(version.data['user_version'], 5);
-
-      final local = await database.customSelect(
-        "SELECT id FROM local_comics WHERE id = 'local-comic-1'",
-      ).getSingle();
-      expect(local.data['id'], 'local-comic-1');
-
-      await database.insertSeries(
-        const ComicSeries(
-          id: 'series-1',
-          title: 'Amazing Spider-Man',
-          sortTitle: 'Amazing Spider-Man',
-          startYear: 1963,
+  test(
+    'upgrades schema v4 to v5 without replacing local comic records',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'comic-shelf-v4-',
+      );
+      final database = ComicShelfDatabase(
+        NativeDatabase(
+          File('${directory.path}/comic-shelf.sqlite'),
+          setup: (db) {
+            db.execute(
+              'CREATE TABLE local_comics (id TEXT PRIMARY KEY NOT NULL)',
+            );
+            db.execute(
+              "INSERT INTO local_comics (id) VALUES ('local-comic-1')",
+            );
+            db.execute('PRAGMA user_version = 4');
+          },
         ),
       );
-      await database.insertIssue(
-        const ComicIssue(
-          id: 'issue-1',
-          seriesId: 'series-1',
-          displayNumber: '1/2',
-        ),
-      );
-      expect(await database.getIssuesForSeries('series-1'), hasLength(1));
-    } finally {
-      await database.close();
-      await directory.delete(recursive: true);
-    }
-  });
+
+      try {
+        final version = await database
+            .customSelect('PRAGMA user_version')
+            .getSingle();
+        expect(version.data['user_version'], 5);
+
+        final local = await database
+            .customSelect(
+              "SELECT id FROM local_comics WHERE id = 'local-comic-1'",
+            )
+            .getSingle();
+        expect(local.data['id'], 'local-comic-1');
+
+        await database.insertSeries(
+          const ComicSeries(
+            id: 'series-1',
+            title: 'Amazing Spider-Man',
+            sortTitle: 'Amazing Spider-Man',
+            startYear: 1963,
+          ),
+        );
+        await database.insertIssue(
+          const ComicIssue(
+            id: 'issue-1',
+            seriesId: 'series-1',
+            displayNumber: '1/2',
+          ),
+        );
+        expect(await database.getIssuesForSeries('series-1'), hasLength(1));
+      } finally {
+        await database.close();
+        await directory.delete(recursive: true);
+      }
+    },
+  );
 }

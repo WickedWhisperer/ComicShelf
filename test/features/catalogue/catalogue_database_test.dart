@@ -16,7 +16,9 @@ void main() {
   });
 
   test('creates schema v5 and keeps issue display numbers as text', () async {
-    final version = await database.customSelect('PRAGMA user_version').getSingle();
+    final version = await database
+        .customSelect('PRAGMA user_version')
+        .getSingle();
     expect(version.data['user_version'], 5);
 
     await database.insertPublisher(
@@ -47,55 +49,69 @@ void main() {
       ),
     );
 
-    final rows = await database.customSelect(
-      'SELECT display_number FROM issue ORDER BY id',
-    ).get();
-    expect(rows.map((row) => row.data['display_number']).toSet(), {'Annual 1', '1A'});
+    final rows = await database
+        .customSelect('SELECT display_number FROM issue ORDER BY id')
+        .get();
+    expect(rows.map((row) => row.data['display_number']).toSet(), {
+      'Annual 1',
+      '1A',
+    });
   });
 
-  test('keeps series status, issue reading and ownership independent', () async {
-    await database.insertSeries(
-      const ComicSeries(id: 'series-1', title: 'Example', sortTitle: 'Example'),
-    );
-    await database.insertIssue(
-      const ComicIssue(
-        id: 'issue-1',
-        seriesId: 'series-1',
-        displayNumber: '1',
-      ),
-    );
+  test(
+    'keeps series status, issue reading and ownership independent',
+    () async {
+      await database.insertSeries(
+        const ComicSeries(
+          id: 'series-1',
+          title: 'Example',
+          sortTitle: 'Example',
+        ),
+      );
+      await database.insertIssue(
+        const ComicIssue(
+          id: 'issue-1',
+          seriesId: 'series-1',
+          displayNumber: '1',
+        ),
+      );
 
-    await database.saveSeriesTrackingState(
-      const SeriesTrackingState(
-        seriesId: 'series-1',
-        status: SeriesReadingStatus.reading,
-      ),
-    );
-    await database.saveIssueTrackingState(
-      const IssueTrackingState(
-        issueId: 'issue-1',
-        readStatus: IssueReadingStatus.unread,
-        ownershipStatus: IssueOwnershipStatus.owned,
-        ownedFormat: OwnedIssueFormat.physicalSingleIssue,
-        rating: 8.5,
-        notes: 'First printing',
-      ),
-    );
+      await database.saveSeriesTrackingState(
+        const SeriesTrackingState(
+          seriesId: 'series-1',
+          status: SeriesReadingStatus.reading,
+        ),
+      );
+      await database.saveIssueTrackingState(
+        const IssueTrackingState(
+          issueId: 'issue-1',
+          readStatus: IssueReadingStatus.unread,
+          ownershipStatus: IssueOwnershipStatus.owned,
+          ownedFormat: OwnedIssueFormat.physicalSingleIssue,
+          rating: 8.5,
+          notes: 'First printing',
+        ),
+      );
 
-    final series = await database.customSelect(
-      "SELECT reading_status FROM user_series_state WHERE series_id = 'series-1'",
-    ).getSingle();
-    final issue = await database.customSelect(
-      "SELECT read_status, ownership_status, owned_format, rating, notes FROM user_issue_state WHERE issue_id = 'issue-1'",
-    ).getSingle();
+      final series = await database
+          .customSelect(
+            "SELECT reading_status FROM user_series_state WHERE series_id = 'series-1'",
+          )
+          .getSingle();
+      final issue = await database
+          .customSelect(
+            "SELECT read_status, ownership_status, owned_format, rating, notes FROM user_issue_state WHERE issue_id = 'issue-1'",
+          )
+          .getSingle();
 
-    expect(series.data['reading_status'], 'reading');
-    expect(issue.data['read_status'], 'unread');
-    expect(issue.data['ownership_status'], 'owned');
-    expect(issue.data['owned_format'], 'physicalSingleIssue');
-    expect(issue.data['rating'], 8.5);
-    expect(issue.data['notes'], 'First printing');
-  });
+      expect(series.data['reading_status'], 'reading');
+      expect(issue.data['read_status'], 'unread');
+      expect(issue.data['ownership_status'], 'owned');
+      expect(issue.data['owned_format'], 'physicalSingleIssue');
+      expect(issue.data['rating'], 8.5);
+      expect(issue.data['notes'], 'First printing');
+    },
+  );
 
   test('links local files without requiring a catalogue match', () async {
     await database.customInsert(
@@ -115,9 +131,9 @@ void main() {
       ],
     );
 
-    final links = await database.customSelect(
-      'SELECT COUNT(*) AS count FROM local_file_link',
-    ).getSingle();
+    final links = await database
+        .customSelect('SELECT COUNT(*) AS count FROM local_file_link')
+        .getSingle();
     expect(links.data['count'], 0);
   });
 }

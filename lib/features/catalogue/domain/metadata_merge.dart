@@ -18,10 +18,7 @@ class MetadataValue<T> {
 }
 
 class MetadataMergeResult<T> {
-  const MetadataMergeResult({
-    required this.value,
-    required this.changed,
-  });
+  const MetadataMergeResult({required this.value, required this.changed});
 
   final MetadataValue<T>? value;
   final bool changed;

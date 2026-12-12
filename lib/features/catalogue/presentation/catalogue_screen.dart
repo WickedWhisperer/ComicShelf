@@ -145,9 +145,9 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
       series.id,
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${series.title} added to Library')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('${series.title} added to Library')));
   }
 
   Future<void> _setSeriesStatus(
@@ -305,7 +305,7 @@ class _SeriesTile extends ConsumerWidget {
   final ValueChanged<SeriesReadingStatus> onStatusChanged;
   final Future<void> Function(ComicIssue, IssueReadingStatus) onIssueReadStatus;
   final Future<void> Function(ComicIssue, IssueOwnershipStatus)
-      onIssueOwnership;
+  onIssueOwnership;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -363,15 +363,11 @@ class _SeriesTile extends ConsumerWidget {
             padding: EdgeInsets.all(16),
             child: LinearProgressIndicator(),
           ),
-          error: (error, stack) => const ListTile(
-            title: Text('Could not load issues'),
-          ),
+          error: (error, stack) =>
+              const ListTile(title: Text('Could not load issues')),
           data: (items) {
             if (items.isEmpty) {
-              return const ListTile(
-                title: Text('No issues yet'),
-                dense: true,
-              );
+              return const ListTile(title: Text('No issues yet'), dense: true);
             }
             return Column(
               children: items.map((issue) {
@@ -380,18 +376,19 @@ class _SeriesTile extends ConsumerWidget {
                       .read(comicShelfDatabaseProvider.future)
                       .then((db) => db.getIssueTrackingLabels(issue.id)),
                   builder: (context, snapshot) {
-                    final state = snapshot.data ?? const {
-                      'read': 'unread',
-                      'ownership': 'notOwned',
-                    };
+                    final state =
+                        snapshot.data ??
+                        const {'read': 'unread', 'ownership': 'notOwned'};
                     return ListTile(
                       dense: true,
                       title: Text('#${issue.displayNumber}'),
-                      subtitle: Text([
-                        if (issue.title != null) issue.title!,
-                        state['read']!,
-                        state['ownership']!,
-                      ].join(' • ')),
+                      subtitle: Text(
+                        [
+                          if (issue.title != null) issue.title!,
+                          state['read']!,
+                          state['ownership']!,
+                        ].join(' • '),
+                      ),
                       trailing: PopupMenuButton<String>(
                         tooltip: 'Update issue',
                         onSelected: (action) {
@@ -400,7 +397,10 @@ class _SeriesTile extends ConsumerWidget {
                               onIssueReadStatus(issue, IssueReadingStatus.read);
                               break;
                             case 'unread':
-                              onIssueReadStatus(issue, IssueReadingStatus.unread);
+                              onIssueReadStatus(
+                                issue,
+                                IssueReadingStatus.unread,
+                              );
                               break;
                             case 'inProgress':
                               onIssueReadStatus(
@@ -409,10 +409,16 @@ class _SeriesTile extends ConsumerWidget {
                               );
                               break;
                             case 'owned':
-                              onIssueOwnership(issue, IssueOwnershipStatus.owned);
+                              onIssueOwnership(
+                                issue,
+                                IssueOwnershipStatus.owned,
+                              );
                               break;
                             case 'wanted':
-                              onIssueOwnership(issue, IssueOwnershipStatus.wanted);
+                              onIssueOwnership(
+                                issue,
+                                IssueOwnershipStatus.wanted,
+                              );
                               break;
                             case 'borrowed':
                               onIssueOwnership(
@@ -429,7 +435,10 @@ class _SeriesTile extends ConsumerWidget {
                           }
                         },
                         itemBuilder: (context) => const [
-                          PopupMenuItem(value: 'read', child: Text('Mark read')),
+                          PopupMenuItem(
+                            value: 'read',
+                            child: Text('Mark read'),
+                          ),
                           PopupMenuItem(
                             value: 'inProgress',
                             child: Text('In progress'),

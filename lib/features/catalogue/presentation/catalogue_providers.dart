@@ -9,8 +9,9 @@ final catalogueSeriesProvider =
       return database.searchCatalogueSeries(query);
     });
 
-final catalogueIssuesProvider =
-    FutureProvider.family<List<ComicIssue>, String>((ref, seriesId) async {
-      final database = await ref.watch(comicShelfDatabaseProvider.future);
-      return database.getIssuesForSeries(seriesId);
-    });
+final catalogueIssuesProvider = FutureProvider.family<List<ComicIssue>, String>(
+  (ref, seriesId) async {
+    final database = await ref.watch(comicShelfDatabaseProvider.future);
+    return database.getIssuesForSeries(seriesId);
+  },
+);

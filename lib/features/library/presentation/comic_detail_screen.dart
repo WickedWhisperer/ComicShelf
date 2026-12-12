@@ -111,7 +111,6 @@ class ComicDetailScreen extends ConsumerWidget {
     summary.dispose();
   }
 
-
   Future<void> _matchToCatalogue(
     BuildContext context,
     WidgetRef ref,
@@ -213,7 +212,6 @@ class ComicDetailScreen extends ConsumerWidget {
       );
     }
   }
-
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

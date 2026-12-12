@@ -290,9 +290,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
     await customStatement(
       'CREATE INDEX issue_series_number ON issue(series_id, number_sort, display_number)',
     );
-    await customStatement(
-      'CREATE INDEX issue_barcode ON issue(barcode)',
-    );
+    await customStatement('CREATE INDEX issue_barcode ON issue(barcode)');
     await customStatement('''
       CREATE TABLE issue_variant (
         id TEXT PRIMARY KEY NOT NULL,
@@ -682,7 +680,11 @@ class ComicShelfDatabase extends GeneratedDatabase {
 
   Future<void> saveSeriesTrackingState(SeriesTrackingState state) async {
     if (state.rating != null && (state.rating! < 0 || state.rating! > 10)) {
-      throw ArgumentError.value(state.rating, 'rating', 'Must be between 0 and 10.');
+      throw ArgumentError.value(
+        state.rating,
+        'rating',
+        'Must be between 0 and 10.',
+      );
     }
     await customInsert(
       '''INSERT INTO user_series_state (
@@ -709,10 +711,18 @@ class ComicShelfDatabase extends GeneratedDatabase {
 
   Future<void> saveIssueTrackingState(IssueTrackingState state) async {
     if (state.progress < 0 || state.progress > 1) {
-      throw ArgumentError.value(state.progress, 'progress', 'Must be between 0 and 1.');
+      throw ArgumentError.value(
+        state.progress,
+        'progress',
+        'Must be between 0 and 1.',
+      );
     }
     if (state.rating != null && (state.rating! < 0 || state.rating! > 10)) {
-      throw ArgumentError.value(state.rating, 'rating', 'Must be between 0 and 10.');
+      throw ArgumentError.value(
+        state.rating,
+        'rating',
+        'Must be between 0 and 10.',
+      );
     }
     await customInsert(
       '''INSERT INTO user_issue_state (
@@ -765,7 +775,11 @@ class ComicShelfDatabase extends GeneratedDatabase {
     required String source,
   }) async {
     if (confidence < 0 || confidence > 1) {
-      throw ArgumentError.value(confidence, 'confidence', 'Must be between 0 and 1.');
+      throw ArgumentError.value(
+        confidence,
+        'confidence',
+        'Must be between 0 and 1.',
+      );
     }
     await customInsert(
       '''INSERT INTO local_file_link (
@@ -797,22 +811,24 @@ class ComicShelfDatabase extends GeneratedDatabase {
         Variable.withString(normalized),
       ],
     ).get();
-    return rows.map((row) {
-      final data = row.data;
-      return ComicSeries(
-        id: data['id'] as String,
-        title: data['title'] as String,
-        sortTitle: data['sort_title'] as String,
-        publisherId: data['publisher_id'] as String?,
-        imprintId: data['imprint_id'] as String?,
-        volume: data['volume'] as String?,
-        startYear: data['start_year'] as int?,
-        endYear: data['end_year'] as int?,
-        seriesType: data['series_type'] as String,
-        publicationStatus: data['publication_status'] as String,
-        description: data['description'] as String?,
-      );
-    }).toList(growable: false);
+    return rows
+        .map((row) {
+          final data = row.data;
+          return ComicSeries(
+            id: data['id'] as String,
+            title: data['title'] as String,
+            sortTitle: data['sort_title'] as String,
+            publisherId: data['publisher_id'] as String?,
+            imprintId: data['imprint_id'] as String?,
+            volume: data['volume'] as String?,
+            startYear: data['start_year'] as int?,
+            endYear: data['end_year'] as int?,
+            seriesType: data['series_type'] as String,
+            publicationStatus: data['publication_status'] as String,
+            description: data['description'] as String?,
+          );
+        })
+        .toList(growable: false);
   }
 
   Future<List<ComicIssue>> getIssuesForSeries(String seriesId) async {
@@ -820,24 +836,26 @@ class ComicShelfDatabase extends GeneratedDatabase {
       'SELECT * FROM issue WHERE series_id = ? ORDER BY coalesce(number_sort, 1e9), display_number COLLATE NOCASE',
       variables: [Variable.withString(seriesId)],
     ).get();
-    return rows.map((row) {
-      final data = row.data;
-      return ComicIssue(
-        id: data['id'] as String,
-        seriesId: data['series_id'] as String,
-        displayNumber: data['display_number'] as String,
-        numberSort: (data['number_sort'] as num?)?.toDouble(),
-        title: data['title'] as String?,
-        coverDate: data['cover_date'] as String?,
-        storeDate: data['store_date'] as String?,
-        releaseDate: data['release_date'] as String?,
-        volume: data['volume'] as String?,
-        barcode: data['barcode'] as String?,
-        description: data['description'] as String?,
-        pageCount: data['page_count'] as int?,
-        publicationStatus: data['publication_status'] as String,
-      );
-    }).toList(growable: false);
+    return rows
+        .map((row) {
+          final data = row.data;
+          return ComicIssue(
+            id: data['id'] as String,
+            seriesId: data['series_id'] as String,
+            displayNumber: data['display_number'] as String,
+            numberSort: (data['number_sort'] as num?)?.toDouble(),
+            title: data['title'] as String?,
+            coverDate: data['cover_date'] as String?,
+            storeDate: data['store_date'] as String?,
+            releaseDate: data['release_date'] as String?,
+            volume: data['volume'] as String?,
+            barcode: data['barcode'] as String?,
+            description: data['description'] as String?,
+            pageCount: data['page_count'] as int?,
+            publicationStatus: data['publication_status'] as String,
+          );
+        })
+        .toList(growable: false);
   }
 
   Future<void> setSeriesReadingStatus(

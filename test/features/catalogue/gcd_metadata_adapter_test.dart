@@ -5,16 +5,13 @@ void main() {
   const adapter = GcdMetadataAdapter();
 
   test('maps GCD series while retaining provider identity and license', () {
-    final mapped = adapter.mapSeries(
-      {
-        'api_url': 'https://www.comics.org/api/series/7096/',
-        'name': 'Batman',
-        'year_began': 2016,
-        'year_ended': null,
-        'publisher': 'DC Comics',
-      },
-      localId: 'series-batman-2016',
-    );
+    final mapped = adapter.mapSeries({
+      'api_url': 'https://www.comics.org/api/series/7096/',
+      'name': 'Batman',
+      'year_began': 2016,
+      'year_ended': null,
+      'publisher': 'DC Comics',
+    }, localId: 'series-batman-2016');
 
     expect(mapped.series.title, 'Batman');
     expect(mapped.series.startYear, 2016);
