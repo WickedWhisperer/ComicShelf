@@ -740,7 +740,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
         Variable.withString(state.issueId),
         Variable.withString(state.readStatus.name),
         Variable.withInt(state.currentPage),
-        Variable.withReal(state.progress),
+        Variable<double>(state.progress),
         Variable<int>(state.readAt?.millisecondsSinceEpoch),
         Variable<double>(state.rating),
         Variable<String>(state.notes),
