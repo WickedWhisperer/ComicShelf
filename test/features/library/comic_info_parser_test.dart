@@ -2,7 +2,7 @@ import 'package:comic_shelf/features/library/data/comic_info_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  const parser = ComicInfoParser();
+  final parser = ComicInfoParser();
 
   test('parses Western comic metadata and ComicInfo page roles', () {
     const xml = '''
