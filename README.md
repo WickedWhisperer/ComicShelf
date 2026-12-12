@@ -28,4 +28,4 @@ The complete authoritative product requirements, roadmap and agent instructions 
 
 ## Current status
 
-Milestone 0 is in progress: repository architecture, theme and the five-destination navigation shell. The Library, Updates, History, Browse and More screens are honest scaffolding, not completed features.
+PR 1 establishes the repository architecture, theme and five-destination navigation shell. PR 2 adds Android SAF-backed CBZ/ZIP import, ComicInfo parsing, bounded archive indexing, cover thumbnails and a persistent local Library. Updates, History, Browse, the reader, advanced library management and source integrations remain staged work; placeholder destinations are not represented as completed features.

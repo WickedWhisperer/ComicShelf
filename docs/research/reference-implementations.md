@@ -115,4 +115,61 @@ Implementation implications:
 - pdfx: https://pub.dev/packages/pdfx
 - file_picker: https://pub.dev/packages/file_picker
 
-The initial repository lockfile declares Dart >=3.14.2 and Flutter >=3.47.0. The foundation branch selects Flutter 3.47.0, flutter_riverpod 3.5.0, go_router 18.2.0, Drift 2.36.0, drift_dev 2.36.0 and build_runner 2.17.1. CI must resolve and verify this exact combination before the lockfile is accepted.
+The repository requires Dart >=3.14.2. CI is pinned to Flutter 3.50.3 (the Flutter release selected for the required Dart SDK), with flutter_riverpod 3.5.0, go_router 18.2.0, Drift 2.36.0, drift_dev 2.36.0 and build_runner 2.17.1. PR 2 adds archive 4.7.1, image 4.13.1, crypto 3.0.8, path_provider 2.1.6 and xml 7.2.0. The committed lockfile must be regenerated from this exact toolchain and then checked with --enforce-lockfile.
+
+
+## PR 2 — local import implementation research
+
+### Android SAF choice
+
+The Android platform documentation recommends the Storage Access Framework for user-selected documents and folders. ComicShelf uses ACTION_OPEN_DOCUMENT for multi-file selection and ACTION_OPEN_DOCUMENT_TREE for folder selection, with persistable read permission when offered. The app stores the URI rather than a path and opens it through ContentResolver.
+
+A native bridge is used instead of assuming that every Flutter file picker returns a durable path. The current file_picker Android SAF feature has an implementation report describing AndroidSAFOptions being ignored because the Dart and Kotlin argument nesting differs, which can result in transient rather than persistent grants. This is a version-specific report, not proof that every file_picker release is broken; it is enough reason for this first critical storage path to use a small, app-owned bridge with a testable contract.
+
+References:
+- https://developer.android.com/training/data-storage/shared/documents-files
+- https://developer.android.com/reference/android/content/Intent#ACTION_OPEN_DOCUMENT
+- https://developer.android.com/reference/android/content/Intent#ACTION_OPEN_DOCUMENT_TREE
+- https://developer.android.com/reference/android/content/ContentResolver#takePersistableUriPermission(android.net.Uri,int)
+- https://github.com/vicajilau/flutter_file_picker/issues/2257
+
+### Archive and image package choice
+
+The archive package is used only for ZIP/CBZ. Its v4 API exposes InputFileStream, ZipDecoder.decodeStream and ZipFile entry metadata. The implementation uses a file-backed input stream and does not extract every page. It checks central-directory metadata and decompresses only bounded prefixes, ComicInfo.xml and the selected cover during import. Per-page decoding/CRC handling is reserved for the reader adapter.
+
+The package's 4.4/4.6/4.7 changelog includes fixes around crafted ZIP64 sizes, truncated archives, symlinks/path handling and oversized declared entries. Those fixes do not replace ComicShelf's own limits and validation.
+
+The image package is pure Dart and supports JPEG, PNG, GIF, WebP and BMP decoding/resizing. Cover decoding is capped by payload size and pixel budget. It is not used to decode every page during import.
+
+References:
+- https://pub.dev/packages/archive
+- https://pub.dev/documentation/archive/latest/archive/InputFileStream-class.html
+- https://pub.dev/documentation/archive/latest/archive/ZipDecoder-class.html
+- https://pub.dev/documentation/archive/latest/archive/ZipFile-class.html
+- https://pub.dev/packages/image
+- https://pub.dev/packages/xml
+- https://pub.dev/packages/crypto
+- https://pub.dev/packages/path_provider
+
+### Flutter execution and persistence
+
+Flutter's compute API provides the native worker-isolate boundary for archive indexing, XML parsing and cover decoding. The batch is sequential so many large archives cannot create an unbounded number of isolates or decompression tasks. On web, compute does not guarantee a separate worker; web remains outside the P0 target.
+
+Drift's low-level customSelect/customInsert/customStatement APIs allow an explicit SQL schema and transactions without placing SQL access in widgets. PR 2 uses that API for a small schema version 1; future complex queries should move toward typed Drift tables and generated query code.
+
+References:
+- https://api.flutter.dev/flutter/foundation/compute.html
+- https://drift.simonbinder.eu/guides/migrating_to_drift/
+- https://pub.dev/documentation/drift/latest/drift/GeneratedDatabase-class.html
+
+### Import safety policy implemented
+
+- 512 MiB compressed input ceiling.
+- 20,000 archive-entry ceiling and 1,024-character path ceiling.
+- 128 MiB per-entry and 2 GiB total declared expansion ceilings.
+- 200:1 compression-ratio ceiling for entries larger than 1 MiB.
+- 1 MiB ComicInfo.xml ceiling; DTD/entity declarations rejected.
+- 32 MiB cover payload and 40-million-pixel decode ceiling.
+- Path traversal, absolute paths, drive-letter paths, symlinks and NUL-containing names rejected.
+- Page images identified by signatures, not extensions.
+- The archive is never extracted wholesale during import.

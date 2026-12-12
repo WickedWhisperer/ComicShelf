@@ -1,13 +1,21 @@
 import 'package:comic_shelf/app/comic_shelf_app.dart';
+import 'package:comic_shelf/features/library/presentation/library_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets('starts in Library and switches to Browse', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: ComicShelfApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localLibraryProvider.overrideWith((ref) async => []),
+        ],
+        child: const ComicShelfApp(),
+      ),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.text('Library'), findsWidgets);
+    expect(find.text('Your library starts here'), findsOneWidget);
 
     await tester.tap(find.text('Browse'));
     await tester.pumpAndSettle();

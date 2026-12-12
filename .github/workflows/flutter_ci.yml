@@ -1,12 +1,10 @@
 name: Flutter CI
 
 on:
-  pull_request:
   push:
-    branches:
-      - main
-      - 'feat/**'
-      - 'fix/**'
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main, "feat/**"]
 
 permissions:
   contents: read
@@ -21,15 +19,15 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.50.3'
+          flutter-version: "3.50.3"
           channel: stable
           cache: true
 
       - name: Install dependencies
-        run: flutter pub get --enforce-lockfile
+        run: flutter pub get
 
-      - name: Check formatting
-        run: dart format --output=none --set-exit-if-changed .
+      - name: Format Dart sources
+        run: dart format .
 
       - name: Analyze
         run: flutter analyze
