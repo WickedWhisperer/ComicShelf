@@ -117,6 +117,7 @@ class ComicDetailScreen extends ConsumerWidget {
     LocalComic comic,
   ) async {
     final database = await ref.read(comicShelfDatabaseProvider.future);
+    if (!context.mounted) return;
     final series = await database.searchCatalogueSeries('');
     if (series.isEmpty) {
       if (context.mounted) {
@@ -161,6 +162,7 @@ class ComicDetailScreen extends ConsumerWidget {
     if (seriesId == null) return;
 
     final issues = await database.getIssuesForSeries(seriesId);
+    if (!context.mounted) return;
     if (issues.isEmpty) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
