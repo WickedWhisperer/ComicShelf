@@ -173,18 +173,28 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
   @override
   Widget build(BuildContext context) {
     final sources = ref.watch(sourceRecordsProvider);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Sources'),
-        actions: [
-          IconButton(
-            onPressed: _addSource,
-            icon: const Icon(Icons.add),
-            tooltip: 'Add OPDS source',
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Sources',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              IconButton(
+                onPressed: _addSource,
+                icon: const Icon(Icons.add),
+                tooltip: 'Add OPDS source',
+              ),
+            ],
           ),
-        ],
-      ),
-      body: sources.when(
+        ),
+        Expanded(
+          child: sources.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) =>
             Center(child: Text('Could not load sources: $error')),
@@ -284,7 +294,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                     ),
                 ],
               ),
-      ),
+          ),
+        ),
+      ],
     );
   }
 }
