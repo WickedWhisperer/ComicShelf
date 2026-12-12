@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
-    'upgrades schema v4 to v5 without replacing local comic records',
+    'upgrades schema v4 to v6 without replacing local comic records',
     () async {
       final directory = await Directory.systemTemp.createTemp(
         'comic-shelf-v4-',
