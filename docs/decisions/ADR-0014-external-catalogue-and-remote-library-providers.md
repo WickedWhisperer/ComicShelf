@@ -15,7 +15,7 @@ ComicShelf needs more than one metadata provider and optional integrations with 
 3. Search results are candidates. A user selects a local series before candidate fields enter the existing metadata conflict queue. The user resolves each conflict explicitly.
 4. Store provider, canonical source URL, retrieval time, license identifier and attribution. Keep API/mapping version available to diagnostics and future sync logs.
 5. GCD remains optional and rate-limited. Preserve CC BY-SA 4.0 attribution/share-alike obligations. Never infer cover rights from the database license.
-6. Metron remains optional, user-token-only and read-only. Store the token in Android Keystore-backed storage; never ship a shared token.
+6. Metron remains optional, user-token-only and read-only. Store the token in Android Keystore-backed storage; never ship a shared token. Bound pagination and detail hydration, cache detail Last-Modified values, and surface rate-limit responses.
 7. Open Library is used for actual Edition records and ISBN enrichment only. A Work ID is never stored as an Edition ID. Open Library metadata is CC0; artwork remains a separate rights decision.
 8. Komga/Kavita server credentials are user-provided and stored in secure storage. Their server records are distinct from OPDS and metadata provider configuration.
 9. External requests use HTTPS, bounded response sizes, timeouts, same-origin policy and explicit rate-limit errors. No provider is required for local reading.
