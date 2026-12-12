@@ -311,10 +311,8 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
                 decoration: const InputDecoration(labelText: 'Credit role'),
                 items: CreatorCreditRole.values
                     .map(
-                      (item) => DropdownMenuItem(
-                        value: item,
-                        child: Text(item.name),
-                      ),
+                      (item) =>
+                          DropdownMenuItem(value: item, child: Text(item.name)),
                     )
                     .toList(),
                 onChanged: (value) {
@@ -361,9 +359,9 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
         role: role,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Added ${role.name} credit.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Added ${role.name} credit.')));
       }
     }
     name.dispose();
