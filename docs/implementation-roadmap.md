@@ -290,7 +290,7 @@ The source engine keeps OPDS/manifest providers portable and separate from local
 **Branch:** feat/metadata-connectors  
 **Base:** feat/android-source-runtime (stacked on PR 9)  
 **Milestone:** 6  
-**Status:** Implementation slice complete; push-triggered CI passed (format, analyze, 87 tests and Android debug APK). A duplicate PR-event run is being retried after transient Maven Central HTTP 429. PR 9 and PR 10 are merged into the feature stack. Live-provider/device validation remains outstanding.
+**Status:** Merged into `feat/android-source-runtime`. Push-triggered CI passed (format, analyze, 87 tests and Android debug APK). Live-provider/device validation remains outstanding.
 
 ### Implementation record
 
@@ -335,6 +335,7 @@ The UI keeps Mihon/Komikku's separation between local library, browse/search and
 ## PR 11 — Optional accounts, sync and backup
 
 **Branch:** `feat/optional-sync`  
+**Base:** `feat/android-source-runtime` (PR 10 merged)  
 **Milestone:** 7  
 **Status:** Initial offline-first sync foundation implemented on top of PR 10; end-to-end Supabase auth/transport and backup/restore remain in progress.  
 **Implementation record (initial slice):**
