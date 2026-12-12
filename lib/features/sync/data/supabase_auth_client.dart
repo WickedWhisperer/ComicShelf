@@ -182,13 +182,13 @@ class IoSupabaseAuthTransport implements SupabaseAuthTransport {
       }
       bytes.addAll(chunk);
     }
+    final contentRange = response.headers.value('content-range');
     return SupabaseHttpResponse(
       response.statusCode,
       utf8.decode(bytes, allowMalformed: false),
-      headers: {
-        if (response.headers.value('content-range') case final value?)
-          'content-range': value,
-      },
+      headers: contentRange == null
+          ? const {}
+          : {'content-range': contentRange},
     );
   }
 
