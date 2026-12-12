@@ -17,8 +17,8 @@ The product combines an offline-first local reader/library, a user-configured so
 Use the Flutter/Dart SDK compatible with `pubspec.yaml`.
 
 ```sh
-flutter pub get --enforce-lockfile
-dart format --output=none --set-exit-if-changed .
+flutter pub get
+dart format .
 flutter analyze
 flutter test
 flutter run
