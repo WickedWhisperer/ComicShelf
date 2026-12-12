@@ -326,8 +326,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         _verticalController.jumpTo(index * height);
       }
     } else {
-      final groupIndex = _pageGroups.indexWhere(
-        (group) => group.pageIndices.contains(session.currentPageIndex),
+      final groupIndex = readerPageGroupIndexForPage(
+        _pageGroups,
+        session.currentPageIndex,
       );
       if (groupIndex >= 0) _pageController?.jumpToPage(groupIndex);
     }
@@ -339,8 +340,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     final session = _session;
     if (session == null || !session.canGoNext) return;
     if (_presentationMode == ReaderPresentationMode.doublePage) {
-      final groupIndex = _pageGroups.indexWhere(
-        (group) => group.pageIndices.contains(session.currentPageIndex),
+      final groupIndex = readerPageGroupIndexForPage(
+        _pageGroups,
+        session.currentPageIndex,
       );
       if (groupIndex >= 0 && groupIndex + 1 < _pageGroups.length) {
         _goToPage(_pageGroups[groupIndex + 1].pageIndices.first);
@@ -354,8 +356,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     final session = _session;
     if (session == null || !session.canGoPrevious) return;
     if (_presentationMode == ReaderPresentationMode.doublePage) {
-      final groupIndex = _pageGroups.indexWhere(
-        (group) => group.pageIndices.contains(session.currentPageIndex),
+      final groupIndex = readerPageGroupIndexForPage(
+        _pageGroups,
+        session.currentPageIndex,
       );
       if (groupIndex > 0) {
         _goToPage(_pageGroups[groupIndex - 1].pageIndices.first);
@@ -402,9 +405,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
               if (page.doublePage) page.pageIndex,
           },
         );
-        final groupIndex = groups.indexWhere(
-          (group) => group.pageIndices.contains(currentPage),
-        );
+        final groupIndex = readerPageGroupIndexForPage(groups, currentPage);
         _pageController = PageController(
           initialPage: groupIndex < 0 ? 0 : groupIndex,
           keepPage: false,
@@ -428,8 +429,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     session.toggleDirection();
     unawaited(_saveReaderPreferences());
     if (_presentationMode != ReaderPresentationMode.continuousVertical) {
-      final groupIndex = _pageGroups.indexWhere(
-        (group) => group.pageIndices.contains(session.currentPageIndex),
+      final groupIndex = readerPageGroupIndexForPage(
+        _pageGroups,
+        session.currentPageIndex,
       );
       _pageController?.dispose();
       _pageController = PageController(
@@ -443,21 +445,18 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   void _handlePageTap(TapUpDetails details, double width) {
     final session = _session;
     if (session == null) return;
-    final x = details.localPosition.dx;
-    if (x < width * 0.28) {
-      if (session.direction == PageDirection.leftToRight) {
+    final action = readerTapActionForPosition(
+      x: details.localPosition.dx,
+      width: width,
+      direction: session.direction,
+    );
+    switch (action) {
+      case ReaderTapAction.previousPage:
         _previousPage();
-      } else {
+      case ReaderTapAction.nextPage:
         _nextPage();
-      }
-    } else if (x > width * 0.72) {
-      if (session.direction == PageDirection.leftToRight) {
-        _nextPage();
-      } else {
-        _previousPage();
-      }
-    } else {
-      setState(session.toggleControls);
+      case ReaderTapAction.toggleControls:
+        setState(session.toggleControls);
     }
   }
 
