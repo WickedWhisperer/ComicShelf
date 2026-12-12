@@ -38,25 +38,55 @@ class LocalComicDocumentRepository implements ComicDocumentRepository {
         persisted: true,
       ),
     );
-    return CbzComicDocument(
-      documentId: comic.id,
-      displayName: comic.displayTitle,
-      archivePath: cached.path,
-      deleteArchiveOnClose: true,
-      pages: pageEntries
-          .map(
-            (page) => ComicPageDescriptor(
-              pageIndex: page.index,
-              stableId: page.stableKey,
-              archivePath: page.archivePath,
-              uncompressedSize: page.uncompressedSize,
-              crc32: page.crc32,
-              role: page.role,
-              doublePage: page.doublePage,
-            ),
-          )
-          .toList(growable: false),
-    );
+    try {
+      final expectedHash = comic.sha256;
+      if (expectedHash == null ||
+          expectedHash.isEmpty ||
+          cached.size != comic.fileSize) {
+        throw const FormatException(
+          'The original archive no longer matches its imported file record.',
+        );
+      }
+      final digest = await crypto.sha256
+          .bind(File(cached.path).openRead())
+          .first;
+      if (digest.toString() != expectedHash) {
+        throw const FormatException(
+          'The original archive has changed since import. Re-import the comic to refresh its page index.',
+        );
+      }
+      return CbzComicDocument(
+        documentId: comic.id,
+        displayName: comic.displayTitle,
+        archivePath: cached.path,
+        deleteArchiveOnClose: true,
+        pages: pageEntries
+            .map(
+              (page) => ComicPageDescriptor(
+                pageIndex: page.index,
+                stableId: page.stableKey,
+                archivePath: page.archivePath,
+                uncompressedSize: page.uncompressedSize,
+                crc32: page.crc32,
+                role: page.role,
+                doublePage: page.doublePage,
+              ),
+            )
+            .toList(growable: false),
+      );
+    } catch (_) {
+      await _deleteCachedFile(cached.path);
+      rethrow;
+    }
+  }
+
+  Future<void> _deleteCachedFile(String path) async {
+    try {
+      await storage.deleteCachedFile(path);
+    } catch (_) {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    }
   }
 
   @override
@@ -89,12 +119,7 @@ class LocalComicDocumentRepository implements ComicDocumentRepository {
         // One unavailable provider item must not block the remaining choices.
       } finally {
         if (cachedPath.isNotEmpty) {
-          try {
-            await storage.deleteCachedFile(cachedPath);
-          } catch (_) {
-            final file = File(cachedPath);
-            if (await file.exists()) await file.delete();
-          }
+          await _deleteCachedFile(cachedPath);
         }
       }
     }
