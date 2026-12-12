@@ -6,13 +6,14 @@ import '../../library/presentation/library_providers.dart';
 import '../data/source_credential_store.dart';
 import '../domain/source_record.dart';
 import 'source_providers.dart';
+import 'extension_manager_tab.dart';
 
 class BrowseScreen extends StatelessWidget {
   const BrowseScreen({super.key});
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-    length: 3,
+    length: 4,
     child: Scaffold(
       appBar: AppBar(
         title: const Text('Browse'),
@@ -21,6 +22,7 @@ class BrowseScreen extends StatelessWidget {
             Tab(text: 'Catalogue'),
             Tab(text: 'Sources'),
             Tab(text: 'Feed'),
+            Tab(text: 'Extensions'),
           ],
         ),
       ),
@@ -29,6 +31,7 @@ class BrowseScreen extends StatelessWidget {
           CatalogueScreen(showAppBar: false),
           SourcesTab(),
           SourceFeedTab(),
+          ExtensionManagerTab(),
         ],
       ),
     ),
