@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:drift/drift.dart';
 
@@ -13,7 +12,7 @@ extension SyncDatabaseExtension on ComicShelfDatabase {
     ).getSingleOrNull();
     if (existing != null) return existing.data['device_id'] as String;
 
-    final deviceId = _newUuidV4();
+    final deviceId = SyncIdGenerator.newUuidV4();
     await customInsert(
       'INSERT OR IGNORE INTO sync_device (singleton_id, device_id, created_at) VALUES (1, ?, ?)',
       variables: [
@@ -39,6 +38,10 @@ extension SyncDatabaseExtension on ComicShelfDatabase {
   }
 
   Future<void> enqueueSyncEvent(SyncEvent event) async {
+    if (!SyncIdGenerator.isUuidV4(event.eventId) ||
+        !SyncIdGenerator.isUuidV4(event.deviceId)) {
+      throw ArgumentError('Sync event and device IDs must be UUIDv4 values.');
+    }
     await customInsert(
       '''
         INSERT OR IGNORE INTO sync_outbox (
@@ -193,15 +196,4 @@ extension SyncDatabaseExtension on ComicShelfDatabase {
     );
   }
 
-  String _newUuidV4() {
-    final random = Random.secure();
-    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    final hex = bytes.map((value) => value.toRadixString(16).padLeft(2, '0'));
-    final value = hex.join();
-    return '${value.substring(0, 8)}-${value.substring(8, 12)}-'
-        '${value.substring(12, 16)}-${value.substring(16, 20)}-'
-        '${value.substring(20)}';
-  }
 }
