@@ -12,7 +12,10 @@ class _Destination {
 }
 
 const _destinations = [
-  _Destination(label: 'Library', icon: Icons.collections_bookmark_outlined),
+  _Destination(
+    label: 'Library',
+    icon: Icons.collections_bookmark_outlined,
+  ),
   _Destination(label: 'Updates', icon: Icons.update_outlined),
   _Destination(label: 'History', icon: Icons.history),
   _Destination(label: 'Browse', icon: Icons.explore_outlined),
