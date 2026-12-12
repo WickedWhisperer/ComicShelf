@@ -402,7 +402,9 @@ Future<void> _queueMetadataCandidate(
         entityId: selectedSeries.id,
         provider: related.key,
         externalId: related.value,
-        canonicalUrl: candidate.sourceUrl,
+        canonicalUrl: related.key == 'gcd'
+            ? 'https://www.comics.org/series/' + related.value + '/'
+            : candidate.sourceUrl,
       );
     } catch (error) {
       if (context.mounted) {
