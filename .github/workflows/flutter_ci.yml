@@ -26,7 +26,13 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        run: flutter pub get --enforce-lockfile
+        run: flutter pub get
+
+      - name: Upload resolved lockfile (temporary bootstrap)
+        uses: actions/upload-artifact@v4
+        with:
+          name: resolved-pubspec-lock
+          path: pubspec.lock
 
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed .
