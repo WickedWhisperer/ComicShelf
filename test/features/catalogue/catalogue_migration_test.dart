@@ -40,9 +40,11 @@ void main() {
             .get();
         expect(candidates, hasLength(1));
 
-        final readingOrderTables = await database.customSelect(
-          "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('story_arc', 'story_arc_issue', 'reading_list', 'reading_list_item')",
-        ).get();
+        final readingOrderTables = await database
+            .customSelect(
+              "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('story_arc', 'story_arc_issue', 'reading_list', 'reading_list_item')",
+            )
+            .get();
         expect(readingOrderTables, hasLength(4));
 
         final local = await database

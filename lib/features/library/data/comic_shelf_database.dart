@@ -481,7 +481,6 @@ class ComicShelfDatabase extends GeneratedDatabase {
     );
   }
 
-
   Future<void> _createReadingOrderTables() async {
     await customStatement('''
       CREATE TABLE story_arc (
@@ -774,7 +773,6 @@ class ComicShelfDatabase extends GeneratedDatabase {
     );
   }
 
-
   Future<void> createStoryArc({
     required String id,
     required String title,
@@ -785,7 +783,8 @@ class ComicShelfDatabase extends GeneratedDatabase {
     String? sourceProvider,
     String? sourceUrl,
   }) async {
-    if (title.trim().isEmpty) throw ArgumentError('Event title cannot be empty.');
+    if (title.trim().isEmpty)
+      throw ArgumentError('Event title cannot be empty.');
     final now = DateTime.now().millisecondsSinceEpoch;
     await customInsert(
       '''INSERT INTO story_arc (
@@ -809,17 +808,20 @@ class ComicShelfDatabase extends GeneratedDatabase {
 
   Future<List<Map<String, Object?>>> searchStoryArcs(String query) async {
     final normalized = query.trim();
-    final rows = await customSelect('''
+    final rows = await customSelect(
+      '''
       SELECT a.*, p.name AS publisher_name,
         (SELECT COUNT(*) FROM story_arc_issue ai WHERE ai.story_arc_id = a.id) AS issue_count
       FROM story_arc a
       LEFT JOIN publisher p ON p.id = a.publisher_id
       WHERE ? = '' OR instr(lower(a.title), lower(?)) > 0
       ORDER BY a.title COLLATE NOCASE LIMIT 100
-    ''', variables: [
-      Variable.withString(normalized),
-      Variable.withString(normalized),
-    ]).get();
+    ''',
+      variables: [
+        Variable.withString(normalized),
+        Variable.withString(normalized),
+      ],
+    ).get();
     return rows.map((row) => Map<String, Object?>.from(row.data)).toList();
   }
 
@@ -835,11 +837,13 @@ class ComicShelfDatabase extends GeneratedDatabase {
     String? notes,
     int? sequenceIndex,
   }) async {
-    final position = sequenceIndex ??
+    final position =
+        sequenceIndex ??
         (await customSelect(
-          'SELECT coalesce(max(sequence_index), -1) + 1 AS next FROM story_arc_issue WHERE story_arc_id = ?',
-          variables: [Variable.withString(storyArcId)],
-        ).getSingle()).data['next'] as int;
+              'SELECT coalesce(max(sequence_index), -1) + 1 AS next FROM story_arc_issue WHERE story_arc_id = ?',
+              variables: [Variable.withString(storyArcId)],
+            ).getSingle()).data['next']
+            as int;
     await customInsert(
       '''INSERT INTO story_arc_issue (
         id, story_arc_id, issue_id, series_title_snapshot,
@@ -869,8 +873,10 @@ class ComicShelfDatabase extends GeneratedDatabase {
     String? storyArcId,
   }) async {
     const types = {'custom', 'event', 'pull', 'wishlist'};
-    if (!types.contains(listType)) throw ArgumentError('Invalid reading list type.');
-    if (title.trim().isEmpty) throw ArgumentError('List title cannot be empty.');
+    if (!types.contains(listType))
+      throw ArgumentError('Invalid reading list type.');
+    if (title.trim().isEmpty)
+      throw ArgumentError('List title cannot be empty.');
     final now = DateTime.now().millisecondsSinceEpoch;
     await customInsert(
       '''INSERT INTO reading_list (
@@ -889,10 +895,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
     return id;
   }
 
-  Future<List<Map<String, Object?>>> getReadingLists({
-    String? listType,
-  }) async {
-    final rows = await customSelect('''
+  Future<List<Map<String, Object?>>> getReadingLists({String? listType}) async {
+    final rows = await customSelect(
+      '''
       SELECT l.*,
         (SELECT COUNT(*) FROM reading_list_item i WHERE i.reading_list_id = l.id AND i.is_optional = 0) AS required_count,
         (SELECT COUNT(*) FROM reading_list_item i
@@ -902,10 +907,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
       FROM reading_list l
       WHERE (? IS NULL OR l.list_type = ?)
       ORDER BY l.updated_at DESC, l.title COLLATE NOCASE
-    ''', variables: [
-      Variable<String>(listType),
-      Variable<String>(listType),
-    ]).get();
+    ''',
+      variables: [Variable<String>(listType), Variable<String>(listType)],
+    ).get();
     return rows.map((row) => Map<String, Object?>.from(row.data)).toList();
   }
 
@@ -922,20 +926,26 @@ class ComicShelfDatabase extends GeneratedDatabase {
     String? notes,
     int? sequenceIndex,
   }) async {
-    if (issueId == null && (displayNumber == null || displayNumber.trim().isEmpty)) {
-      throw ArgumentError('A linked issue or a missing-issue number is required.');
+    if (issueId == null &&
+        (displayNumber == null || displayNumber.trim().isEmpty)) {
+      throw ArgumentError(
+        'A linked issue or a missing-issue number is required.',
+      );
     }
     var resolvedSeriesTitle = seriesTitle;
     var resolvedNumber = displayNumber;
     var resolvedIssueTitle = issueTitle;
     var resolvedSeriesId = seriesId;
     if (issueId != null) {
-      final rows = await customSelect('''
+      final rows = await customSelect(
+        '''
         SELECT i.display_number, i.title AS issue_title, i.series_id,
           s.title AS series_title
         FROM issue i INNER JOIN series s ON s.id = i.series_id
         WHERE i.id = ?
-      ''', variables: [Variable.withString(issueId)]).get();
+      ''',
+        variables: [Variable.withString(issueId)],
+      ).get();
       if (rows.isEmpty) throw ArgumentError('Issue does not exist.');
       final row = rows.single.data;
       resolvedSeriesTitle ??= row['series_title'] as String;
@@ -943,11 +953,13 @@ class ComicShelfDatabase extends GeneratedDatabase {
       resolvedIssueTitle ??= row['issue_title'] as String?;
       resolvedSeriesId ??= row['series_id'] as String;
     }
-    final position = sequenceIndex ??
+    final position =
+        sequenceIndex ??
         (await customSelect(
-          'SELECT coalesce(max(sequence_index), -1) + 1 AS next FROM reading_list_item WHERE reading_list_id = ?',
-          variables: [Variable.withString(readingListId)],
-        ).getSingle()).data['next'] as int;
+              'SELECT coalesce(max(sequence_index), -1) + 1 AS next FROM reading_list_item WHERE reading_list_id = ?',
+              variables: [Variable.withString(readingListId)],
+            ).getSingle()).data['next']
+            as int;
     await transaction(() async {
       await customInsert(
         '''INSERT INTO reading_list_item (
@@ -979,7 +991,8 @@ class ComicShelfDatabase extends GeneratedDatabase {
   Future<List<Map<String, Object?>>> getReadingListItems(
     String readingListId,
   ) async {
-    final rows = await customSelect('''
+    final rows = await customSelect(
+      '''
       SELECT i.id, i.issue_id, i.series_id,
         coalesce(s.title, i.series_title_snapshot, 'Missing issue') AS series_title,
         coalesce(issue.display_number, i.display_number_snapshot, '?') AS display_number,
@@ -993,11 +1006,16 @@ class ComicShelfDatabase extends GeneratedDatabase {
       LEFT JOIN user_issue_state state ON state.issue_id = i.issue_id
       WHERE i.reading_list_id = ?
       ORDER BY i.sequence_index
-    ''', variables: [Variable.withString(readingListId)]).get();
+    ''',
+      variables: [Variable.withString(readingListId)],
+    ).get();
     return rows.map((row) => Map<String, Object?>.from(row.data)).toList();
   }
 
-  Future<void> reorderReadingList(String readingListId, List<String> itemIds) async {
+  Future<void> reorderReadingList(
+    String readingListId,
+    List<String> itemIds,
+  ) async {
     await transaction(() async {
       for (var index = 0; index < itemIds.length; index++) {
         await customStatement(
@@ -1019,7 +1037,8 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   Future<Map<String, int>> getReadingListProgress(String readingListId) async {
-    final row = await customSelect('''
+    final row = await customSelect(
+      '''
       SELECT
         COUNT(CASE WHEN is_optional = 0 THEN 1 END) AS required_total,
         COUNT(CASE WHEN is_optional = 0 AND issue_id IS NULL THEN 1 END) AS missing_required,
@@ -1029,7 +1048,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
           THEN 1 END) AS read_required,
         COUNT(CASE WHEN is_optional = 1 THEN 1 END) AS optional_total
       FROM reading_list_item WHERE reading_list_id = ?
-    ''', variables: [Variable.withString(readingListId)]).getSingle();
+    ''',
+      variables: [Variable.withString(readingListId)],
+    ).getSingle();
     return {
       'requiredTotal': row.data['required_total'] as int,
       'missingRequired': row.data['missing_required'] as int,
@@ -1042,7 +1063,8 @@ class ComicShelfDatabase extends GeneratedDatabase {
     String readingListId, {
     bool includeOptional = false,
   }) async {
-    final rows = await customSelect('''
+    final rows = await customSelect(
+      '''
       SELECT i.id, i.issue_id, i.series_id, i.series_title_snapshot,
         i.display_number_snapshot, i.issue_title_snapshot, i.role,
         i.is_optional, i.sequence_index
@@ -1052,20 +1074,24 @@ class ComicShelfDatabase extends GeneratedDatabase {
         AND coalesce(s.read_status, 'unread') <> 'read'
         AND (? = 1 OR i.is_optional = 0)
       ORDER BY i.sequence_index LIMIT 1
-    ''', variables: [
-      Variable.withString(readingListId),
-      Variable.withInt(includeOptional ? 1 : 0),
-    ]).get();
+    ''',
+      variables: [
+        Variable.withString(readingListId),
+        Variable.withInt(includeOptional ? 1 : 0),
+      ],
+    ).get();
     return rows.isEmpty ? null : Map<String, Object?>.from(rows.single.data);
   }
 
-
   Future<String?> getLocalComicIdForIssue(String issueId) async {
-    final rows = await customSelect('''
+    final rows = await customSelect(
+      '''
       SELECT local_comic_id FROM local_file_link
       WHERE target_type = 'issue' AND target_id = ?
       ORDER BY linked_at DESC LIMIT 1
-    ''', variables: [Variable.withString(issueId)]).get();
+    ''',
+      variables: [Variable.withString(issueId)],
+    ).get();
     return rows.isEmpty ? null : rows.single.data['local_comic_id'] as String;
   }
 

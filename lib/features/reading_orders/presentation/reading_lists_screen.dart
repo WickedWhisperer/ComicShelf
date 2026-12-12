@@ -22,9 +22,9 @@ class _ReadingListsScreenState extends ConsumerState<ReadingListsScreen> {
   }
 
   void _reload() {
-    _lists = ref.read(comicShelfDatabaseProvider.future).then(
-      (db) => db.getReadingLists(),
-    );
+    _lists = ref
+        .read(comicShelfDatabaseProvider.future)
+        .then((db) => db.getReadingLists());
   }
 
   Future<void> _createList() async {
@@ -52,8 +52,14 @@ class _ReadingListsScreenState extends ConsumerState<ReadingListsScreen> {
                 value: type,
                 decoration: const InputDecoration(labelText: 'Type'),
                 items: const [
-                  DropdownMenuItem(value: 'custom', child: Text('Custom reading order')),
-                  DropdownMenuItem(value: 'event', child: Text('Story arc / event')),
+                  DropdownMenuItem(
+                    value: 'custom',
+                    child: Text('Custom reading order'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'event',
+                    child: Text('Story arc / event'),
+                  ),
                   DropdownMenuItem(value: 'pull', child: Text('Pull list')),
                   DropdownMenuItem(value: 'wishlist', child: Text('Wishlist')),
                 ],
@@ -82,13 +88,20 @@ class _ReadingListsScreenState extends ConsumerState<ReadingListsScreen> {
       String? arcId;
       if (type == 'event') {
         arcId = 'arc-' + id;
-        await db.createStoryArc(id: arcId, title: title.text.trim(),
-          description: description.text.trim().isEmpty ? null : description.text.trim());
+        await db.createStoryArc(
+          id: arcId,
+          title: title.text.trim(),
+          description: description.text.trim().isEmpty
+              ? null
+              : description.text.trim(),
+        );
       }
       await db.createReadingList(
         id: id,
         title: title.text.trim(),
-        description: description.text.trim().isEmpty ? null : description.text.trim(),
+        description: description.text.trim().isEmpty
+            ? null
+            : description.text.trim(),
         listType: type,
         storyArcId: arcId,
       );
@@ -99,13 +112,15 @@ class _ReadingListsScreenState extends ConsumerState<ReadingListsScreen> {
   }
 
   Future<void> _open(Map<String, Object?> list) async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => ReadingListDetailScreen(
-        listId: list['id']! as String,
-        title: list['title']! as String,
-        listType: list['list_type']! as String,
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ReadingListDetailScreen(
+          listId: list['id']! as String,
+          title: list['title']! as String,
+          listType: list['list_type']! as String,
+        ),
       ),
-    ));
+    );
     if (mounted) setState(_reload);
   }
 
@@ -120,17 +135,21 @@ class _ReadingListsScreenState extends ConsumerState<ReadingListsScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: TextButton(
-              onPressed: () => setState(_reload),
-              child: const Text('Could not load lists. Retry'),
-            ));
+            return Center(
+              child: TextButton(
+                onPressed: () => setState(_reload),
+                child: const Text('Could not load lists. Retry'),
+              ),
+            );
           }
           final lists = snapshot.data ?? const <Map<String, Object?>>[];
           if (lists.isEmpty) {
-            return const Center(child: Text(
-              'No lists yet. Create an event, custom order, pull list or wishlist.',
-              textAlign: TextAlign.center,
-            ));
+            return const Center(
+              child: Text(
+                'No lists yet. Create an event, custom order, pull list or wishlist.',
+                textAlign: TextAlign.center,
+              ),
+            );
           }
           return ListView.separated(
             itemCount: lists.length,
@@ -148,9 +167,17 @@ class _ReadingListsScreenState extends ConsumerState<ReadingListsScreen> {
                   _ => Icons.format_list_numbered,
                 }),
                 title: Text(list['title'] as String),
-                subtitle: Text(list['list_type'].toString() + ' · ' +
-                  read.toString() + '/' + total.toString() + ' required read' +
-                  (missing == 0 ? '' : ' · ' + missing.toString() + ' missing')),
+                subtitle: Text(
+                  list['list_type'].toString() +
+                      ' · ' +
+                      read.toString() +
+                      '/' +
+                      total.toString() +
+                      ' required read' +
+                      (missing == 0
+                          ? ''
+                          : ' · ' + missing.toString() + ' missing'),
+                ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _open(list),
               );
@@ -184,7 +211,8 @@ class ReadingListDetailScreen extends ConsumerStatefulWidget {
       _ReadingListDetailScreenState();
 }
 
-class _ReadingListDetailScreenState extends ConsumerState<ReadingListDetailScreen> {
+class _ReadingListDetailScreenState
+    extends ConsumerState<ReadingListDetailScreen> {
   late Future<List<Map<String, Object?>>> _items;
   late Future<Map<String, int>> _progress;
 
@@ -195,12 +223,12 @@ class _ReadingListDetailScreenState extends ConsumerState<ReadingListDetailScree
   }
 
   void _reload() {
-    _items = ref.read(comicShelfDatabaseProvider.future).then(
-      (db) => db.getReadingListItems(widget.listId),
-    );
-    _progress = ref.read(comicShelfDatabaseProvider.future).then(
-      (db) => db.getReadingListProgress(widget.listId),
-    );
+    _items = ref
+        .read(comicShelfDatabaseProvider.future)
+        .then((db) => db.getReadingListItems(widget.listId));
+    _progress = ref
+        .read(comicShelfDatabaseProvider.future)
+        .then((db) => db.getReadingListProgress(widget.listId));
   }
 
   Future<void> _addMissing() async {
@@ -214,36 +242,64 @@ class _ReadingListDetailScreenState extends ConsumerState<ReadingListDetailScree
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Add missing issue'),
-          content: SingleChildScrollView(child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: series, decoration: const InputDecoration(labelText: 'Series title')),
-              TextField(controller: number, decoration: const InputDecoration(labelText: 'Issue number')),
-              TextField(controller: issueTitle, decoration: const InputDecoration(labelText: 'Issue title (optional)')),
-              DropdownButtonFormField<String>(
-                value: role,
-                decoration: const InputDecoration(labelText: 'Role'),
-                items: const [
-                  DropdownMenuItem(value: 'prologue', child: Text('Prologue')),
-                  DropdownMenuItem(value: 'main', child: Text('Main')),
-                  DropdownMenuItem(value: 'tieIn', child: Text('Tie-in')),
-                  DropdownMenuItem(value: 'epilogue', child: Text('Epilogue')),
-                  DropdownMenuItem(value: 'oneShot', child: Text('One-shot')),
-                  DropdownMenuItem(value: 'annual', child: Text('Annual')),
-                ],
-                onChanged: (value) { if (value != null) setDialogState(() => role = value); },
-              ),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                value: optional,
-                title: const Text('Optional tie-in'),
-                onChanged: (value) => setDialogState(() => optional = value ?? false),
-              ),
-            ],
-          )),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: series,
+                  decoration: const InputDecoration(labelText: 'Series title'),
+                ),
+                TextField(
+                  controller: number,
+                  decoration: const InputDecoration(labelText: 'Issue number'),
+                ),
+                TextField(
+                  controller: issueTitle,
+                  decoration: const InputDecoration(
+                    labelText: 'Issue title (optional)',
+                  ),
+                ),
+                DropdownButtonFormField<String>(
+                  value: role,
+                  decoration: const InputDecoration(labelText: 'Role'),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'prologue',
+                      child: Text('Prologue'),
+                    ),
+                    DropdownMenuItem(value: 'main', child: Text('Main')),
+                    DropdownMenuItem(value: 'tieIn', child: Text('Tie-in')),
+                    DropdownMenuItem(
+                      value: 'epilogue',
+                      child: Text('Epilogue'),
+                    ),
+                    DropdownMenuItem(value: 'oneShot', child: Text('One-shot')),
+                    DropdownMenuItem(value: 'annual', child: Text('Annual')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setDialogState(() => role = value);
+                  },
+                ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: optional,
+                  title: const Text('Optional tie-in'),
+                  onChanged: (value) =>
+                      setDialogState(() => optional = value ?? false),
+                ),
+              ],
+            ),
+          ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Add placeholder')),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Add placeholder'),
+            ),
           ],
         ),
       ),
@@ -255,7 +311,9 @@ class _ReadingListDetailScreenState extends ConsumerState<ReadingListDetailScree
         readingListId: widget.listId,
         seriesTitle: series.text.trim().isEmpty ? null : series.text.trim(),
         displayNumber: number.text.trim(),
-        issueTitle: issueTitle.text.trim().isEmpty ? null : issueTitle.text.trim(),
+        issueTitle: issueTitle.text.trim().isEmpty
+            ? null
+            : issueTitle.text.trim(),
         role: role,
         optional: optional,
       );
@@ -278,34 +336,56 @@ class _ReadingListDetailScreenState extends ConsumerState<ReadingListDetailScree
           content: SizedBox(
             width: 440,
             height: 420,
-            child: Column(children: [
-              TextField(
-                controller: search,
-                decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search catalogue'),
-                onChanged: (value) => setDialogState(() { results = db.searchCatalogueSeries(value); }),
-              ),
-              Expanded(child: FutureBuilder<List<ComicSeries>>(
-                future: results,
-                builder: (context, snapshot) {
-                  if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-                  final series = snapshot.data!;
-                  if (series.isEmpty) return const Center(child: Text('No matching series.'));
-                  return ListView.builder(
-                    itemCount: series.length,
-                    itemBuilder: (context, index) {
-                      final item = series[index];
-                      return ListTile(
-                        title: Text(item.title),
-                        subtitle: Text([if (item.volume != null) 'Vol. ' + item.volume!, if (item.startYear != null) item.startYear.toString()].join(' · ')),
-                        onTap: () => Navigator.pop(dialogContext, item),
+            child: Column(
+              children: [
+                TextField(
+                  controller: search,
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search),
+                    hintText: 'Search catalogue',
+                  ),
+                  onChanged: (value) => setDialogState(() {
+                    results = db.searchCatalogueSeries(value);
+                  }),
+                ),
+                Expanded(
+                  child: FutureBuilder<List<ComicSeries>>(
+                    future: results,
+                    builder: (context, snapshot) {
+                      if (!snapshot.hasData)
+                        return const Center(child: CircularProgressIndicator());
+                      final series = snapshot.data!;
+                      if (series.isEmpty)
+                        return const Center(child: Text('No matching series.'));
+                      return ListView.builder(
+                        itemCount: series.length,
+                        itemBuilder: (context, index) {
+                          final item = series[index];
+                          return ListTile(
+                            title: Text(item.title),
+                            subtitle: Text(
+                              [
+                                if (item.volume != null) 'Vol. ' + item.volume!,
+                                if (item.startYear != null)
+                                  item.startYear.toString(),
+                              ].join(' · '),
+                            ),
+                            onTap: () => Navigator.pop(dialogContext, item),
+                          );
+                        },
                       );
                     },
-                  );
-                },
-              )),
-            ]),
+                  ),
+                ),
+              ],
+            ),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel'))],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+          ],
         ),
       ),
     );
@@ -313,9 +393,12 @@ class _ReadingListDetailScreenState extends ConsumerState<ReadingListDetailScree
     if (selectedSeries == null || !mounted) return;
     final issues = await db.getIssuesForSeries(selectedSeries.id);
     if (!mounted || issues.isEmpty) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('This series has no catalogue issues yet.')),
-      );
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This series has no catalogue issues yet.'),
+          ),
+        );
       return;
     }
     final selectedIssue = await showDialog<ComicIssue>(
@@ -352,9 +435,12 @@ class _ReadingListDetailScreenState extends ConsumerState<ReadingListDetailScree
     final db = await ref.read(comicShelfDatabaseProvider.future);
     final next = await db.getNextUnreadReadingListItem(widget.listId);
     if (next == null) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('All available required issues are read.')),
-      );
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('All available required issues are read.'),
+          ),
+        );
       return;
     }
     final issueId = next['issue_id'] as String;
@@ -364,7 +450,13 @@ class _ReadingListDetailScreenState extends ConsumerState<ReadingListDetailScree
       context.push('/reader/' + comicId);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Next issue: #' + (next['display_number_snapshot']?.toString() ?? '') + '. No local file is linked yet.')),
+        SnackBar(
+          content: Text(
+            'Next issue: #' +
+                (next['display_number_snapshot']?.toString() ?? '') +
+                '. No local file is linked yet.',
+          ),
+        ),
       );
     }
   }
@@ -374,11 +466,18 @@ class _ReadingListDetailScreenState extends ConsumerState<ReadingListDetailScree
     if (issueId == null) return;
     final isRead = item['read_status'] == 'read';
     final db = await ref.read(comicShelfDatabaseProvider.future);
-    await db.setIssueReadStatus(issueId, isRead ? IssueReadingStatus.unread : IssueReadingStatus.read);
+    await db.setIssueReadStatus(
+      issueId,
+      isRead ? IssueReadingStatus.unread : IssueReadingStatus.read,
+    );
     if (mounted) setState(_reload);
   }
 
-  Future<void> _reorder(List<Map<String, Object?>> items, int oldIndex, int newIndex) async {
+  Future<void> _reorder(
+    List<Map<String, Object?>> items,
+    int oldIndex,
+    int newIndex,
+  ) async {
     if (newIndex > oldIndex) newIndex--;
     final ordered = [...items];
     final moved = ordered.removeAt(oldIndex);
@@ -394,85 +493,133 @@ class _ReadingListDetailScreenState extends ConsumerState<ReadingListDetailScree
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title),
-        actions: [IconButton(
-          tooltip: 'Continue with next unread issue',
-          onPressed: _continue,
-          icon: const Icon(Icons.play_arrow),
-        )],
+        actions: [
+          IconButton(
+            tooltip: 'Continue with next unread issue',
+            onPressed: _continue,
+            icon: const Icon(Icons.play_arrow),
+          ),
+        ],
       ),
-      body: Column(children: [
-        FutureBuilder<Map<String, int>>(
-          future: _progress,
-          builder: (context, snapshot) {
-            if (!snapshot.hasData) return const SizedBox.shrink();
-            final data = snapshot.data!;
-            final total = data['requiredTotal'] ?? 0;
-            final read = data['readRequired'] ?? 0;
-            final missing = data['missingRequired'] ?? 0;
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(read.toString() + ' of ' + total.toString() + ' required issues read · ' + missing.toString() + ' missing'),
-                const SizedBox(height: 8),
-                LinearProgressIndicator(value: total == 0 ? 0 : read / total),
-              ]),
-            );
-          },
-        ),
-        Expanded(child: FutureBuilder<List<Map<String, Object?>>>(
-          future: _items,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-            if (snapshot.hasError) return const Center(child: Text('Could not load this list.'));
-            final items = snapshot.data ?? const <Map<String, Object?>>[];
-            if (items.isEmpty) return const Center(child: Text('Add catalogue issues or missing-issue placeholders.'));
-            return ReorderableListView.builder(
-              itemCount: items.length,
-              onReorder: (oldIndex, newIndex) => _reorder(items, oldIndex, newIndex),
-              itemBuilder: (context, index) {
-                final item = items[index];
-                final missing = item['is_missing'] == 1;
-                final isRead = item['read_status'] == 'read';
-                final optional = item['is_optional'] == 1;
-                final subtitle = [
-                  if (item['issue_title'] != null) item['issue_title'],
-                  item['role'],
-                  if (optional) 'Optional',
-                  if (missing) 'Missing issue placeholder',
-                  if (item['notes'] != null) item['notes'],
-                ].join(' · ');
-                return ListTile(
-                  key: ValueKey(item['id']),
-                  leading: CircleAvatar(child: Text((index + 1).toString())),
-                  title: Text((item['series_title'] ?? 'Missing issue').toString() + ' #' + (item['display_number'] ?? '?').toString()),
-                  subtitle: Text(subtitle),
-                  trailing: missing ? const Chip(label: Text('Missing')) : IconButton(
-                    tooltip: isRead ? 'Mark unread' : 'Mark read',
-                    onPressed: () => _toggleRead(item),
-                    icon: Icon(isRead ? Icons.check_circle : Icons.radio_button_unchecked),
-                  ),
+      body: Column(
+        children: [
+          FutureBuilder<Map<String, int>>(
+            future: _progress,
+            builder: (context, snapshot) {
+              if (!snapshot.hasData) return const SizedBox.shrink();
+              final data = snapshot.data!;
+              final total = data['requiredTotal'] ?? 0;
+              final read = data['readRequired'] ?? 0;
+              final missing = data['missingRequired'] ?? 0;
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      read.toString() +
+                          ' of ' +
+                          total.toString() +
+                          ' required issues read · ' +
+                          missing.toString() +
+                          ' missing',
+                    ),
+                    const SizedBox(height: 8),
+                    LinearProgressIndicator(
+                      value: total == 0 ? 0 : read / total,
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          Expanded(
+            child: FutureBuilder<List<Map<String, Object?>>>(
+              future: _items,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done)
+                  return const Center(child: CircularProgressIndicator());
+                if (snapshot.hasError)
+                  return const Center(child: Text('Could not load this list.'));
+                final items = snapshot.data ?? const <Map<String, Object?>>[];
+                if (items.isEmpty)
+                  return const Center(
+                    child: Text(
+                      'Add catalogue issues or missing-issue placeholders.',
+                    ),
+                  );
+                return ReorderableListView.builder(
+                  itemCount: items.length,
+                  onReorder: (oldIndex, newIndex) =>
+                      _reorder(items, oldIndex, newIndex),
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    final missing = item['is_missing'] == 1;
+                    final isRead = item['read_status'] == 'read';
+                    final optional = item['is_optional'] == 1;
+                    final subtitle = [
+                      if (item['issue_title'] != null) item['issue_title'],
+                      item['role'],
+                      if (optional) 'Optional',
+                      if (missing) 'Missing issue placeholder',
+                      if (item['notes'] != null) item['notes'],
+                    ].join(' · ');
+                    return ListTile(
+                      key: ValueKey(item['id']),
+                      leading: CircleAvatar(
+                        child: Text((index + 1).toString()),
+                      ),
+                      title: Text(
+                        (item['series_title'] ?? 'Missing issue').toString() +
+                            ' #' +
+                            (item['display_number'] ?? '?').toString(),
+                      ),
+                      subtitle: Text(subtitle),
+                      trailing: missing
+                          ? const Chip(label: Text('Missing'))
+                          : IconButton(
+                              tooltip: isRead ? 'Mark unread' : 'Mark read',
+                              onPressed: () => _toggleRead(item),
+                              icon: Icon(
+                                isRead
+                                    ? Icons.check_circle
+                                    : Icons.radio_button_unchecked,
+                              ),
+                            ),
+                    );
+                  },
                 );
               },
-            );
-          },
-        )),
-      ]),
+            ),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => showModalBottomSheet<void>(
           context: context,
-          builder: (context) => SafeArea(child: Wrap(children: [
-            if (widget.listType != 'pull' && widget.listType != 'wishlist')
-              ListTile(
-                leading: const Icon(Icons.search),
-                title: const Text('Add catalogue issue'),
-                onTap: () { Navigator.pop(context); _addCatalogueIssue(); },
-              ),
-            ListTile(
-              leading: const Icon(Icons.playlist_add),
-              title: const Text('Add missing issue placeholder'),
-              onTap: () { Navigator.pop(context); _addMissing(); },
+          builder: (context) => SafeArea(
+            child: Wrap(
+              children: [
+                if (widget.listType != 'pull' && widget.listType != 'wishlist')
+                  ListTile(
+                    leading: const Icon(Icons.search),
+                    title: const Text('Add catalogue issue'),
+                    onTap: () {
+                      Navigator.pop(context);
+                      _addCatalogueIssue();
+                    },
+                  ),
+                ListTile(
+                  leading: const Icon(Icons.playlist_add),
+                  title: const Text('Add missing issue placeholder'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _addMissing();
+                  },
+                ),
+              ],
             ),
-          ])),
+          ),
         ),
         child: const Icon(Icons.add),
       ),
