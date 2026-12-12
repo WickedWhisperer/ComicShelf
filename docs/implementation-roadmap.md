@@ -21,7 +21,7 @@ Acceptance:
 - Light/dark themes follow system.
 - `flutter pub get`, format, analyze, tests and Android debug build pass.
 - Commit the regenerated `pubspec.lock` after dependency resolution.
-- Full master specification is present in the repository root before this PR is merged; the current repository `AGENTS.md` is a concise companion, not a substitute for the 185 KB master.
+- The complete 185 KB master product specification is committed at the repository root as `AGENTS.md`; all coding agents must read it before implementation.
 
 ## PR 2 — Local import and archive indexing
 
