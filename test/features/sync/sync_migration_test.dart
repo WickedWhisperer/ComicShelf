@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
-    'upgrades schema v10 to v11 without replacing existing records',
+    'upgrades schema v10 to v12 without replacing existing records',
     () async {
       final directory = await Directory.systemTemp.createTemp(
         'comic-shelf-sync-v10-',
@@ -22,6 +22,9 @@ void main() {
             db.execute(
               "INSERT INTO local_comics (id) VALUES ('existing-comic')",
             );
+            db.execute(
+              'CREATE TABLE user_issue_state (issue_id TEXT PRIMARY KEY NOT NULL)',
+            );
             db.execute('PRAGMA user_version = 10');
           },
         ),
@@ -31,15 +34,23 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.data['user_version'], 11);
+        expect(version.data['user_version'], 12);
 
         final tables = await database
             .customSelect(
               "SELECT name FROM sqlite_master WHERE type = 'table' "
-              "AND name IN ('sync_device', 'sync_outbox', 'sync_checkpoint')",
+              "AND name IN ('sync_device', 'sync_outbox', 'sync_checkpoint', 'sync_applied_event', 'sync_entity_clock')",
             )
             .get();
-        expect(tables, hasLength(3));
+        expect(tables, hasLength(5));
+
+        final manualStateColumn = await database.customSelect(
+          'PRAGMA table_info(user_issue_state)',
+        ).get();
+        expect(
+          manualStateColumn.any((row) => row.data['name'] == 'read_state_is_manual'),
+          isTrue,
+        );
 
         final comic = await database
             .customSelect(
