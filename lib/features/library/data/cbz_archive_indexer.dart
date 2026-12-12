@@ -168,7 +168,7 @@ class ComicArchiveIndexer {
     if (parseResult.warning != null) warnings.add(parseResult.warning!);
     if (parseResult.metadata != null &&
         parseResult.metadata!.pages.isNotEmpty &&
-        pageOrder.length != parseResult.metadata!.pages.length) {
+        !_hasValidPageOrder(parseResult.metadata!, imageEntries.length)) {
       warnings.add('Some ComicInfo page references did not match archive images.');
     }
 
@@ -332,12 +332,20 @@ class ComicArchiveIndexer {
     return null;
   }
 
+  bool _hasValidPageOrder(ComicInfoMetadata metadata, int imageCount) {
+    final indexes = metadata.pages.map((page) => page.imageIndex).toSet();
+    return metadata.pages.isNotEmpty &&
+        indexes.length == metadata.pages.length &&
+        metadata.pages.length == imageCount &&
+        metadata.pages.every((page) => page.imageIndex < imageCount);
+  }
+
   List<_OrderedArchivePage> _resolvePageOrder(
-    List<ArchiveFile> sortedImages,
+    List<ArchiveFile> archiveImages,
     ComicInfoMetadata? metadata,
   ) {
     if (metadata == null || metadata.pages.isEmpty) {
-      return _naturalPageOrder(sortedImages);
+      return _naturalPageOrder(archiveImages);
     }
 
     final uniqueIndexes = metadata.pages.map((page) => page.imageIndex).toSet();
@@ -350,10 +358,10 @@ class ComicArchiveIndexer {
 
     final ordered = <_OrderedArchivePage>[];
     for (final page in metadata.pages) {
-      final entry = sortedImages[page.imageIndex];
+      final entry = archiveImages[page.imageIndex];
       ordered.add(_OrderedArchivePage(entry: entry, pageInfo: page));
     }
-    if (ordered.isEmpty) return _naturalPageOrder(sortedImages);
+    if (ordered.isEmpty) return _naturalPageOrder(archiveImages);
     return ordered;
   }
 
