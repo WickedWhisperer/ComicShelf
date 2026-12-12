@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('reader bookmark schema migrations', () {
-    test('upgrades a full historical schema v1 fixture through v5', () async {
+    test('upgrades a full historical schema v1 fixture through v6', () async {
       final directory = await Directory.systemTemp.createTemp(
         'comic-shelf-schema-v1-',
       );
@@ -127,7 +127,7 @@ void main() {
       }
     });
 
-    test('upgrades a schema v2 database through v3 and v4 to v5', () async {
+    test('upgrades a schema v2 database through v3, v4 and v5 to v6', () async {
       final directory = await Directory.systemTemp.createTemp(
         'comic-shelf-schema-v2-',
       );
