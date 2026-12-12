@@ -13,6 +13,8 @@ import '../domain/reader_layout.dart';
 import '../domain/reader_bookmark.dart';
 import 'reader_providers.dart';
 
+enum _ReaderBackground { black, darkGrey, white }
+
 class ReaderScreen extends ConsumerStatefulWidget {
   const ReaderScreen({super.key, required this.comicId});
   final String comicId;
@@ -29,6 +31,15 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   ReaderPresentationMode _presentationMode = ReaderPresentationMode.singlePage;
   bool _coverFirst = true;
   List<ReaderBookmark> _bookmarks = const [];
+  int _rotationQuarterTurns = 0;
+  bool _cropMargins = false;
+  _ReaderBackground _readerBackground = _ReaderBackground.black;
+
+  Color get _backgroundColor => switch (_readerBackground) {
+    _ReaderBackground.black => Colors.black,
+    _ReaderBackground.darkGrey => const Color(0xFF242424),
+    _ReaderBackground.white => Colors.white,
+  };
 
   List<ReaderPageGroup> get _pageGroups {
     final document = _document;
@@ -431,7 +442,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                           pageIndex: index,
                           targetWidth: targetWidth,
                           targetHeight: targetHeight,
-                          fit: _boxFit(session.fitMode),
+                          fit: _cropMargins ? BoxFit.cover : _boxFit(session.fitMode),
+              quarterTurns: _rotationQuarterTurns,
+              backgroundColor: _backgroundColor,
                         ),
                       )
                     : PageView.builder(
@@ -454,7 +467,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                               pageIndex: index,
                               targetWidth: targetWidth,
                               targetHeight: targetHeight,
-                              fit: _boxFit(session.fitMode),
+                              fit: _cropMargins ? BoxFit.cover : _boxFit(session.fitMode),
+                          quarterTurns: _rotationQuarterTurns,
+                          backgroundColor: _backgroundColor,
                             );
                           }
                           final indices = session.direction == PageDirection.leftToRight
@@ -470,7 +485,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                     pageIndex: index,
                                     targetWidth: (targetWidth / 2).round(),
                                     targetHeight: targetHeight,
-                                    fit: _boxFit(session.fitMode),
+                                    fit: _cropMargins ? BoxFit.cover : _boxFit(session.fitMode),
+                              quarterTurns: _rotationQuarterTurns,
+                              backgroundColor: _backgroundColor,
                                   ),
                                 ),
                             ],
@@ -551,6 +568,35 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                               color: Colors.white,
                               icon: const Icon(Icons.book),
                             ),
+                          PopupMenuButton<int>(
+                            tooltip: 'Rotate page',
+                            iconColor: Colors.white,
+                            onSelected: (turns) => setState(() => _rotationQuarterTurns = turns),
+                            itemBuilder: (context) => const [
+                              PopupMenuItem(value: 0, child: Text('Rotation: 0°')),
+                              PopupMenuItem(value: 1, child: Text('Rotation: 90°')),
+                              PopupMenuItem(value: 2, child: Text('Rotation: 180°')),
+                              PopupMenuItem(value: 3, child: Text('Rotation: 270°')),
+                            ],
+                            icon: const Icon(Icons.rotate_90_degrees_cw),
+                          ),
+                          IconButton(
+                            tooltip: _cropMargins ? 'Disable crop' : 'Crop to fill',
+                            onPressed: () => setState(() => _cropMargins = !_cropMargins),
+                            color: Colors.white,
+                            icon: Icon(_cropMargins ? Icons.crop_free : Icons.crop),
+                          ),
+                          PopupMenuButton<_ReaderBackground>(
+                            tooltip: 'Reader background',
+                            iconColor: Colors.white,
+                            onSelected: (value) => setState(() => _readerBackground = value),
+                            itemBuilder: (context) => const [
+                              PopupMenuItem(value: _ReaderBackground.black, child: Text('Black background')),
+                              PopupMenuItem(value: _ReaderBackground.darkGrey, child: Text('Dark grey background')),
+                              PopupMenuItem(value: _ReaderBackground.white, child: Text('White background')),
+                            ],
+                            icon: const Icon(Icons.format_color_fill),
+                          ),
                           PopupMenuButton<PageFitMode>(
                             tooltip: 'Page fit',
                             initialValue: session.fitMode,
@@ -651,12 +697,16 @@ class _ReaderPage extends StatefulWidget {
     required this.targetWidth,
     required this.targetHeight,
     required this.fit,
+    required this.quarterTurns,
+    required this.backgroundColor,
   });
   final ComicDocument document;
   final int pageIndex;
   final int targetWidth;
   final int targetHeight;
   final BoxFit fit;
+  final int quarterTurns;
+  final Color backgroundColor;
   @override
   State<_ReaderPage> createState() => _ReaderPageState();
 }
@@ -718,16 +768,22 @@ class _ReaderPageState extends State<_ReaderPage> {
           child: CircularProgressIndicator(color: Colors.white),
         );
       }
-      return Center(
-        child: InteractiveViewer(
-          minScale: 1,
-          maxScale: 4,
-          boundaryMargin: const EdgeInsets.all(48),
-          child: SizedBox.expand(
-            child: Image.memory(
-              snapshot.data!,
-              fit: widget.fit,
-              filterQuality: FilterQuality.medium,
+      return ColoredBox(
+        color: widget.backgroundColor,
+        child: Center(
+          child: InteractiveViewer(
+            minScale: 1,
+            maxScale: 4,
+            boundaryMargin: const EdgeInsets.all(48),
+            child: RotatedBox(
+              quarterTurns: widget.quarterTurns,
+              child: SizedBox.expand(
+                child: Image.memory(
+                  snapshot.data!,
+                  fit: widget.fit,
+                  filterQuality: FilterQuality.medium,
+                ),
+              ),
             ),
           ),
         ),
