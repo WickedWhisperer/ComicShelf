@@ -90,7 +90,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                               }
                             } else if (action == 'delete') {
                               await db.deleteCategory(category.id);
-                              if (_categoryId == category.id) setState(() => _categoryId = null);
+                              if (_categoryId == category.id) { setState(() => _categoryId = null); }
                             }
                             ref.invalidate(libraryCategoriesProvider);
                             ref.invalidate(libraryQueryProvider);
@@ -117,7 +117,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   Future<void> _bulkRemoveFromCategory() async {
-    if (_categoryId == null || _selectedIds.isEmpty) return;
+    if (_categoryId == null || _selectedIds.isEmpty) { return; }
     final db = await ref.read(comicShelfDatabaseProvider.future);
     await db.removeCategoryFromComics(_selectedIds.toList(), _categoryId!);
     setState(() { _selectedIds.clear(); _selectionMode = false; });
@@ -156,7 +156,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   Future<void> _startImport(bool chooseFolder) async {
-    if (_isImporting) return;
+    if (_isImporting) { return; }
     setState(() {
       _isImporting = true;
       _cancelRequested = false;
@@ -168,7 +168,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       final documents = chooseFolder
           ? await storage.pickComicFolder()
           : await storage.pickComicFiles();
-      if (!mounted || documents.isEmpty) return;
+      if (!mounted || documents.isEmpty) { return; }
 
       final service = await ref.read(comicImportServiceProvider.future);
       final scan = await service.scanDocuments(
@@ -356,7 +356,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       await db.createCategory(name);
       ref.invalidate(libraryCategoriesProvider);
     } catch (_) {
-      if (mounted) _showMessage('That category already exists.');
+      if (mounted) { _showMessage('That category already exists.'); }
     }
   }
 
@@ -380,7 +380,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         ],
       ),
     );
-    if (ok != true) return;
+    if (ok != true) { return; }
     final db = await ref.read(comicShelfDatabaseProvider.future);
     final covers = await db.removeComicsFromLibrary(_selectedIds.toList());
     for (final path in covers) {
@@ -408,7 +408,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         ],
       ),
     );
-    if (id == null) return;
+    if (id == null) { return; }
     final db = await ref.read(comicShelfDatabaseProvider.future);
     await db.addCategoryToComics(_selectedIds.toList(), id);
     setState(() { _selectedIds.clear(); _selectionMode = false; });
@@ -594,7 +594,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       return ListTile(
                         selected: selected,
                         onLongPress: () => _toggleSelected(comic),
-                        onTap: () => _selectionMode ? _toggleSelected(comic) : context.push('/library/comic/' + comic.id),
+                        onTap: () => _selectionMode ? _toggleSelected(comic) : context.push('/library/comic/${comic.id}'),
                         leading: SizedBox(
                           width: 58,
                           height: 78,

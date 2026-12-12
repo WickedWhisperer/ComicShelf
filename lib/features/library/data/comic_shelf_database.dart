@@ -293,7 +293,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
 
   Future<void> renameCategory(String id, String name) async {
     final normalized = name.trim();
-    if (normalized.isEmpty) throw ArgumentError('Category name cannot be empty.');
+    if (normalized.isEmpty) { throw ArgumentError('Category name cannot be empty.'); }
     await customUpdate(
       'UPDATE library_categories SET name = ? WHERE id = ?',
       variables: [Variable.withString(normalized), Variable.withString(id)],
