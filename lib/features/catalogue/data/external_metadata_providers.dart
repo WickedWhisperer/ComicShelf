@@ -36,11 +36,11 @@ class GcdApiProvider implements ExternalMetadataProvider {
     final records = _records(response.body);
     const mapper = GcdMetadataAdapter();
     return records.map((record) {
-      final externalId = _externalId(record);
       final mapped = mapper.mapSeries(
         record,
         localId: 'candidate-' + DateTime.now().microsecondsSinceEpoch.toString(),
       );
+      final externalId = mapped.externalId;
       return ExternalMetadataCandidate(
         providerId: id,
         externalId: externalId,
@@ -50,26 +50,17 @@ class GcdApiProvider implements ExternalMetadataProvider {
         volume: mapped.series.volume,
         startYear: mapped.series.startYear,
         endYear: mapped.series.endYear,
-        sourceUrl: mapped.sourceUrl ??
-            'https://www.comics.org/series/' + externalId + '/',
+        sourceUrl: 'https://www.comics.org/series/' + externalId + '/',
         retrievedAt: DateTime.now().toUtc(),
         attribution: 'Grand Comics Database (GCD)',
         apiVersion: 'unversioned-public-api',
-        mappingVersion: 'gcd-series-v1',
+        mappingVersion: mapped.adapterVersion,
         licenseId: 'CC-BY-SA-4.0',
         description: mapped.series.description,
       );
     }).toList(growable: false);
   }
 
-  String _externalId(Map<String, dynamic> record) {
-    final id = record['id'];
-    if (id != null) return id.toString();
-    final url = record['api_url']?.toString() ?? '';
-    final match = RegExp(r'/(\d+)/?).firstMatch(url);
-    if (match != null) return match.group(1)!;
-    throw const FormatException('GCD record has no external identifier.');
-  }
 
   List<Map<String, dynamic>> _records(Object? body) {
     if (body is List) {
