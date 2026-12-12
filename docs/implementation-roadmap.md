@@ -206,6 +206,17 @@ Acceptance:
 
 **Branch:** `feat/reading-orders`  
 **Milestone:** 4  
+**Status:** In progress; schema v7, local event/reading-list persistence, custom ordering, missing-issue placeholders, progress and More-screen entry point are implemented. CI validation is pending.
+
+### Implementation record
+
+- Added story-arc/event records and ordered issue references with roles and optional tie-ins.
+- Added local reading lists with distinct custom, event, pull and wishlist types.
+- Reading-list entries can link catalogue issues or preserve unresolved issue placeholders with series/issue snapshots.
+- Added drag-reorder persistence, required-versus-optional progress, missing-issue counts and next-unread selection that skips unresolved placeholders without losing their position.
+- Added list/detail screens from More, with issue completion controls and a continue action that opens a linked local file when one exists; otherwise it identifies the next issue without requiring a source download.
+- Added database tests for cross-series ordering, gaps, optional tie-ins, completion advancement, custom reorder and pull/wishlist separation.
+
 **Commits:**
 1. `feat(events): add story arcs and cross-series event models`
 2. `feat(reading-orders): add ordered lists and custom sequences`
