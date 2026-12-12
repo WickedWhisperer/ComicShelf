@@ -21,16 +21,14 @@ void main() {
       ],
       'readingProgress': [
         {
-          'comicFingerprint':
-              'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+          'comicFingerprint': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
           'pageIndex': 14,
           'updatedAt': 1797076800000,
         },
       ],
       'bookmarks': [
         {
-          'comicFingerprint':
-              'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+          'comicFingerprint': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
           'pageIndex': 7,
           'label': 'Continue here',
           'createdAt': 1797076800000,
@@ -56,24 +54,27 @@ void main() {
     );
   });
 
-  test('rejects unknown fields that could contain local paths or credentials', () {
-    final snapshot = ComicVaultSnapshot(
-      createdAt: DateTime.utc(2026, 12, 12),
-      appVersion: '1.0.0',
-      sections: const {
-        'readingProgress': [
-          {
-            'comicFingerprint': 'hash',
-            'pageIndex': 3,
-            'updatedAt': 100,
-            'sourceUri': 'content://private/document/1',
-          },
-        ],
-      },
-    );
+  test(
+    'rejects unknown fields that could contain local paths or credentials',
+    () {
+      final snapshot = ComicVaultSnapshot(
+        createdAt: DateTime.utc(2026, 12, 12),
+        appVersion: '1.0.0',
+        sections: const {
+          'readingProgress': [
+            {
+              'comicFingerprint': 'hash',
+              'pageIndex': 3,
+              'updatedAt': 100,
+              'sourceUri': 'content://private/document/1',
+            },
+          ],
+        },
+      );
 
-    expect(() => codec.encode(snapshot), throwsFormatException);
-  });
+      expect(() => codec.encode(snapshot), throwsFormatException);
+    },
+  );
 
   test('rejects unknown sections and unsupported format versions', () {
     final snapshot = ComicVaultSnapshot(
@@ -89,13 +90,16 @@ void main() {
     expect(() => codec.encode(snapshot), throwsFormatException);
   });
 
-  test('rejects a tampered archive when section checksum no longer matches', () {
-    final encoded = codec.encode(sampleSnapshot());
-    final archive = codec.inspect(encoded);
-    expect(archive.sectionCounts['categories'], 1);
+  test(
+    'rejects a tampered archive when section checksum no longer matches',
+    () {
+      final encoded = codec.encode(sampleSnapshot());
+      final archive = codec.inspect(encoded);
+      expect(archive.sectionCounts['categories'], 1);
 
-    final tampered = Uint8List.fromList(encoded);
-    tampered[tampered.length ~/ 2] ^= 0x01;
-    expect(() => codec.inspect(tampered), throwsFormatException);
-  });
+      final tampered = Uint8List.fromList(encoded);
+      tampered[tampered.length ~/ 2] ^= 0x01;
+      expect(() => codec.inspect(tampered), throwsFormatException);
+    },
+  );
 }

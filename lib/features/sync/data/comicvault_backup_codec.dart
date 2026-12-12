@@ -43,12 +43,7 @@ class ComicVaultBackupCodec {
   static const Map<String, Set<String>> _allowedFields = {
     'categories': {'id', 'name', 'position', 'isHidden', 'createdAt'},
     'readingProgress': {'comicFingerprint', 'pageIndex', 'updatedAt'},
-    'bookmarks': {
-      'comicFingerprint',
-      'pageIndex',
-      'label',
-      'createdAt',
-    },
+    'bookmarks': {'comicFingerprint', 'pageIndex', 'label', 'createdAt'},
     'seriesState': {
       'seriesExternalIds',
       'readingStatus',
@@ -79,13 +74,14 @@ class ComicVaultBackupCodec {
       'isInCollection',
       'updatedAt',
     },
-    'readingLists': {'listKey', 'title', 'description', 'createdAt', 'updatedAt'},
-    'readingListItems': {
+    'readingLists': {
       'listKey',
-      'issueExternalIds',
-      'position',
-      'notes',
+      'title',
+      'description',
+      'createdAt',
+      'updatedAt',
     },
+    'readingListItems': {'listKey', 'issueExternalIds', 'position', 'notes'},
     'metadataOverrides': {
       'comicFingerprint',
       'title',
@@ -137,23 +133,25 @@ class ComicVaultBackupCodec {
       'appVersion': snapshot.appVersion,
       'sections': sectionManifest,
     };
-    final manifestBytes = Uint8List.fromList(
-      utf8.encode(jsonEncode(manifest)),
-    );
+    final manifestBytes = Uint8List.fromList(utf8.encode(jsonEncode(manifest)));
     archive.addFile(
       ArchiveFile('manifest.json', manifestBytes.length, manifestBytes),
     );
 
     final encoded = ZipEncoder().encode(archive);
     if (encoded == null || encoded.length > maximumArchiveBytes) {
-      throw const FormatException('The ComicVault backup exceeds the archive limit.');
+      throw const FormatException(
+        'The ComicVault backup exceeds the archive limit.',
+      );
     }
     return Uint8List.fromList(encoded);
   }
 
   ComicVaultBackupPreview inspect(Uint8List bytes) {
     if (bytes.isEmpty || bytes.length > maximumArchiveBytes) {
-      throw const FormatException('The selected ComicVault file is empty or too large.');
+      throw const FormatException(
+        'The selected ComicVault file is empty or too large.',
+      );
     }
 
     late Archive archive;
@@ -163,7 +161,9 @@ class ComicVaultBackupCodec {
       throw const FormatException('The ComicVault archive is corrupt.');
     }
     if (archive.files.isEmpty || archive.files.length > maximumSections + 1) {
-      throw const FormatException('The ComicVault archive has an invalid file count.');
+      throw const FormatException(
+        'The ComicVault archive has an invalid file count.',
+      );
     }
 
     var expandedBytes = 0;
@@ -175,34 +175,46 @@ class ComicVaultBackupCodec {
           path.split('/').any((part) => part == '..') ||
           path.contains('\u0000') ||
           files.containsKey(path)) {
-        throw const FormatException('The ComicVault archive contains an unsafe entry.');
+        throw const FormatException(
+          'The ComicVault archive contains an unsafe entry.',
+        );
       }
       if (entry.size < 0 ||
           entry.size > maximumSectionBytes ||
           expandedBytes + entry.size > maximumExpandedBytes) {
-        throw const FormatException('The ComicVault archive expands beyond its size limit.');
+        throw const FormatException(
+          'The ComicVault archive expands beyond its size limit.',
+        );
       }
       final content = entry.readBytes();
       if (content == null) {
-        throw const FormatException('A ComicVault archive entry could not be read.');
+        throw const FormatException(
+          'A ComicVault archive entry could not be read.',
+        );
       }
       expandedBytes += content.length;
       if (content.length > maximumSectionBytes ||
           expandedBytes > maximumExpandedBytes) {
-        throw const FormatException('The ComicVault archive expands beyond its size limit.');
+        throw const FormatException(
+          'The ComicVault archive expands beyond its size limit.',
+        );
       }
       files[path] = Uint8List.fromList(content);
     }
 
     final manifestBytes = files['manifest.json'];
     if (manifestBytes == null || manifestBytes.length > 1024 * 1024) {
-      throw const FormatException('The ComicVault manifest is missing or too large.');
+      throw const FormatException(
+        'The ComicVault manifest is missing or too large.',
+      );
     }
     final manifestValue = jsonDecode(utf8.decode(manifestBytes));
     if (manifestValue is! Map<String, dynamic> ||
         manifestValue['format'] != formatName ||
         manifestValue['formatVersion'] != formatVersion) {
-      throw const FormatException('The ComicVault format version is unsupported.');
+      throw const FormatException(
+        'The ComicVault format version is unsupported.',
+      );
     }
 
     final createdAt = DateTime.tryParse(
@@ -222,7 +234,9 @@ class ComicVaultBackupCodec {
     final expectedPaths = <String>{'manifest.json'};
     for (final rawSection in rawSections) {
       if (rawSection is! Map<String, dynamic>) {
-        throw const FormatException('A ComicVault section descriptor is invalid.');
+        throw const FormatException(
+          'A ComicVault section descriptor is invalid.',
+        );
       }
       final name = rawSection['name']?.toString() ?? '';
       final path = rawSection['file']?.toString() ?? '';
@@ -234,17 +248,23 @@ class ComicVaultBackupCodec {
           count < 0 ||
           count > maximumRowsPerSection ||
           !expectedPaths.add(path)) {
-        throw const FormatException('A ComicVault section descriptor is invalid.');
+        throw const FormatException(
+          'A ComicVault section descriptor is invalid.',
+        );
       }
 
       final sectionBytes = files[path];
       if (sectionBytes == null ||
           crypto.sha256.convert(sectionBytes).toString() != checksum) {
-        throw const FormatException('A ComicVault section failed checksum validation.');
+        throw const FormatException(
+          'A ComicVault section failed checksum validation.',
+        );
       }
       final decodedRows = jsonDecode(utf8.decode(sectionBytes));
       if (decodedRows is! List || decodedRows.length != count) {
-        throw const FormatException('A ComicVault section has an invalid row count.');
+        throw const FormatException(
+          'A ComicVault section has an invalid row count.',
+        );
       }
       final rows = <Map<String, Object?>>[];
       for (final decodedRow in decodedRows) {
@@ -260,7 +280,9 @@ class ComicVaultBackupCodec {
     }
 
     if (files.keys.toSet().difference(expectedPaths).isNotEmpty) {
-      throw const FormatException('The ComicVault archive contains unexpected files.');
+      throw const FormatException(
+        'The ComicVault archive contains unexpected files.',
+      );
     }
 
     final snapshot = ComicVaultSnapshot(
@@ -282,7 +304,9 @@ class ComicVaultBackupCodec {
     }
     for (final entry in snapshot.sections.entries) {
       if (entry.value.length > maximumRowsPerSection) {
-        throw const FormatException('A ComicVault section contains too many rows.');
+        throw const FormatException(
+          'A ComicVault section contains too many rows.',
+        );
       }
       for (final row in entry.value) {
         _validateRow(entry.key, row);
@@ -293,7 +317,9 @@ class ComicVaultBackupCodec {
   void _validateRow(String sectionName, Map<String, Object?> row) {
     final allowed = _allowedFields[sectionName];
     if (allowed == null || row.keys.any((key) => !allowed.contains(key))) {
-      throw const FormatException('A ComicVault row contains unsupported fields.');
+      throw const FormatException(
+        'A ComicVault row contains unsupported fields.',
+      );
     }
     _validateJsonValue(row);
   }
