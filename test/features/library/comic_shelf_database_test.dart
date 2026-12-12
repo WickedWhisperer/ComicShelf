@@ -118,6 +118,10 @@ void main() {
     final categories = await database.getCategories();
     expect(categories.single.name, 'Favorites');
     expect(categories.single.itemCount, 1);
+    await database.renameCategory(categoryId, 'Starred');
+    expect((await database.getCategories()).single.name, 'Starred');
+    await database.saveLibraryPreference('sort', 'title');
+    expect(await database.getLibraryPreference('sort'), 'title');
     expect(
       (await database.getLibrary(query: LibraryQuery(categoryId: categoryId))).single.id,
       candidate.id,
@@ -174,6 +178,17 @@ void main() {
     expect(comic.seriesOverride, 'My Corrected Series');
     expect(comic.issueNumber, '5');
     expect(comic.displayTitle, 'My Corrected Series #5A');
+    await database.updateMetadataOverrides(
+      comicId: candidate.id,
+      title: 'Corrected Cover Title',
+      series: 'My Corrected Series',
+      issueNumber: '5A',
+      volume: null,
+      publisher: null,
+      summary: null,
+      year: null,
+    );
+    expect((await database.getComicById(candidate.id))!.displayTitle, 'Corrected Cover Title');
   });
 
   test('sorts the persisted library by title and file size', () async {

@@ -58,6 +58,8 @@ class LocalComic {
   String? get effectiveYear => yearOverride ?? year;
 
   String get displayTitle {
+    final overrideTitle = titleOverride?.trim();
+    if (overrideTitle != null && overrideTitle.isNotEmpty) return overrideTitle;
     final seriesTitle = effectiveSeries?.trim();
     if (seriesTitle != null && seriesTitle.isNotEmpty) {
       final number = effectiveIssueNumber?.trim();

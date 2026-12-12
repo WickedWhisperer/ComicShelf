@@ -100,9 +100,10 @@ The current branch keeps implementation changes separated by concern. The logica
 - [x] Sort by title, date added, publisher, series, issue number, year and file size.
 - [x] Multi-select, category assignment/removal and safe remove-from-library behavior.
 - [x] Local comic detail and user metadata overrides separate from imported metadata.
-- [ ] Add a UI control to hide/show categories and persist display mode (in progress).
+- [x] UI controls for hide/show/rename/delete categories; persist display mode, sort and selected category.
+- [x] CI: formatting, analysis, tests and Android debug APK build passed (run 48951265955).
 - [ ] Verify schema v1-to-v2 migration with an on-disk fixture.
-- [ ] Complete CI and Android device UI verification.
+- [ ] Verify SAF, responsive layouts and category/detail interactions on physical Android devices.
 
 ## PR 4 — Reliable CBZ reader vertical slice
 
