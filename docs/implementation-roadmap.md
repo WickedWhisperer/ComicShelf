@@ -108,6 +108,7 @@ Acceptance:
 3. `feat(tracker): add library ownership and reading states`
 4. `feat(tracker): add ratings, notes, grading and purchase details`
 5. `feat(metadata): add manual matching and conflict resolution`
+5. `feat(metadata): add GCD adapter proof-of-concept after API/license validation`
 6. `test(catalogue): cover reboots, annuals, variants and collected editions`
 
 Acceptance:
@@ -125,7 +126,8 @@ Acceptance:
 2. `feat(reading-orders): add ordered lists and custom sequences`
 3. `feat(reading-orders): add progress and next-issue navigation`
 4. `feat(tracker): add pull and wishlist collections`
-5. `test(reading-orders): cover order, gaps and cross-series progress`
+5. `spike(metadata): validate Metron auth, permissions and read-only adapter contract`
+6. `test(reading-orders): cover order, gaps and cross-series progress`
 
 Acceptance:
 - Reading order can span series/runs and preserve user-defined order.
@@ -151,14 +153,30 @@ Acceptance:
 - Manifest validation is strict; no arbitrary downloaded code.
 - Per-source credentials are isolated and user-controlled.
 
-## PR 9 — Metadata providers and server libraries
+## PR 9 — Android APK source runtime (gated)
+
+**Branch:** `feat/android-source-runtime`  
+**Milestone:** 5  
+**Commits:**
+1. `spike(android): prototype extension package metadata and signer inspection`
+2. `feat(android): implement versioned Kotlin source bridge`
+3. `feat(android): add explicit source trust and permission UX`
+4. `feat(android): isolate extension lifecycle and diagnostics`
+5. `test(android): add invalid signature and incompatible ABI fixtures`
+
+Acceptance:
+- Do not merge production APK execution until threat model, signer trust, compatibility, permission UX, install/uninstall and malicious fixture tests pass.
+- APK extensions are Android-only and are never described as sandboxed.
+- This milestone may ship with portable OPDS/manifest sources only if the APK proof-of-concept is not safe or reliable.
+
+## PR 10 — External catalogue and remote libraries
 
 **Branch:** `feat/metadata-connectors`  
 **Milestone:** 6  
 **Commits:**
 1. `feat(metadata): add provider interface and provenance records`
-2. `feat(metadata): add optional GCD adapter after API contract validation`
-3. `feat(metadata): add user-token Metron adapter`
+2. `feat(metadata): harden GCD adapter and attribution handling`
+3. `feat(metadata): harden optional user-token Metron adapter`
 4. `feat(metadata): add optional Open Library collected-edition lookup`
 5. `feat(server): add Komga and Kavita connectors`
 6. `test(metadata): add fixtures, attribution and rate-limit tests`
@@ -169,7 +187,7 @@ Acceptance:
 - GCD's evolving API is version-isolated; Metron tokens are user-supplied and securely stored.
 - Comic Vine is not integrated by default because its published API terms are non-commercial and restrict redistribution.
 
-## PR 10 — Optional accounts, sync and backup
+## PR 11 — Optional accounts, sync and backup
 
 **Branch:** `feat/optional-sync`  
 **Milestone:** 7  
