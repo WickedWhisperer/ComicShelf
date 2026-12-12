@@ -28,7 +28,7 @@ final metadataProviderRecordsProvider =
     });
 
 final metadataLookupProvider =
-    FutureProvider.family<List<ExternalMetadataCandidate>, String>((
+    FutureProvider.family<MetadataSearchBatch, String>((
       ref,
       query,
     ) async {
@@ -60,7 +60,7 @@ final metadataLookupProvider =
       ];
       final registry = MetadataProviderRegistry(providers);
       try {
-        return await registry.searchEnabled(query);
+        return await registry.searchEnabledWithErrors(query);
       } finally {
         for (final provider in providers) {
           if (provider is GcdApiProvider) provider.close();
@@ -269,9 +269,15 @@ class _MetadataSearchResults extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         child: Text('Metadata lookup failed: ' + error.toString()),
       ),
-      data: (items) => Column(
+      data: (batch) => Column(
         children: [
-          for (final item in items)
+          for (final entry in batch.errors.entries)
+            ListTile(
+              leading: const Icon(Icons.warning_amber_outlined),
+              title: Text(entry.key + ' lookup failed'),
+              subtitle: Text(entry.value),
+            ),
+          for (final item in batch.candidates)
             ListTile(
               title: Text(item.title),
               subtitle: Text(
@@ -344,7 +350,7 @@ class _MetadataSearchResults extends ConsumerWidget {
                 ),
               ),
             ),
-          if (items.isEmpty)
+          if (batch.candidates.isEmpty && batch.errors.isEmpty)
             const ListTile(
               title: Text('No results from enabled and configured providers.'),
             ),
