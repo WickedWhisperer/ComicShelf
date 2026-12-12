@@ -58,8 +58,8 @@ Map<String, Object?> sessionJson({
 };
 
 void main() {
-  const config = SupabaseAuthConfig(
-    baseUrl: Uri(scheme: 'https', host: 'comic-shelf.example.test'),
+  final config = SupabaseAuthConfig(
+    baseUrl: Uri.parse('https://comic-shelf.example.test'),
     publishableKey: 'sb_publishable_test_key',
   );
 
