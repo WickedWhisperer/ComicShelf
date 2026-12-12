@@ -108,8 +108,8 @@ Acceptance:
 3. `feat(tracker): add library ownership and reading states`
 4. `feat(tracker): add ratings, notes, grading and purchase details`
 5. `feat(metadata): add manual matching and conflict resolution`
-5. `feat(metadata): add GCD adapter proof-of-concept after API/license validation`
-6. `test(catalogue): cover reboots, annuals, variants and collected editions`
+6. `feat(metadata): add GCD adapter proof-of-concept after API/license validation`
+7. `test(catalogue): cover reboots, annuals, variants and collected editions`
 
 Acceptance:
 - Local file can exist without a catalogue match.
@@ -145,7 +145,8 @@ Acceptance:
 4. `feat(browse): add source catalogue and per-source search`
 5. `feat(feed): add latest feed and saved searches`
 6. `security(sources): add host allowlists, redirect and payload limits`
-7. `test(sources): add fake source and malicious manifest fixtures`
+7. `feat(android): add Kotlin source API and versioned Flutter bridge contract`
+8. `test(sources): add fake source and malicious manifest fixtures`
 
 Acceptance:
 - Local sources continue working when remote sources fail.
@@ -204,21 +205,6 @@ Acceptance:
 - Sync excludes comic page bytes by default.
 - Conflicts are deterministic and recoverable.
 - Backup restore is versioned, validated and never silently overwrites the only copy.
-
-## PR 11 — Android APK source bridge (separate gated PR)
-
-**Branch:** `feat/android-source-runtime`  
-**Milestone:** 5 follow-up  
-**Commits:**
-1. `spike(android): prototype extension package metadata and signer inspection`
-2. `feat(android): define versioned Kotlin source bridge`
-3. `feat(android): add explicit source trust and permission UX`
-4. `feat(android): isolate extension lifecycle and diagnostics`
-5. `test(android): add invalid signature and incompatible ABI fixtures`
-
-Acceptance:
-- Do not merge production APK execution until threat model, signer trust, compatibility, permission UX, install/uninstall and malicious fixture tests pass.
-- APK extensions are Android-only and are never described as sandboxed.
 
 ## PR 12 — Release readiness
 
