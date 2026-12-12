@@ -6,8 +6,8 @@ void main() {
     'encodes and decodes a versioned event without losing payload types',
     () {
       final event = SyncEvent(
-        eventId: 'event-123',
-        deviceId: 'device-456',
+        eventId: '11111111-1111-4111-8111-111111111111',
+        deviceId: '22222222-2222-4222-8222-222222222222',
         entityType: 'bookmark',
         entityId: 'bookmark-789',
         operation: SyncOperation.upsert,
