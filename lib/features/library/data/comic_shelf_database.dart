@@ -21,7 +21,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
@@ -128,6 +128,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
       await customStatement(
         'CREATE INDEX comic_reader_bookmarks_comic ON comic_reader_bookmarks(comic_id, page_index)',
       );
+      await _createCatalogueTables();
     },
     onUpgrade: (migrator, from, to) async {
       if (from < 2) {
@@ -202,12 +203,251 @@ class ComicShelfDatabase extends GeneratedDatabase {
           'CREATE INDEX comic_reader_bookmarks_comic ON comic_reader_bookmarks(comic_id, page_index)',
         );
       }
+      if (from < 5) {
+        await _createCatalogueTables();
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
       await customStatement('PRAGMA journal_mode = WAL');
     },
   );
+
+  Future<void> _createCatalogueTables() async {
+    await customStatement('''
+      CREATE TABLE publisher (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        slug TEXT NOT NULL COLLATE NOCASE UNIQUE,
+        country TEXT,
+        website TEXT,
+        created_at INTEGER NOT NULL
+      )
+    ''');
+    await customStatement('''
+      CREATE TABLE imprint (
+        id TEXT PRIMARY KEY NOT NULL,
+        publisher_id TEXT NOT NULL REFERENCES publisher(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        start_year INTEGER,
+        end_year INTEGER,
+        UNIQUE(publisher_id, name)
+      )
+    ''');
+    await customStatement('''
+      CREATE TABLE creator (
+        id TEXT PRIMARY KEY NOT NULL,
+        display_name TEXT NOT NULL,
+        sort_name TEXT NOT NULL,
+        biography TEXT,
+        birth_date TEXT,
+        death_date TEXT
+      )
+    ''');
+    await customStatement('''
+      CREATE TABLE series (
+        id TEXT PRIMARY KEY NOT NULL,
+        title TEXT NOT NULL,
+        sort_title TEXT NOT NULL,
+        publisher_id TEXT REFERENCES publisher(id) ON DELETE SET NULL,
+        imprint_id TEXT REFERENCES imprint(id) ON DELETE SET NULL,
+        volume TEXT,
+        start_year INTEGER,
+        end_year INTEGER,
+        series_type TEXT NOT NULL DEFAULT 'ongoing',
+        publication_status TEXT NOT NULL DEFAULT 'unknown',
+        description TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX series_title_search ON series(title COLLATE NOCASE)',
+    );
+    await customStatement(
+      'CREATE INDEX series_publisher_year ON series(publisher_id, start_year)',
+    );
+    await customStatement('''
+      CREATE TABLE issue (
+        id TEXT PRIMARY KEY NOT NULL,
+        series_id TEXT NOT NULL REFERENCES series(id) ON DELETE CASCADE,
+        display_number TEXT NOT NULL,
+        number_sort REAL,
+        title TEXT,
+        cover_date TEXT,
+        store_date TEXT,
+        release_date TEXT,
+        volume TEXT,
+        barcode TEXT,
+        description TEXT,
+        page_count INTEGER,
+        publication_status TEXT NOT NULL DEFAULT 'unknown',
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX issue_series_number ON issue(series_id, number_sort, display_number)',
+    );
+    await customStatement(
+      'CREATE INDEX issue_barcode ON issue(barcode)',
+    );
+    await customStatement('''
+      CREATE TABLE issue_variant (
+        id TEXT PRIMARY KEY NOT NULL,
+        base_issue_id TEXT NOT NULL REFERENCES issue(id) ON DELETE CASCADE,
+        variant_issue_id TEXT NOT NULL REFERENCES issue(id) ON DELETE CASCADE,
+        variant_code TEXT,
+        cover_description TEXT,
+        ratio TEXT,
+        printing INTEGER,
+        CHECK(base_issue_id <> variant_issue_id),
+        UNIQUE(base_issue_id, variant_issue_id)
+      )
+    ''');
+    await customStatement('''
+      CREATE TABLE edition (
+        id TEXT PRIMARY KEY NOT NULL,
+        title TEXT NOT NULL,
+        publisher_id TEXT REFERENCES publisher(id) ON DELETE SET NULL,
+        isbn TEXT,
+        upc TEXT,
+        format TEXT NOT NULL,
+        release_date TEXT,
+        page_count INTEGER,
+        description TEXT,
+        created_at INTEGER NOT NULL
+      )
+    ''');
+    await customStatement('CREATE INDEX edition_isbn ON edition(isbn)');
+    await customStatement('''
+      CREATE TABLE edition_issue (
+        edition_id TEXT NOT NULL REFERENCES edition(id) ON DELETE CASCADE,
+        issue_id TEXT NOT NULL REFERENCES issue(id) ON DELETE CASCADE,
+        sequence_number INTEGER,
+        notes TEXT,
+        PRIMARY KEY(edition_id, issue_id)
+      )
+    ''');
+    await customStatement('''
+      CREATE TABLE issue_credit (
+        issue_id TEXT NOT NULL REFERENCES issue(id) ON DELETE CASCADE,
+        creator_id TEXT NOT NULL REFERENCES creator(id) ON DELETE CASCADE,
+        role TEXT NOT NULL,
+        display_order INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY(issue_id, creator_id, role)
+      )
+    ''');
+    await customStatement('''
+      CREATE TABLE external_identifier (
+        id TEXT PRIMARY KEY NOT NULL,
+        entity_type TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        external_id TEXT NOT NULL,
+        canonical_url TEXT,
+        UNIQUE(provider, external_id)
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX external_identifier_entity ON external_identifier(entity_type, entity_id)',
+    );
+    await customStatement('''
+      CREATE TABLE metadata_field_provenance (
+        id TEXT PRIMARY KEY NOT NULL,
+        entity_type TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        field_name TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        retrieved_at INTEGER NOT NULL,
+        license_id TEXT,
+        source_url TEXT,
+        confidence REAL,
+        payload_hash TEXT,
+        UNIQUE(entity_type, entity_id, field_name, provider)
+      )
+    ''');
+    await customStatement('''
+      CREATE TABLE local_file_link (
+        id TEXT PRIMARY KEY NOT NULL,
+        local_comic_id TEXT NOT NULL REFERENCES local_comics(id) ON DELETE CASCADE,
+        target_type TEXT NOT NULL,
+        target_id TEXT NOT NULL,
+        match_confidence REAL NOT NULL,
+        match_source TEXT NOT NULL,
+        linked_at INTEGER NOT NULL,
+        UNIQUE(local_comic_id, target_type, target_id)
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX local_file_link_target ON local_file_link(target_type, target_id)',
+    );
+    await customStatement('''
+      CREATE TABLE library_series (
+        id TEXT PRIMARY KEY NOT NULL,
+        series_id TEXT NOT NULL REFERENCES series(id) ON DELETE CASCADE,
+        category_id TEXT REFERENCES library_categories(id) ON DELETE SET NULL,
+        added_at INTEGER NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        pinned INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(series_id)
+      )
+    ''');
+    await customStatement('''
+      CREATE TABLE library_issue (
+        id TEXT PRIMARY KEY NOT NULL,
+        issue_id TEXT NOT NULL REFERENCES issue(id) ON DELETE CASCADE,
+        added_at INTEGER NOT NULL,
+        personal_tags TEXT,
+        UNIQUE(issue_id)
+      )
+    ''');
+    await customStatement('''
+      CREATE TABLE user_series_state (
+        series_id TEXT PRIMARY KEY NOT NULL REFERENCES series(id) ON DELETE CASCADE,
+        reading_status TEXT NOT NULL DEFAULT 'planned',
+        started_at INTEGER,
+        completed_at INTEGER,
+        rating REAL,
+        notes TEXT,
+        updated_at INTEGER NOT NULL,
+        CHECK(rating IS NULL OR (rating >= 0 AND rating <= 10))
+      )
+    ''');
+    await customStatement('''
+      CREATE TABLE user_issue_state (
+        issue_id TEXT PRIMARY KEY NOT NULL REFERENCES issue(id) ON DELETE CASCADE,
+        read_status TEXT NOT NULL DEFAULT 'unread',
+        current_page INTEGER NOT NULL DEFAULT 0,
+        progress REAL NOT NULL DEFAULT 0,
+        read_at INTEGER,
+        rating REAL,
+        notes TEXT,
+        ownership_status TEXT NOT NULL DEFAULT 'not_owned',
+        owned_format TEXT,
+        condition TEXT,
+        grade TEXT,
+        purchase_price_minor INTEGER,
+        purchase_currency TEXT,
+        purchase_store TEXT,
+        purchase_date TEXT,
+        updated_at INTEGER NOT NULL,
+        CHECK(progress >= 0 AND progress <= 1),
+        CHECK(rating IS NULL OR (rating >= 0 AND rating <= 10))
+      )
+    ''');
+    await customStatement('''
+      CREATE TABLE read_session (
+        id TEXT PRIMARY KEY NOT NULL,
+        issue_id TEXT NOT NULL REFERENCES issue(id) ON DELETE CASCADE,
+        started_at INTEGER NOT NULL,
+        ended_at INTEGER,
+        start_page INTEGER NOT NULL DEFAULT 0,
+        end_page INTEGER,
+        duration_seconds INTEGER
+      )
+    ''');
+  }
 
   Future<List<LocalComic>> getLibrary({
     LibraryQuery query = const LibraryQuery(),
