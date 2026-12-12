@@ -23,6 +23,7 @@ class FakeAuthTransport implements SupabaseAuthTransport {
 
   final List<SupabaseHttpResponse> responses;
   final requests = <({Uri uri, Map<String, String> headers, String body})>[];
+  final getRequests = <({Uri uri, Map<String, String> headers})>[];
   bool closed = false;
 
   @override
@@ -32,6 +33,18 @@ class FakeAuthTransport implements SupabaseAuthTransport {
     required String body,
   }) async {
     requests.add((uri: uri, headers: headers, body: body));
+    if (responses.isEmpty) {
+      throw StateError('No fake response was configured.');
+    }
+    return responses.removeAt(0);
+  }
+
+  @override
+  Future<SupabaseHttpResponse> get(
+    Uri uri, {
+    required Map<String, String> headers,
+  }) async {
+    getRequests.add((uri: uri, headers: headers));
     if (responses.isEmpty) {
       throw StateError('No fake response was configured.');
     }
@@ -190,6 +203,47 @@ void main() {
       offlineClient.dispose();
     },
   );
+
+  test('reads an exact cloud event count using the user session', () async {
+    final store = FakeTokenStore();
+    final transport = FakeAuthTransport([
+      SupabaseHttpResponse(
+        200,
+        '[{"server_revision":1}]',
+        headers: const {'content-range': '0-0/23'},
+      ),
+    ]);
+    final client = SupabaseAuthClient(
+      config: config,
+      tokenStore: store,
+      transport: transport,
+    );
+    await client.signIn(
+      email: 'reader@example.test',
+      password: 'correct horse battery staple',
+    );
+    transport.responses.add(
+      const SupabaseHttpResponse(
+        206,
+        '[{"server_revision":1}]',
+        headers: {'content-range': '0-0/23'},
+      ),
+    );
+
+    final count = await client.fetchCloudEventCount();
+
+    expect(count, 23);
+    expect(transport.getRequests.single.uri.path, '/rest/v1/sync_events');
+    expect(
+      transport.getRequests.single.headers['Authorization'],
+      'Bearer access-token',
+    );
+    expect(
+      transport.getRequests.single.headers['Prefer'],
+      'count=exact',
+    );
+    client.dispose();
+  });
 
   test(
     'does not expose raw Supabase error response bodies',
