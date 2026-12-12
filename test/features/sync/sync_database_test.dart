@@ -15,9 +15,9 @@ void main() {
     await database.close();
   });
 
-  SyncEvent event({String id = 'event-1', DateTime? createdAt}) => SyncEvent(
+  SyncEvent event({String id = '11111111-1111-4111-8111-111111111111', DateTime? createdAt}) => SyncEvent(
     eventId: id,
-    deviceId: 'device-1',
+    deviceId: '22222222-2222-4222-8222-222222222222',
     entityType: 'bookmark',
     entityId: 'bookmark-1',
     operation: SyncOperation.upsert,
@@ -53,7 +53,7 @@ void main() {
       expect(pending, hasLength(1));
       expect(pending.single.event.payload['pageIndex'], 4);
 
-      await database.acknowledgeSyncEvents(['event-1']);
+      await database.acknowledgeSyncEvents(['11111111-1111-4111-8111-111111111111']);
       pending = await database.getPendingSyncEvents(
         now: DateTime.utc(2026, 12, 13),
       );
@@ -64,7 +64,7 @@ void main() {
   test('failed event is deferred and stores only a safe failure code', () async {
     await database.enqueueSyncEvent(event());
     await database.recordSyncFailure(
-      eventId: 'event-1',
+      eventId: '11111111-1111-4111-8111-111111111111',
       nextAttempt: 2,
       retryAt: DateTime.utc(2026, 12, 14),
       failureCode: 'network_unavailable',
@@ -81,7 +81,7 @@ void main() {
 
     final row = await database
         .customSelect(
-          "SELECT last_error_code FROM sync_outbox WHERE event_id = 'event-1'",
+          "SELECT last_error_code FROM sync_outbox WHERE event_id = '11111111-1111-4111-8111-111111111111'",
         )
         .getSingle();
     expect(row.data['last_error_code'], 'network_unavailable');
@@ -93,7 +93,7 @@ void main() {
       await database.saveSyncCheckpoint(
         SyncCheckpoint(
           userId: 'user-1',
-          deviceId: 'device-1',
+          deviceId: '22222222-2222-4222-8222-222222222222',
           lastPulledCursor: 12,
           lastSuccessAt: DateTime.utc(2026, 12, 12),
         ),
@@ -101,7 +101,7 @@ void main() {
       await database.saveSyncCheckpoint(
         SyncCheckpoint(
           userId: 'user-1',
-          deviceId: 'device-1',
+          deviceId: '22222222-2222-4222-8222-222222222222',
           lastPulledCursor: 18,
           lastSuccessAt: DateTime.utc(2026, 12, 13),
         ),
@@ -109,14 +109,14 @@ void main() {
 
       final checkpoint = await database.getSyncCheckpoint(
         userId: 'user-1',
-        deviceId: 'device-1',
+        deviceId: '22222222-2222-4222-8222-222222222222',
       );
       expect(checkpoint?.lastPulledCursor, 18);
       expect(checkpoint?.lastSuccessAt, DateTime.utc(2026, 12, 13));
       expect(
         await database.getSyncCheckpoint(
           userId: 'another-user',
-          deviceId: 'device-1',
+          deviceId: '22222222-2222-4222-8222-222222222222',
         ),
         isNull,
       );
