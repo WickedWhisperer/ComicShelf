@@ -83,25 +83,79 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       final database = await _databaseFuture!;
       final progress = await database.getReaderProgress(widget.comicId);
       final bookmarks = await database.getReaderBookmarks(widget.comicId);
+      final modeValue = await database.getLibraryPreference('reader.mode');
+      final directionValue = await database.getLibraryPreference('reader.direction');
+      final fitValue = await database.getLibraryPreference('reader.fit');
+      final coverValue = await database.getLibraryPreference('reader.coverFirst');
+      final cropValue = await database.getLibraryPreference('reader.crop');
+      final rotationValue = await database.getLibraryPreference('reader.rotation');
+      final backgroundValue = await database.getLibraryPreference('reader.background');
       if (!mounted) {
         await document.close();
         return;
       }
+      final mode = ReaderPresentationMode.values.firstWhere(
+        (value) => value.name == modeValue,
+        orElse: () => ReaderPresentationMode.singlePage,
+      );
+      final direction = PageDirection.values.firstWhere(
+        (value) => value.name == directionValue,
+        orElse: () => PageDirection.leftToRight,
+      );
+      final fitMode = PageFitMode.values.firstWhere(
+        (value) => value.name == fitValue,
+        orElse: () => PageFitMode.fitScreen,
+      );
       final session = ReaderSessionController(
         pageCount: document.pageCount,
         initialPageIndex: progress.currentPageIndex,
+        direction: direction,
+        fitMode: fitMode,
+      );
+      _presentationMode = mode;
+      _coverFirst = coverValue != 'false';
+      _cropMargins = cropValue == 'true';
+      _rotationQuarterTurns = int.tryParse(rotationValue ?? '')?.clamp(0, 3) ?? 0;
+      _readerBackground = _ReaderBackground.values.firstWhere(
+        (value) => value.name == backgroundValue,
+        orElse: () => _ReaderBackground.black,
+      );
+      final groups = buildReaderPageGroups(
+        pageCount: document.pageCount,
+        mode: mode,
+        coverFirst: _coverFirst,
+        doublePageIndices: {
+          for (final page in document.pages)
+            if (page.doublePage) page.pageIndex,
+        },
+      );
+      final groupIndex = groups.indexWhere(
+        (group) => group.pageIndices.contains(session.currentPageIndex),
       );
       _pageController?.dispose();
       setState(() {
         _document = document;
         _session = session;
         _bookmarks = bookmarks;
-        _pageController = PageController(
-          initialPage: session.currentPageIndex,
-          keepPage: false,
-        );
+        _pageController = mode == ReaderPresentationMode.continuousVertical
+            ? null
+            : PageController(
+                initialPage: groupIndex < 0 ? 0 : groupIndex,
+                keepPage: false,
+              );
         _opening = false;
       });
+      unawaited(_saveReaderPreferences());
+    if (mode == ReaderPresentationMode.continuousVertical) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _verticalController.hasClients) {
+            _verticalController.jumpTo(
+              session.currentPageIndex *
+                  _verticalController.position.viewportDimension,
+            );
+          }
+        });
+      }
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -128,6 +182,24 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     } finally {
       if (mounted) setState(() => _relinking = false);
     }
+  }
+
+  Future<void> _saveReaderPreferences() async {
+    final database = await _databaseFuture!;
+    await database.saveLibraryPreference('reader.mode', _presentationMode.name);
+    await database.saveLibraryPreference('reader.direction', _session!.direction.name);
+    await database.saveLibraryPreference('reader.fit', _session!.fitMode.name);
+    await database.saveLibraryPreference('reader.coverFirst', '$_coverFirst');
+    await database.saveLibraryPreference('reader.crop', '$_cropMargins');
+    await database.saveLibraryPreference('reader.rotation', '$_rotationQuarterTurns');
+    await database.saveLibraryPreference('reader.background', _readerBackground.name);
+  }
+
+  void _setFitMode(PageFitMode mode) {
+    final session = _session;
+    if (session == null) return;
+    setState(() => session.fitMode = mode);
+    unawaited(_saveReaderPreferences());
   }
 
   Future<void> _addBookmark() async {
@@ -333,6 +405,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     final session = _session;
     if (session == null) return;
     session.toggleDirection();
+    unawaited(_saveReaderPreferences());
     if (_presentationMode != ReaderPresentationMode.continuousVertical) {
       final groupIndex = _pageGroups.indexWhere(
         (group) => group.pageIndices.contains(session.currentPageIndex),
@@ -626,6 +699,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                               onPressed: () {
                                 final page = session.currentPageIndex;
                                 setState(() => _coverFirst = !_coverFirst);
+                                unawaited(_saveReaderPreferences());
                                 final groupIndex = _pageGroups.indexWhere(
                                   (group) => group.pageIndices.contains(page),
                                 );
@@ -699,8 +773,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                             tooltip: 'Page fit',
                             initialValue: session.fitMode,
                             iconColor: Colors.white,
-                            onSelected: (mode) =>
-                                setState(() => session.fitMode = mode),
+                            onSelected: _setFitMode,
                             itemBuilder: (context) => const [
                               PopupMenuItem(
                                 value: PageFitMode.fitScreen,
