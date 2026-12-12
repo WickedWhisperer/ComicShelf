@@ -113,6 +113,46 @@ void main() {
     },
   );
 
+
+  test('builds match candidates with publisher and provider identity', () async {
+    await database.insertPublisher(
+      const Publisher(id: 'publisher-1', name: 'DC Comics', slug: 'dc'),
+    );
+    await database.insertSeries(
+      const ComicSeries(
+        id: 'series-1',
+        title: 'Batman',
+        sortTitle: 'Batman',
+        publisherId: 'publisher-1',
+        startYear: 2016,
+        volume: '3',
+      ),
+    );
+    await database.insertIssue(
+      const ComicIssue(
+        id: 'issue-1',
+        seriesId: 'series-1',
+        displayNumber: '1A',
+        barcode: '123456789',
+      ),
+    );
+    await database.addExternalIdentifier(
+      id: 'external-1',
+      entityType: 'issue',
+      entityId: 'issue-1',
+      provider: 'gcd',
+      externalId: '7096',
+    );
+
+    final candidates = await database.getCatalogueIssueCandidates();
+
+    expect(candidates, hasLength(1));
+    expect(candidates.single.series.title, 'Batman');
+    expect(candidates.single.publisher, 'DC Comics');
+    expect(candidates.single.providerIds['gcd'], '7096');
+    expect(candidates.single.issue.displayNumber, '1A');
+  });
+
   test('keeps duplicate issue numbers and collected-edition contents distinct', () async {
     await database.insertPublisher(
       const Publisher(
