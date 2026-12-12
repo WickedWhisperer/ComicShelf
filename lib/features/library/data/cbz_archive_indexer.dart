@@ -292,9 +292,8 @@ class ComicArchiveIndexer {
       case 'png':
         return image.PngDecoder(maxPixels: maximumCoverPixels).decode(bytes);
       case 'gif':
-        return image.GifDecoder()
-          ..maxPixels = maximumCoverPixels
-          ..decode(bytes, frame: 0);
+        final decoder = image.GifDecoder()..maxPixels = maximumCoverPixels;
+        return decoder.decode(bytes, frame: 0);
       case 'webp':
         final dimensions = _webpDimensions(bytes);
         if (dimensions == null ||
