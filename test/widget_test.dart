@@ -5,9 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('starts in Library and switches to Browse', (tester) async {
-    await tester.pumpWidget(
-      const ProviderScope(child: ComicShelfApp()),
-    );
+    await tester.pumpWidget(const ProviderScope(child: ComicShelfApp()));
     await tester.pumpAndSettle();
 
     expect(find.text('Library'), findsWidgets);
