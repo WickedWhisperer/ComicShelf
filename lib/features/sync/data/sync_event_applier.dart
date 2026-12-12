@@ -28,8 +28,6 @@ class SyncDependencyException implements Exception {
 /// The event receipt, entity mutation and conflict clock share one SQLite
 /// transaction. Callers must not advance a pull cursor for a deferred event.
 extension SyncEventApplier on ComicShelfDatabase {
-  static const _codec = SyncPayloadCodecRegistry();
-
   Future<SyncApplyResult> applyRemoteSyncEvent(SyncEvent event) async {
     return transaction(() async {
       await _ensureRemoteApplySchema();
@@ -42,9 +40,17 @@ extension SyncEventApplier on ComicShelfDatabase {
         return const SyncApplyResult(SyncApplyStatus.duplicate);
       }
 
-      final payload = _codec.decodeEvent(event);
+      final payload = const SyncPayloadCodecRegistry().decodeEvent(event);
       if (event.entityType != 'user_issue_state' && await _isStale(event)) {
-        await _recordAppliedEvent(event);
+        await customInsert(
+          'INSERT INTO sync_applied_event (event_id, entity_type, entity_id, applied_at) VALUES (?, ?, ?, ?)',
+          variables: [
+            Variable.withString(event.eventId),
+            Variable.withString(event.entityType),
+            Variable.withString(event.entityId),
+            Variable.withInt(DateTime.now().toUtc().millisecondsSinceEpoch),
+          ],
+        );
         return const SyncApplyResult(SyncApplyStatus.applied, reason: 'stale_event_ignored');
       }
       // Item order is list-revision scoped. The v1 item payload has no list
@@ -65,24 +71,6 @@ extension SyncEventApplier on ComicShelfDatabase {
       }
 
       await _recordAppliedEvent(event);
-      await customInsert(
-        '''
-        INSERT INTO sync_entity_clock (
-          entity_type, entity_id, created_at, device_id, event_id
-        ) VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT(entity_type, entity_id) DO UPDATE SET
-          created_at = excluded.created_at,
-          device_id = excluded.device_id,
-          event_id = excluded.event_id
-        ''',
-        variables: [
-          Variable.withString(event.entityType),
-          Variable.withString(event.entityId),
-          Variable.withInt(event.createdAt.toUtc().millisecondsSinceEpoch),
-          Variable.withString(event.deviceId),
-          Variable.withString(event.eventId),
-        ],
-      );
       return const SyncApplyResult(SyncApplyStatus.applied);
     });
   }
@@ -326,6 +314,7 @@ extension SyncEventApplier on ComicShelfDatabase {
       'user_issue_state' => 'user_issue_state',
       'read_session' => 'read_session',
       'reading_list' => 'reading_list',
+      'reading_list_item' => 'reading_list_item',
       'comic_bookmark' => 'comic_reader_bookmarks',
       _ => throw FormatException('Unsupported sync entity: $entityType'),
     };
