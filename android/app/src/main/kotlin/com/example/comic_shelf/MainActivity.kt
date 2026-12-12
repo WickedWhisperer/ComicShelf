@@ -46,7 +46,11 @@ class MainActivity : FlutterActivity() {
                     "pickExtensionApk" -> launchPicker(
                         Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                             addCategory(Intent.CATEGORY_OPENABLE)
-                            type = "application/vnd.android.package-archive"
+                            type = "*/*"
+                            putExtra(
+                                Intent.EXTRA_MIME_TYPES,
+                                arrayOf("application/vnd.android.package-archive", "application/octet-stream")
+                            )
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         },
                         PICK_EXTENSION_APK_REQUEST,
