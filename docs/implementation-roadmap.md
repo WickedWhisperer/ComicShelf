@@ -309,6 +309,7 @@ The source engine keeps OPDS/manifest providers portable and separate from local
 ### Acceptance status
 
 - [x] Each metadata adapter is optional, independently disableable and replaceable.
+- [x] Provider failures are isolated so one unavailable API does not hide results from other enabled providers.
 - [x] Provider-specific IDs remain external identifiers and never become local primary keys.
 - [x] GCD mapping is version-isolated and imported fields carry CC BY-SA 4.0 attribution/provenance.
 - [x] Metron is optional, user-token-only, securely stored and read-only.
