@@ -179,4 +179,36 @@ void main() {
       );
     },
   );
+
+  test('counts syncable local records and persists the first-sync choice', () async {
+    final counts = await database.getSyncableLocalRecordCounts();
+
+    expect(counts.keys, containsAll([
+      'librarySeries',
+      'libraryIssues',
+      'seriesStates',
+      'issueStates',
+      'readSessions',
+      'bookmarks',
+      'readingLists',
+      'readingListItems',
+      'categories',
+    ]));
+    expect(counts.values.every((count) => count == 0), isTrue);
+
+    await database.saveSyncAccountLinkChoice(
+      userId: 'account-1',
+      choice: 'downloadCloud',
+    );
+
+    expect(
+      await database.getSyncAccountLinkChoice('account-1'),
+      'downloadCloud',
+    );
+    expect(
+      await database.getSyncAccountLinkChoice('another-account'),
+      isNull,
+    );
+  });
+
 }
