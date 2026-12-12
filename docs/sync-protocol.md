@@ -47,12 +47,12 @@ The version-1 `.comicvault` container follows the `comicvault-backup` manifest c
 
 ## Remaining rollout gates
 
-1. Add optional Supabase initialization and sign-in only when URL and publishable key are configured at build time.
-2. Add account-link preview (upload local, download cloud, or keep separate) before the first sync.
-3. Add typed event codecs for each syncable entity; do not serialize arbitrary database rows.
-4. Implement bounded upload/pull, idempotency, server-cursor pagination and atomic cursor commits.
-5. Run the two-user RLS checks in `supabase/tests/sync_rls_test.sql` with `supabase test db`.
-6. Add versioned `.comicvault` export/restore with validation and a merge/replace preview.
-7. Verify offline retries and two-device conflicts using two Android devices or emulators.
+1. **Account linking:** before first sync, preview local and cloud record counts and let the user upload local, download cloud, or keep the accounts separate. Never merge automatically.
+2. **Typed event codecs:** add explicit, versioned serializers and appliers for each supported entity; do not serialize arbitrary database rows.
+3. **Authenticated transport:** upload at most 50 events per batch, acknowledge by event ID, pull bounded pages after the saved server revision, and apply each page plus its cursor in one SQLite transaction.
+4. **RLS verification:** keep the two-user isolation tests in `supabase/tests/sync_rls_test.sql` and run them against the local Supabase stack in CI. Do not push migrations to a hosted project without its owner's review.
+5. **Backup export/restore:** extract an allowlisted database snapshot, export through Android's user-selected document picker, validate the full archive before showing a preview, and require an explicit merge/replace decision before a transaction.
+6. **Optional cloud destination:** only after local export/restore works, add a user-selected destination. Never silently upload comic bytes or source credentials.
+7. **Device verification:** test refresh-token lifecycle, offline retries, account switching and two-device conflicts on physical Android devices or emulators.
 
-No UI should claim that cloud sync is active until the account is authenticated, the initial merge choice is complete, and the first cursor checkpoint has committed.
+The initial email/password account screen is available only when `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are supplied at build time. Refresh tokens are stored through the Android Keystore-backed credential bridge. Authentication alone does not enable sync; no UI should claim cloud sync is active until account linking, authenticated transport and the first server cursor checkpoint have completed.
