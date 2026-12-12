@@ -31,6 +31,7 @@ class IssueMatchInput {
 }
 
 class CatalogueIssueCandidate extends IssueMatchInput {
+  // ignore: use_super_parameters
   CatalogueIssueCandidate({
     required this.issue,
     required this.series,
