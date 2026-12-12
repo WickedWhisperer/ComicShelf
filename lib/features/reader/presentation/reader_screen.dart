@@ -9,6 +9,7 @@ import '../../library/data/comic_shelf_database.dart';
 import '../../library/presentation/library_providers.dart';
 import '../domain/comic_document.dart';
 import '../domain/reader_session_controller.dart';
+import '../domain/reader_layout.dart';
 import 'reader_providers.dart';
 
 class ReaderScreen extends ConsumerStatefulWidget {
@@ -23,6 +24,23 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   ComicDocument? _document;
   ReaderSessionController? _session;
   PageController? _pageController;
+  final ScrollController _verticalController = ScrollController();
+  ReaderPresentationMode _presentationMode = ReaderPresentationMode.singlePage;
+  bool _coverFirst = true;
+
+  List<ReaderPageGroup> get _pageGroups {
+    final document = _document;
+    if (document == null) return const [];
+    return buildReaderPageGroups(
+      pageCount: document.pageCount,
+      mode: _presentationMode,
+      coverFirst: _coverFirst,
+      doublePageIndices: {
+        for (final page in document.pages)
+          if (page.doublePage) page.pageIndex,
+      },
+    );
+  }
   Future<ComicShelfDatabase>? _databaseFuture;
   Timer? _progressTimer;
   Object? _openError;
@@ -33,6 +51,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _verticalController.addListener(_onVerticalScroll);
     _databaseFuture = ref.read(comicShelfDatabaseProvider.future);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _openDocument();
@@ -130,7 +149,17 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     final session = _session;
     if (session == null) return;
     session.goTo(index);
-    _pageController?.jumpToPage(session.currentPageIndex);
+    if (_presentationMode == ReaderPresentationMode.continuousVertical) {
+      if (_verticalController.hasClients) {
+        final height = _verticalController.position.viewportDimension;
+        _verticalController.jumpTo(index * height);
+      }
+    } else {
+      final groupIndex = _pageGroups.indexWhere(
+        (group) => group.pageIndices.contains(session.currentPageIndex),
+      );
+      if (groupIndex >= 0) _pageController?.jumpToPage(groupIndex);
+    }
     _scheduleProgressSave();
     setState(() {});
   }
@@ -146,6 +175,49 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     final session = _session;
     if (session != null && session.canGoPrevious) {
       _goToPage(session.currentPageIndex - 1);
+    }
+  }
+
+  void _onVerticalScroll() {
+    if (_presentationMode != ReaderPresentationMode.continuousVertical || !_verticalController.hasClients) return;
+    final session = _session;
+    if (session == null) return;
+    final position = _verticalController.position;
+    if (position.viewportDimension <= 0) return;
+    final page = (position.pixels / position.viewportDimension).round();
+    if (page != session.currentPageIndex) {
+      session.goTo(page);
+      _scheduleProgressSave();
+      if (mounted) setState(() {});
+    }
+  }
+
+  void _setPresentationMode(ReaderPresentationMode mode) {
+    if (_presentationMode == mode) return;
+    final session = _session;
+    final document = _document;
+    if (session == null || document == null) return;
+    final currentPage = session.currentPageIndex;
+    setState(() {
+      _presentationMode = mode;
+      _pageController?.dispose();
+      if (mode != ReaderPresentationMode.continuousVertical) {
+        final groups = buildReaderPageGroups(
+          pageCount: session.pageCount,
+          mode: mode,
+          coverFirst: _coverFirst,
+          doublePageIndices: {for (final page in document.pages) if (page.doublePage) page.pageIndex},
+        );
+        final groupIndex = groups.indexWhere((group) => group.pageIndices.contains(currentPage));
+        _pageController = PageController(initialPage: groupIndex < 0 ? 0 : groupIndex, keepPage: false);
+      }
+    });
+    if (mode == ReaderPresentationMode.continuousVertical) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_verticalController.hasClients) {
+          _verticalController.jumpTo(currentPage * _verticalController.position.viewportDimension);
+        }
+      });
     }
   }
 
@@ -194,6 +266,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     unawaited(_saveProgress());
     unawaited(_document?.close() ?? Future<void>.value());
     _pageController?.dispose();
+    _verticalController.removeListener(_onVerticalScroll);
+    _verticalController.dispose();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
@@ -276,27 +350,65 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
             children: [
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTapUp: (details) =>
-                    _handlePageTap(details, constraints.maxWidth),
-                child: PageView.builder(
-                  key: ValueKey(session.direction),
-                  controller: _pageController,
-                  reverse: session.direction == PageDirection.rightToLeft,
-                  itemCount: document.pageCount,
-                  onPageChanged: (index) {
-                    session.goTo(index);
-                    _scheduleProgressSave();
-                    setState(() {});
-                  },
-                  itemBuilder: (context, index) => _ReaderPage(
-                    key: ValueKey(document.pages[index].stableId),
-                    document: document,
-                    pageIndex: index,
-                    targetWidth: targetWidth,
-                    targetHeight: targetHeight,
-                    fit: _boxFit(session.fitMode),
-                  ),
-                ),
+                onTapUp: (details) => _handlePageTap(details, constraints.maxWidth),
+                child: _presentationMode == ReaderPresentationMode.continuousVertical
+                    ? ListView.builder(
+                        controller: _verticalController,
+                        itemCount: document.pageCount,
+                        itemExtent: constraints.maxHeight,
+                        cacheExtent: constraints.maxHeight * 2,
+                        itemBuilder: (context, index) => _ReaderPage(
+                          key: ValueKey(document.pages[index].stableId),
+                          document: document,
+                          pageIndex: index,
+                          targetWidth: targetWidth,
+                          targetHeight: targetHeight,
+                          fit: _boxFit(session.fitMode),
+                        ),
+                      )
+                    : PageView.builder(
+                        key: ValueKey('${session.direction}-$_presentationMode-$_coverFirst'),
+                        controller: _pageController,
+                        reverse: session.direction == PageDirection.rightToLeft,
+                        itemCount: _pageGroups.length,
+                        onPageChanged: (groupIndex) {
+                          session.goTo(_pageGroups[groupIndex].pageIndices.first);
+                          _scheduleProgressSave();
+                          setState(() {});
+                        },
+                        itemBuilder: (context, groupIndex) {
+                          final group = _pageGroups[groupIndex];
+                          if (!group.isSpread) {
+                            final index = group.pageIndices.first;
+                            return _ReaderPage(
+                              key: ValueKey(document.pages[index].stableId),
+                              document: document,
+                              pageIndex: index,
+                              targetWidth: targetWidth,
+                              targetHeight: targetHeight,
+                              fit: _boxFit(session.fitMode),
+                            );
+                          }
+                          final indices = session.direction == PageDirection.leftToRight
+                              ? group.pageIndices
+                              : group.pageIndices.reversed.toList();
+                          return Row(
+                            children: [
+                              for (final index in indices)
+                                Expanded(
+                                  child: _ReaderPage(
+                                    key: ValueKey(document.pages[index].stableId),
+                                    document: document,
+                                    pageIndex: index,
+                                    targetWidth: (targetWidth / 2).round(),
+                                    targetHeight: targetHeight,
+                                    fit: _boxFit(session.fitMode),
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
               ),
               if (session.controlsVisible) ...[
                 Positioned(
@@ -336,6 +448,29 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                             color: Colors.white,
                             icon: const Icon(Icons.swap_horiz),
                           ),
+                          PopupMenuButton<ReaderPresentationMode>(
+                            tooltip: 'Reading mode',
+                            iconColor: Colors.white,
+                            onSelected: _setPresentationMode,
+                            itemBuilder: (context) => const [
+                              PopupMenuItem(value: ReaderPresentationMode.singlePage, child: Text('Single page')),
+                              PopupMenuItem(value: ReaderPresentationMode.continuousVertical, child: Text('Continuous vertical')),
+                              PopupMenuItem(value: ReaderPresentationMode.doublePage, child: Text('Double page')),
+                            ],
+                          ),
+                          if (_presentationMode == ReaderPresentationMode.doublePage)
+                            IconButton(
+                              tooltip: _coverFirst ? 'Disable cover-first' : 'Enable cover-first',
+                              onPressed: () {
+                                final page = session.currentPageIndex;
+                                setState(() => _coverFirst = !_coverFirst);
+                                final groupIndex = _pageGroups.indexWhere((group) => group.pageIndices.contains(page));
+                                _pageController?.dispose();
+                                _pageController = PageController(initialPage: groupIndex < 0 ? 0 : groupIndex, keepPage: false);
+                              },
+                              color: Colors.white,
+                              icon: const Icon(Icons.book),
+                            ),
                           PopupMenuButton<PageFitMode>(
                             tooltip: 'Page fit',
                             initialValue: session.fitMode,
