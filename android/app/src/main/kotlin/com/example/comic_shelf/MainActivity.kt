@@ -29,6 +29,50 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ComicSourceBridgeContract.CHANNEL)
+            .setMethodCallHandler { call, result ->
+                val sourceId = call.argument<String>("sourceId")
+                val key = call.argument<String>("key")
+                when (call.method) {
+                    "getBridgeInfo" -> result.success(mapOf(
+                        "apiVersion" to ComicSourceBridgeContract.API_VERSION,
+                        "platform" to "android",
+                        "nativeExtensionsEnabled" to false
+                    ))
+                    "readCredential" -> {
+                        if (sourceId.isNullOrBlank() || key.isNullOrBlank()) {
+                            result.error("invalid_arguments", "Source and credential key are required.", null)
+                        } else {
+                            try { result.success(SourceCredentialVault(this).read(sourceId, key)) }
+                            catch (error: Exception) { result.error("credential_read_failed", error.message, null) }
+                        }
+                    }
+                    "writeCredential" -> {
+                        val value = call.argument<String>("value")
+                        if (sourceId.isNullOrBlank() || key.isNullOrBlank() || value == null) {
+                            result.error("invalid_arguments", "Source, key and value are required.", null)
+                        } else {
+                            try {
+                                SourceCredentialVault(this).write(sourceId, key, value)
+                                result.success(null)
+                            } catch (error: Exception) {
+                                result.error("credential_write_failed", error.message, null)
+                            }
+                        }
+                    }
+                    "deleteCredential" -> {
+                        if (sourceId.isNullOrBlank() || key.isNullOrBlank()) {
+                            result.error("invalid_arguments", "Source and credential key are required.", null)
+                        } else {
+                            SourceCredentialVault(this).delete(sourceId, key)
+                            result.success(null)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {

@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
-    'upgrades schema v4 to v7 without replacing local comic records',
+    'upgrades schema v4 to v8 without replacing local comic records',
     () async {
       final directory = await Directory.systemTemp.createTemp(
         'comic-shelf-v4-',
@@ -31,7 +31,7 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.data['user_version'], 7);
+        expect(version.data['user_version'], 8);
 
         final candidates = await database
             .customSelect(
@@ -46,6 +46,35 @@ void main() {
             )
             .get();
         expect(readingOrderTables, hasLength(4));
+
+        final sourceTables = await database
+            .customSelect(
+              "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('comic_sources', 'source_saved_searches')",
+            )
+            .get();
+        expect(sourceTables, hasLength(2));
+        final savedSourceId = await database.addSourceRecord(
+          id: 'source-1',
+          name: 'Example OPDS',
+          kind: 'opds',
+          baseUri: 'https://catalog.example/opds',
+        );
+        final duplicateSourceId = await database.addSourceRecord(
+          id: 'source-2',
+          name: 'Example OPDS Updated',
+          kind: 'opds',
+          baseUri: 'https://catalog.example/opds',
+        );
+        expect(duplicateSourceId, savedSourceId);
+        await database.saveSourceSearch(
+          id: 'search-1',
+          sourceId: savedSourceId,
+          query: 'Batman',
+        );
+        expect(await database.getSourceRecords(), hasLength(1));
+        expect(await database.getSavedSourceSearches(), hasLength(1));
+        await database.deleteSourceRecord(savedSourceId);
+        expect(await database.getSavedSourceSearches(), isEmpty);
 
         final local = await database
             .customSelect(

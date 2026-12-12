@@ -158,3 +158,18 @@ IssueMatchInput is scored against catalogue candidates using provider identity, 
 Field merge precedence is user override > local ComicInfo > primary provider > secondary provider. Provider refreshes cannot overwrite user edits; provenance rows retain provider, field, retrieval time, license, source URL, confidence and payload hash.
 
 The GCD adapter is a versioned payload mapper, not an assumption that GCD's current API schema is stable. It maps documented v1 fields, rejects missing required fields, stores the GCD identifier separately and carries CC BY-SA 4.0 attribution metadata. Cover artwork is intentionally not imported by this adapter because GCD states cover-image rights are reserved separately. There is no automatic bulk sync or background crawler.
+
+
+## Source engine implementation (PR 8)
+
+The source feature is a provider boundary, not a dependency of the local reader.
+
+- ComicSource describes capabilities and returns Western-comic series, issues and page descriptors.
+- OPDS 1.2 Atom feeds preserve navigation, acquisition media types, cover links, OpenSearch templates and pagination.
+- Declarative HTTP sources are data-only manifest adapters. They issue GET requests and map versioned JSON response shapes; manifests cannot execute downloaded code.
+- Source definitions and saved searches are stored in SQLite schema v8. Removing a source cascades only its saved searches and never removes local comics or catalogue tracking records.
+- Source bearer credentials are keyed by source ID and credential name. Android encrypts values with AES-GCM using an Android Keystore key; credentials are never stored in source manifests or the database.
+- HTTP requests require HTTPS and an exact configured host allowlist, reject userinfo/fragments, limit redirects to the original host, apply response-size and time limits, and do not follow arbitrary cross-host redirects.
+- The Android com.comicshelf/sources channel exposes a versioned bridge and credential storage only. It does not load APKs or execute third-party code; that remains the separately gated PR 9.
+
+Browse follows the Mihon/Komikku nested-destination pattern: Catalogue, Sources and Feed live inside Browse. Source failures are displayed per source and do not block local Library, Reader, catalogue or reading-order features.
