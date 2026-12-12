@@ -213,7 +213,15 @@ class SupabaseAuthClient {
   SupabaseAuthSession? get currentSession => _session;
 
   Uri _restEndpoint(String path, {Map<String, String>? queryParameters}) {
-    final basePath = config.baseUrl.path.replaceFirst(RegExp(r'/+
+    final basePath = config.baseUrl.path.replaceFirst(RegExp(r'/+$'), '');
+    return config.baseUrl.replace(
+      path: '${basePath}/rest/v1/${path}',
+      queryParameters: queryParameters,
+      fragment: null,
+    );
+  }
+
+  Uri _endpoint(String path) {
     final separator = path.indexOf('?');
     final endpointPath = separator < 0 ? path : path.substring(0, separator);
     final query = separator < 0 ? null : path.substring(separator + 1);
@@ -224,7 +232,6 @@ class SupabaseAuthClient {
       fragment: null,
     );
   }
-
   Future<SupabaseAuthSession?> signUp({
     required String email,
     required String password,
