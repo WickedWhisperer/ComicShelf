@@ -44,6 +44,85 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     descending: _descending,
   );
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final db = await ref.read(comicShelfDatabaseProvider.future);
+      final saved = await db.getLibraryPreference('displayMode');
+      if (mounted && saved != null && ['compactGrid', 'comfortableGrid', 'coverOnly', 'list'].contains(saved)) {
+        setState(() => _displayMode = saved);
+      }
+    });
+  }
+
+  Future<void> _setDisplayMode(String mode) async {
+    setState(() => _displayMode = mode);
+    final db = await ref.read(comicShelfDatabaseProvider.future);
+    await db.saveLibraryPreference('displayMode', mode);
+  }
+
+  Future<void> _manageCategories(List<LibraryCategory> categories) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Manage categories'),
+        content: SizedBox(
+          width: 420,
+          child: categories.isEmpty
+              ? const Text('No custom categories have been created.')
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final category in categories)
+                      ListTile(
+                        title: Text(category.name),
+                        subtitle: Text(category.itemCount.toString() + ' comics'),
+                        leading: Icon(category.hidden ? Icons.visibility_off : Icons.folder_outlined),
+                        trailing: PopupMenuButton<String>(
+                          onSelected: (action) async {
+                            final db = await ref.read(comicShelfDatabaseProvider.future);
+                            if (action == 'visibility') {
+                              await db.setCategoryHidden(category.id, !category.hidden);
+                              if (_categoryId == category.id && !category.hidden) {
+                                setState(() => _categoryId = null);
+                              }
+                            } else if (action == 'delete') {
+                              await db.deleteCategory(category.id);
+                              if (_categoryId == category.id) setState(() => _categoryId = null);
+                            }
+                            ref.invalidate(libraryCategoriesProvider);
+                            ref.invalidate(libraryQueryProvider);
+                          },
+                          itemBuilder: (context) => [
+                            PopupMenuItem(value: 'visibility', child: Text(category.hidden ? 'Show category' : 'Hide category')),
+                            const PopupMenuItem(value: 'delete', child: Text('Delete category')),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close')),
+          FilledButton.icon(
+            onPressed: () { Navigator.pop(dialogContext); _createCategory(); },
+            icon: const Icon(Icons.add),
+            label: const Text('Add category'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _bulkRemoveFromCategory() async {
+    if (_categoryId == null || _selectedIds.isEmpty) return;
+    final db = await ref.read(comicShelfDatabaseProvider.future);
+    await db.removeCategoryFromComics(_selectedIds.toList(), _categoryId!);
+    setState(() { _selectedIds.clear(); _selectionMode = false; });
+    _refreshLibrary();
+  }
+
   Future<void> _showImportOptions() async {
     final choice = await showModalBottomSheet<String>(
       context: context,
@@ -114,6 +193,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       if (shouldImport == true) {
         final imported = await service.importCandidates(scan.candidates);
         ref.invalidate(localLibraryProvider);
+      ref.invalidate(libraryQueryProvider);
+      ref.invalidate(libraryCategoriesProvider);
         if (mounted) {
           final skipped = scan.candidates.where((item) => item.duplicate).length;
           ScaffoldMessenger.of(context).showSnackBar(
@@ -278,7 +359,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     }
   }
 
-  Future<void> _toggleSelected(LocalComic comic) async {
+  void _toggleSelected(LocalComic comic) {
     setState(() {
       if (!_selectedIds.add(comic.id)) _selectedIds.remove(comic.id);
       _selectionMode = _selectedIds.isNotEmpty;
@@ -415,6 +496,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         actions: _selectionMode
             ? [
                 IconButton(onPressed: () => _addSelectedToCategory(categories), tooltip: 'Add to category', icon: const Icon(Icons.create_new_folder_outlined)),
+                IconButton(onPressed: _categoryId == null ? null : _bulkRemoveFromCategory, tooltip: 'Remove from category', icon: const Icon(Icons.folder_off_outlined)),
                 IconButton(onPressed: _removeSelected, tooltip: 'Remove from library', icon: const Icon(Icons.delete_outline)),
               ]
             : [
@@ -429,9 +511,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   onSelected: (value) {
                     if (value == 'select') setState(() => _selectionMode = true);
                     if (value == 'category') _createCategory();
+                    if (value == 'manage') _manageCategories(categories);
                     if (value == 'display') {
                       const modes = ['compactGrid', 'comfortableGrid', 'coverOnly', 'list'];
-                      setState(() => _displayMode = modes[(modes.indexOf(_displayMode) + 1) % modes.length]);
+                      _setDisplayMode(modes[(modes.indexOf(_displayMode) + 1) % modes.length]);
                     }
                     if (value == 'clear') setState(() {
                       _search = '';
@@ -444,6 +527,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   itemBuilder: (context) => const [
                     PopupMenuItem(value: 'select', child: Text('Select comics')),
                     PopupMenuItem(value: 'category', child: Text('Create category')),
+                    PopupMenuItem(value: 'manage', child: Text('Manage categories')),
                     PopupMenuItem(value: 'display', child: Text('Change display mode')),
                     PopupMenuItem(value: 'clear', child: Text('Clear filters')),
                   ],

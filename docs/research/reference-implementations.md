@@ -173,3 +173,8 @@ References:
 - Path traversal, absolute paths, drive-letter paths, symlinks and NUL-containing names rejected.
 - Page images identified by signatures, not extensions.
 - The archive is never extracted wholesale during import.
+
+
+## Library management implementation notes
+
+PR 3 adapts Mihon's category pager, display modes, contextual selection toolbar and cover badges to a local-file collection. ComicShelf deliberately does not copy Mihon's manga-specific chapter/unread semantics: before PR 4 there is no reading progress, and before PR 6 there is no canonical series/issue tracker. Current badges therefore identify local availability only. The initial local filters are restricted to actual imported metadata (publisher, year, metadata presence); progress, bookmarks, update and source filters appear only when those data providers exist. User metadata overrides are stored separately from embedded ComicInfo values. References: Mihon `LibraryTab.kt`, `LibraryContent.kt`, `LibraryPager.kt`, `CommonMangaItem.kt` and `LibraryToolbar.kt` listed above.

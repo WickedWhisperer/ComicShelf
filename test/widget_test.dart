@@ -1,6 +1,5 @@
 import 'package:comic_shelf/app/comic_shelf_app.dart';
 import 'package:comic_shelf/features/library/presentation/library_providers.dart';
-import 'package:comic_shelf/features/library/domain/library_query.dart';
 import 'package:comic_shelf/features/library/domain/library_category.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

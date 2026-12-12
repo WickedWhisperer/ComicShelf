@@ -121,3 +121,8 @@ The first schema uses Drift's low-level SQL API with an explicit migration. Keep
 - Grid/list, categories, sorting, filters, search and bulk operations: PR 3.
 - Raw image-folder documents, PDF and RAR/CBR adapters: later format work.
 - Metadata providers, OPDS, source extensions, cloud sync and accounts: later milestones.
+
+
+## Library management (schema v2)
+
+Library screens submit immutable `LibraryQuery` values to Riverpod family providers. The Drift repository performs search, filters, category membership and sorting in SQL; widgets do not load all rows and sort them locally. Schema v2 adds manual `library_categories`, `comic_category_assignments`, `library_preferences` and separate user override columns on `local_comics`. Imported ComicInfo values remain unchanged. Category membership is a user grouping; tracker-derived Reading/Planned/Completed views are added with the series/issue tracker milestone rather than fabricated on local archive records. Removing an entry removes the database record and generated thumbnail only; original SAF documents are untouched.
