@@ -9,7 +9,7 @@ final comicDocumentRepositoryProvider = Provider<ComicDocumentRepository>((
   ref,
 ) {
   return LocalComicDocumentRepository(
-    database: () => ref.read(comicShelfDatabaseProvider.future),
+    databaseProvider: () => ref.read(comicShelfDatabaseProvider.future),
     storage: AndroidSafStorage(),
   );
 });
