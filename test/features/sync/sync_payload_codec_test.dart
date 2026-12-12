@@ -118,11 +118,7 @@ void main() {
 
   test('delete events have an empty payload and retain their entity type', () {
     final decoded = registry.decodeEvent(
-      eventFor(
-        'library_category',
-        const {},
-        operation: SyncOperation.delete,
-      ),
+      eventFor('library_category', const {}, operation: SyncOperation.delete),
     );
 
     expect(decoded, isA<SyncDeletePayload>());
@@ -161,11 +157,9 @@ void main() {
   test('rejects non-empty delete payloads', () {
     expect(
       () => registry.decodeEvent(
-        eventFor(
-          'library_category',
-          const {'unexpected': true},
-          operation: SyncOperation.delete,
-        ),
+        eventFor('library_category', const {
+          'unexpected': true,
+        }, operation: SyncOperation.delete),
       ),
       throwsFormatException,
     );
@@ -200,13 +194,10 @@ void main() {
     expect(encoded.containsKey('path'), isFalse);
     expect(
       () => registry.decodeEvent(
-        eventFor(
-          'comic_bookmark',
-          {
-            ...encoded,
-            'contentSha256': 'not-a-sha256',
-          },
-        ),
+        eventFor('comic_bookmark', {
+          ...encoded,
+          'contentSha256': 'not-a-sha256',
+        }),
       ),
       throwsFormatException,
     );
