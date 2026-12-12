@@ -170,11 +170,178 @@ class SupabaseAuthClient {
   SupabaseAuthSession? _session;
   SupabaseAuthSession? get currentSession => _session;
 
-  Uri _endpoint(String path) => config.baseUrl.replace(
-    path: '${config.baseUrl.path.replaceFirst(RegExp(r'/+$'), '')}/auth/v1/$path',
-    query: null,
-    fragment: null,
-  );
+  Uri _endpoint(String path) {
+    final separator = path.indexOf('?');
+    final endpointPath = separator < 0 ? path : path.substring(0, separator);
+    final query = separator < 0 ? null : path.substring(separator + 1);
+    return config.baseUrl.replace(
+      path: '${config.baseUrl.path.replaceFirst(RegExp(r'/+
+
+  Future<SupabaseAuthSession?> signUp({
+    required String email,
+    required String password,
+  }) async {
+    final json = await _request('signup', {'email': email.trim(), 'password': password});
+    return _acceptResponse(json);
+  }
+
+  Future<SupabaseAuthSession> signIn({
+    required String email,
+    required String password,
+  }) async {
+    final json = await _request(
+      'token?grant_type=password',
+      {'email': email.trim(), 'password': password},
+    );
+    final session = await _acceptResponse(json);
+    if (session == null) {
+      throw const SupabaseAuthException(401, 'session_missing');
+    }
+    return session;
+  }
+
+  Future<SupabaseAuthSession?> restoreSession() async {
+    final refreshToken = await tokenStore.read();
+    if (refreshToken == null || refreshToken.isEmpty) return null;
+    try {
+      final json = await _request(
+        'token?grant_type=refresh_token',
+        {'refresh_token': refreshToken},
+      );
+      return _acceptResponse(json);
+    } on SupabaseAuthException catch (error) {
+      if (error.statusCode == 400 || error.statusCode == 401) {
+        await tokenStore.clear();
+        _session = null;
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  Future<String?> validAccessToken() async {
+    final session = _session;
+    if (session == null) return null;
+    if (session.expiresAt.isAfter(
+      DateTime.now().toUtc().add(const Duration(minutes: 1)),
+    )) {
+      return session.accessToken;
+    }
+    final restored = await restoreSession();
+    return restored?.accessToken;
+  }
+
+  Future<void> signOut() async {
+    final session = _session;
+    try {
+      if (session != null) {
+        final response = await _transport.post(
+          _endpoint('logout'),
+          headers: {
+            'apikey': config.publishableKey,
+            'Authorization': 'Bearer ${session.accessToken}',
+          },
+          body: '{}',
+        );
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          throw SupabaseAuthException(
+            response.statusCode,
+            _safeErrorCode(response.body),
+          );
+        }
+      }
+    } finally {
+      _session = null;
+      await tokenStore.clear();
+    }
+  }
+
+  Future<Map<String, Object?>> _request(
+    String path,
+    Map<String, Object?> payload,
+  ) async {
+    final response = await _transport.post(
+      _endpoint(path),
+      headers: {
+        'apikey': config.publishableKey,
+        'Authorization': 'Bearer ${config.publishableKey}',
+      },
+      body: jsonEncode(payload),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw SupabaseAuthException(
+        response.statusCode,
+        _safeErrorCode(response.body),
+      );
+    }
+    if (response.body.isEmpty) return <String, Object?>{};
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Invalid Supabase authentication response.');
+    }
+    return Map<String, Object?>.from(decoded);
+  }
+
+  Future<SupabaseAuthSession?> _acceptResponse(
+    Map<String, Object?> json,
+  ) async {
+    final accessToken = json['access_token'];
+    final refreshToken = json['refresh_token'];
+    final user = json['user'];
+    if (accessToken is! String ||
+        accessToken.isEmpty ||
+        refreshToken is! String ||
+        refreshToken.isEmpty ||
+        user is! Map ||
+        user['id'] is! String ||
+        (user['id'] as String).isEmpty) {
+      // Email confirmation may be enabled, in which case signup creates a
+      // user but intentionally does not create an authenticated session.
+      _session = null;
+      return null;
+    }
+    final expiresIn = json['expires_in'];
+    final expiresAt = json['expires_at'];
+    final expiry = expiresAt is int
+        ? DateTime.fromMillisecondsSinceEpoch(expiresAt * 1000, isUtc: true)
+        : DateTime.now().toUtc().add(
+            Duration(seconds: expiresIn is int ? expiresIn : 3600),
+          );
+    final session = SupabaseAuthSession(
+      userId: user['id'] as String,
+      email: user['email'] as String?,
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+      expiresAt: expiry,
+    );
+    await tokenStore.write(refreshToken);
+    _session = session;
+    return session;
+  }
+
+  String _safeErrorCode(String body) {
+    try {
+      final json = jsonDecode(body);
+      if (json is Map) {
+        final raw = json['error_code'] ?? json['code'];
+        if (raw is String &&
+            RegExp(r'^[a-zA-Z0-9_.-]{1,64}$').hasMatch(raw)) {
+          return raw;
+        }
+      }
+    } catch (_) {
+      // Do not retain or surface arbitrary server response bodies.
+    }
+    return 'request_failed';
+  }
+
+  void dispose() => _transport.close();
+}
+), '')}/auth/v1/$endpointPath',
+      query: query,
+      fragment: null,
+    );
+  }
 
   Future<SupabaseAuthSession?> signUp({
     required String email,
