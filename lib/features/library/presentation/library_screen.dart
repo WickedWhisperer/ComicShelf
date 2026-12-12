@@ -247,7 +247,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       ),
       body: library.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, __) => _LibraryError(
+        error: (_, _) => _LibraryError(
           onRetry: () => ref.invalidate(localLibraryProvider),
         ),
         data: (comics) {
