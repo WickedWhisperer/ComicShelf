@@ -5,7 +5,6 @@ import '../domain/comic_info_metadata.dart';
 class ComicInfoParser {
   static const int maximumXmlBytes = 1024 * 1024;
 
-
   ComicInfoParseResult parse(String xml) {
     if (xml.length > maximumXmlBytes) {
       return const ComicInfoParseResult(
@@ -61,8 +60,6 @@ class ComicInfoParser {
         }
       }
 
-      // The known-field set documents the supported mapping contract. Unknown
-      // values intentionally remain in fields for forward compatibility.
       fields.removeWhere((key, _) => key.isEmpty || key == 'Pages');
       return ComicInfoParseResult(
         metadata: ComicInfoMetadata(
