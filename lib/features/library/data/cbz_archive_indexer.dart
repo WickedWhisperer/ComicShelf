@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:archive/archive_io.dart';
 import 'package:crypto/crypto.dart' as crypto;
-import 'package:image' as image;
+import 'package:image/image.dart' as image;
 
 import '../domain/comic_import_candidate.dart';
 import '../domain/comic_info_metadata.dart';
@@ -271,13 +271,13 @@ class ComicArchiveIndexer {
     try {
       final bytes = entry.readBytes() ?? Uint8List(0);
       return _comicInfoParser.parse(utf8.decode(bytes, allowMalformed: false));
-    } on FormatException {
-      return const ComicInfoParseResult(
-        warning: 'ComicInfo.xml contains invalid text; the comic can still be imported.',
-      );
     } on ArchiveException {
       return const ComicInfoParseResult(
         warning: 'ComicInfo.xml could not be decompressed; the comic can still be imported.',
+      );
+    } on FormatException {
+      return const ComicInfoParseResult(
+        warning: 'ComicInfo.xml contains invalid text; the comic can still be imported.',
       );
     }
   }
