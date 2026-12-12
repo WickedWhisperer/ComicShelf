@@ -671,6 +671,104 @@ class ComicShelfDatabase extends GeneratedDatabase {
     );
   }
 
+
+  Future<List<Creator>> searchCreators(String query) async {
+    final normalized = query.trim();
+    final rows = await customSelect(
+      '''SELECT id, display_name, sort_name, biography, birth_date, death_date
+      FROM creator
+      WHERE ? = '' OR instr(lower(display_name), lower(?)) > 0
+      ORDER BY sort_name COLLATE NOCASE LIMIT 100''',
+      variables: [
+        Variable.withString(normalized),
+        Variable.withString(normalized),
+      ],
+    ).get();
+    return rows.map((row) {
+      final data = row.data;
+      return Creator(
+        id: data['id'] as String,
+        displayName: data['display_name'] as String,
+        sortName: data['sort_name'] as String,
+        biography: data['biography'] as String?,
+        birthDate: data['birth_date'] as String?,
+        deathDate: data['death_date'] as String?,
+      );
+    }).toList(growable: false);
+  }
+
+  Future<List<Map<String, Object?>>> getCreatorCredits(String creatorId) async {
+    final rows = await customSelect(
+      '''SELECT ic.role, ic.display_order, i.id AS issue_id,
+        i.display_number, i.title AS issue_title, s.id AS series_id,
+        s.title AS series_title, s.volume, s.start_year
+      FROM issue_credit ic
+      INNER JOIN issue i ON i.id = ic.issue_id
+      INNER JOIN series s ON s.id = i.series_id
+      WHERE ic.creator_id = ?
+      ORDER BY s.title COLLATE NOCASE, coalesce(i.number_sort, 1e9),
+        ic.display_order''',
+      variables: [Variable.withString(creatorId)],
+    ).get();
+    return rows.map((row) => Map<String, Object?>.from(row.data)).toList(
+      growable: false,
+    );
+  }
+
+  Future<List<Map<String, Object?>>> getIssueCredits(String issueId) async {
+    final rows = await customSelect(
+      '''SELECT c.id AS creator_id, c.display_name, c.sort_name,
+        c.biography, c.birth_date, c.death_date, ic.role, ic.display_order
+      FROM issue_credit ic
+      INNER JOIN creator c ON c.id = ic.creator_id
+      WHERE ic.issue_id = ?
+      ORDER BY ic.display_order, c.sort_name COLLATE NOCASE''',
+      variables: [Variable.withString(issueId)],
+    ).get();
+    return rows.map((row) => Map<String, Object?>.from(row.data)).toList(
+      growable: false,
+    );
+  }
+
+  Future<List<Map<String, Object?>>> getMetadataProvenance({
+    String? entityType,
+    String? entityId,
+  }) async {
+    final clauses = <String>[];
+    final variables = <Variable<Object>>[];
+    if (entityType != null) {
+      clauses.add('entity_type = ?');
+      variables.add(Variable.withString(entityType));
+    }
+    if (entityId != null) {
+      clauses.add('entity_id = ?');
+      variables.add(Variable.withString(entityId));
+    }
+    final where = clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}';
+    final rows = await customSelect(
+      '''SELECT entity_type, entity_id, field_name, provider, retrieved_at,
+        license_id, source_url, confidence, payload_hash
+      FROM metadata_field_provenance
+      $where
+      ORDER BY retrieved_at DESC, entity_type, entity_id, field_name''',
+      variables: variables,
+    ).get();
+    return rows.map((row) => Map<String, Object?>.from(row.data)).toList(
+      growable: false,
+    );
+  }
+
+  Future<void> removeIssueCredit({
+    required String issueId,
+    required String creatorId,
+    required CreatorCreditRole role,
+  }) async {
+    await customStatement(
+      'DELETE FROM issue_credit WHERE issue_id = ? AND creator_id = ? AND role = ?',
+      [issueId, creatorId, role.name],
+    );
+  }
+
   Future<void> addSeriesToLibrary(String id, String seriesId) async {
     await customInsert(
       'INSERT INTO library_series (id, series_id, added_at) VALUES (?, ?, ?) ON CONFLICT(series_id) DO NOTHING',
