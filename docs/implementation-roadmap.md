@@ -189,7 +189,7 @@ Acceptance:
 
 - [x] Verify schema v1→v6 upgrade on a full historical local-comic/page fixture, preserving existing metadata and page records.
 - [x] Persist competing provider candidate values and provide an explicit field-conflict review/selection workflow.
-- [ ] Live GCD API transport and a captured live-response fixture are deferred to PR 10; PR 6 intentionally ships only the versioned mapper. The production API is experimental and its response schema is explicitly unstable; no synthetic payload is labelled as a captured response.
+- **Deferred to PR 10:** live GCD API transport and a captured live-response fixture. PR 6 intentionally ships only the versioned mapper. The production API is experimental and its response schema is explicitly unstable; no synthetic payload is labelled as a captured response.
 - [x] Add issue-level ratings, notes, grade/condition and purchase-detail editing UI.
 - [x] Add catalogue creator detail/navigation and issue credits UI.
 - [ ] Run formatter, analyzer, all tests and Android debug build on the final PR head after the conflict-review changes.
