@@ -65,6 +65,10 @@ class ExtensionPackageInspector(private val context: Context) {
             val fingerprints = signerFingerprints(info)
             if (fingerprints.isEmpty()) throw IOException("The APK has no readable signing certificate.")
 
+            info.applicationInfo?.apply {
+                sourceDir = apk.absolutePath
+                publicSourceDir = apk.absolutePath
+            }
             val metadata = info.applicationInfo?.metaData
             val apiVersion = metadata?.getInt(ABI_VERSION_KEY, -1) ?: -1
             val sourceClass = metadata?.getString(SOURCE_CLASS_KEY)
@@ -148,7 +152,7 @@ class ExtensionPackageInspector(private val context: Context) {
 object SignerFingerprint {
     fun sha256(certificateBytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(certificateBytes)
-        return digest.joinToString(":") { "%02X".format(it) }
+        return digest.joinToString(":") { "%02X".format(it.toInt() and 0xFF) }
     }
 
     fun isValid(value: String): Boolean =
