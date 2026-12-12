@@ -241,6 +241,7 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
       ),
     );
 
+    if (!mounted) return;
     if (result == true) {
       final parsedRating = double.tryParse(rating.text.trim());
       final parsedPrice = int.tryParse(price.text.trim());
@@ -443,6 +444,7 @@ class _SeriesTile extends ConsumerWidget {
   final Future<void> Function(ComicIssue, IssueReadingStatus) onIssueReadStatus;
   final Future<void> Function(ComicIssue, IssueOwnershipStatus)
   onIssueOwnership;
+  final ValueChanged<ComicIssue> onEditIssue;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
