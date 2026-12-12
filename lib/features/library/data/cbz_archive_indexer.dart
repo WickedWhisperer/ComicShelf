@@ -56,14 +56,9 @@ class ComicArchiveIndexer {
     }
 
     final input = InputFileStream(archivePath);
-    Archive archive;
     try {
-      archive = ZipDecoder().decodeStream(input, verify: true);
-    } finally {
-      input.closeSync();
-    }
-
-    if (archive.files.isEmpty) {
+      final archive = ZipDecoder().decodeStream(input, verify: true);
+      if (archive.files.isEmpty) {
       throw const FormatException('The ZIP archive contains no entries.');
     }
     if (archive.files.length > maximumEntries) {
@@ -82,8 +77,8 @@ class ComicArchiveIndexer {
       if (!entry.isFile || _isOperatingSystemMetadata(entry.name)) continue;
 
       final expandedSize = entry.size;
-      final compressedSize = entry is ZipFile
-          ? entry.compressedSize
+      final compressedSize = entry.rawContent is ZipFile
+          ? (entry.rawContent! as ZipFile).compressedSize
           : expandedSize;
       if (expandedSize < 0 || expandedSize > maximumEntryBytes) {
         throw const FormatException('An archive entry exceeds the 128 MiB entry limit.');
@@ -117,12 +112,7 @@ class ComicArchiveIndexer {
 
     final parseResult = comicInfoEntry == null
         ? const ComicInfoParseResult()
-        : _comicInfoParser.parse(
-            utf8.decode(
-              comicInfoEntry.readBytes() ?? Uint8List(0),
-              allowMalformed: false,
-            ),
-          );
+        : _parseComicInfo(comicInfoEntry);
 
     final sortedImages = imageEntries.toList()..sort(_compareArchiveNames);
     final pageOrder = _resolvePageOrder(sortedImages, parseResult.metadata);
@@ -136,7 +126,9 @@ class ComicArchiveIndexer {
           index: index,
           archivePath: entry.name,
           uncompressedSize: entry.size,
-          compressedSize: entry is ZipFile ? entry.compressedSize : entry.size,
+          compressedSize: entry.rawContent is ZipFile
+              ? (entry.rawContent! as ZipFile).compressedSize
+              : entry.size,
           crc32: entry.crc32 ?? 0,
           stableKey: crypto.sha256
               .convert(utf8.encode(
@@ -181,12 +173,15 @@ class ComicArchiveIndexer {
       warnings.add('Some ComicInfo page references did not match archive images.');
     }
 
-    return ComicArchiveIndex(
-      pages: List.unmodifiable(pageEntries),
-      coverPath: coverPath,
-      metadata: parseResult.metadata,
-      warning: warnings.isEmpty ? null : warnings.join(' '),
-    );
+      return ComicArchiveIndex(
+        pages: List.unmodifiable(pageEntries),
+        coverPath: coverPath,
+        metadata: parseResult.metadata,
+        warning: warnings.isEmpty ? null : warnings.join(' '),
+      );
+    } finally {
+      input.closeSync();
+    }
   }
 
   Future<Uint8List> _readSignature(File file) async {
@@ -273,26 +268,68 @@ class ComicArchiveIndexer {
     return null;
   }
 
+  ComicInfoParseResult _parseComicInfo(ArchiveFile entry) {
+    try {
+      final bytes = entry.readBytes() ?? Uint8List(0);
+      return _comicInfoParser.parse(utf8.decode(bytes, allowMalformed: false));
+    } on FormatException {
+      return const ComicInfoParseResult(
+        warning: 'ComicInfo.xml contains invalid text; the comic can still be imported.',
+      );
+    } on ArchiveException {
+      return const ComicInfoParseResult(
+        warning: 'ComicInfo.xml could not be decompressed; the comic can still be imported.',
+      );
+    }
+  }
+
   image.Image? _decodeCover(Uint8List bytes) {
     final format = _imageFormat(bytes);
     if (format == null) return null;
     switch (format) {
       case 'jpeg':
-        return image.JpegDecoder(maxPixels: maximumCoverPixels).decode(bytes);
+        return image.decodeJpg(bytes, maxPixels: maximumCoverPixels);
       case 'png':
         return image.PngDecoder(maxPixels: maximumCoverPixels).decode(bytes);
       case 'gif':
-        return image.GifDecoder(maxPixels: maximumCoverPixels).decode(
-          bytes,
-          frame: 0,
-        );
+        return image.GifDecoder()
+          ..maxPixels = maximumCoverPixels
+          ..decode(bytes, frame: 0);
       case 'webp':
-        return image.WebPDecoder(maxPixels: maximumCoverPixels).decode(
-          bytes,
-          frame: 0,
-        );
+        final dimensions = _webpDimensions(bytes);
+        if (dimensions == null ||
+            dimensions.$1 * dimensions.$2 > maximumCoverPixels) {
+          return null;
+        }
+        return image.WebPDecoder().decode(bytes, frame: 0);
       case 'bmp':
         return image.BmpDecoder(maxPixels: maximumCoverPixels).decode(bytes);
+    }
+    return null;
+  }
+
+  (int, int)? _webpDimensions(Uint8List bytes) {
+    if (bytes.length < 30) return null;
+    final chunk = ascii.decode(bytes.sublist(12, 16), allowInvalid: true);
+    if (chunk == 'VP8X') {
+      final width = 1 + bytes[24] + (bytes[25] << 8) + (bytes[26] << 16);
+      final height = 1 + bytes[27] + (bytes[28] << 8) + (bytes[29] << 16);
+      return (width, height);
+    }
+    if (chunk == 'VP8 ' && bytes.length >= 30) {
+      if (bytes[23] != 0x9d || bytes[24] != 0x01 || bytes[25] != 0x2a) {
+        return null;
+      }
+      final width = (bytes[26] | (bytes[27] << 8)) & 0x3fff;
+      final height = (bytes[28] | (bytes[29] << 8)) & 0x3fff;
+      return (width, height);
+    }
+    if (chunk == 'VP8L' && bytes.length >= 25 && bytes[20] == 0x2f) {
+      final width = 1 + bytes[21] + ((bytes[22] & 0x3f) << 8);
+      final height = 1 + ((bytes[22] >> 6) |
+          (bytes[23] << 2) |
+          ((bytes[24] & 0x0f) << 10));
+      return (width, height);
     }
     return null;
   }
@@ -309,6 +346,7 @@ class ComicArchiveIndexer {
 
     final uniqueIndexes = metadata.pages.map((page) => page.imageIndex).toSet();
     final valid = uniqueIndexes.length == metadata.pages.length &&
+        metadata.pages.length == sortedImages.length &&
         metadata.pages.every((page) => page.imageIndex < sortedImages.length);
     if (!valid) {
       return sortedImages
