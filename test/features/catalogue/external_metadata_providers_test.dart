@@ -28,6 +28,21 @@ void main() {
       expect(provider.searchCount, 1);
     });
 
+    test('one provider failure does not hide other provider results', () async {
+      final healthy = _FakeMetadataProvider(id: 'healthy')..isEnabled = true;
+      final failing = _FakeMetadataProvider(
+        id: 'offline',
+        shouldFail: true,
+      )..isEnabled = true;
+      final registry = MetadataProviderRegistry([healthy, failing]);
+
+      final batch = await registry.searchEnabledWithErrors('Batman');
+
+      expect(batch.candidates, hasLength(1));
+      expect(batch.candidates.single.providerId, 'healthy');
+      expect(batch.errors.keys, contains('offline'));
+    });
+
     test('blank query does not contact providers', () async {
       final provider = _FakeMetadataProvider()..isEnabled = true;
       final registry = MetadataProviderRegistry([provider]);
@@ -91,11 +106,13 @@ void main() {
 }
 
 class _FakeMetadataProvider implements ExternalMetadataProvider {
-  int searchCount = 0;
-  bool _enabled = false;
+  _FakeMetadataProvider({this.id = 'fake', this.shouldFail = false});
 
   @override
-  String get id => 'fake';
+  final String id;
+  final bool shouldFail;
+  int searchCount = 0;
+  bool _enabled = false;
 
   @override
   String get displayName => 'Fake provider';
@@ -109,6 +126,7 @@ class _FakeMetadataProvider implements ExternalMetadataProvider {
   @override
   Future<List<ExternalMetadataCandidate>> search(String query) async {
     searchCount++;
+    if (shouldFail) throw StateError('provider unavailable');
     return [
       ExternalMetadataCandidate(
         providerId: id,
