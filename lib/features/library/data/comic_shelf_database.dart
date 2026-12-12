@@ -897,6 +897,20 @@ class ComicShelfDatabase extends GeneratedDatabase {
     );
   }
 
+  Future<Map<String, String>> getIssueTrackingLabels(String issueId) async {
+    final rows = await customSelect(
+      'SELECT read_status, ownership_status FROM user_issue_state WHERE issue_id = ?',
+      variables: [Variable.withString(issueId)],
+    ).get();
+    if (rows.isEmpty) {
+      return const {'read': 'unread', 'ownership': 'notOwned'};
+    }
+    return {
+      'read': rows.single.data['read_status'] as String,
+      'ownership': rows.single.data['ownership_status'] as String,
+    };
+  }
+
   Future<List<LocalComic>> getLibrary({
     LibraryQuery query = const LibraryQuery(),
   }) async {
