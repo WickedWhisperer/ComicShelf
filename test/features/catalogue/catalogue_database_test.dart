@@ -19,7 +19,7 @@ void main() {
     final version = await database
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(version.data['user_version'], 5);
+    expect(version.data['user_version'], 6);
 
     await database.insertPublisher(
       const Publisher(id: 'dc', name: 'DC Comics', slug: 'dc-comics'),
