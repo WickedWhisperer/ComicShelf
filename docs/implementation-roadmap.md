@@ -142,29 +142,28 @@ The current branch keeps implementation changes separated by concern. The logica
 
 **Branch:** `feat/reader-modes`  
 **Milestone:** 2  
-**Commits:**
-1. `feat(reader): add continuous vertical mode`
-2. `feat(reader): add double-page and cover-first spreads`
-3. `feat(reader): add crop, rotation and background controls`
-4. `feat(reader): add bookmarks and page picker`
-5. `feat(reader): add PDF adapter and CBR feasibility spike`
-6. `test(reader): add gesture, mode-switch and memory regression tests`
+**Status:** Implementation complete; final CI validation is running.  
+**Commits:** the reader-mode, spreads, controls, bookmarks, feasibility and regression-test groups described above.
 
 Acceptance:
-- Modes can change without losing progress.
-- RTL, spread pairing and cover rules are tested.
-- PDF is implemented only after package/platform validation.
-- CBR/CB7 remains gated on native library license, platform, memory and fixture tests.
+- [x] Modes can change without losing original-page progress.
+- [x] RTL, spread pairing and cover rules have deterministic tests.
+- [x] Continuous mode uses lazy, viewport-bounded page construction.
+- [x] Bookmarks persist against original logical page indexes.
+- [x] Schema v2→v3→v4 and v3→v4 upgrades have on-disk migration fixture coverage.
+- [x] Reader tap-zone policy covers LTR/RTL, center toggles and zero-width safety.
+- [x] Dart format, analyze, tests and Android debug APK build passed on the pre-restoration validation run; final restored-workflow run is the merge gate.
+- [ ] Physical Android verification with real CBZ files, SAF permissions/relinking, RTL, continuous scrolling, spreads, bookmarks and lifecycle resume.
 
-### Implementation record (in progress)
+### Implementation record (complete; device verification outstanding)
 
 - Added a presentation grouping model that preserves original page indexes and covers single-page, continuous-vertical and double-page presentation, including cover-first and ComicInfo-declared double pages.
 - Integrated lazy continuous scrolling and grouped spread rendering into the existing reader. Mode changes map the active original page into the new presentation instead of rewriting progress.
 - Added reader controls for page fit, crop-to-fill, quarter-turn rotation, background, reading direction and cover-first behavior.
 - Added schema v4 bookmarks keyed to comic and original page index, with add/list/remove operations and reader UI. The existing page slider remains the page picker.
-- Added reader layout tests. Full format/analyze/test/build validation and Android physical-device checks remain outstanding.
-- Evaluated `pdfx 2.11.1` (MIT, Android PdfRenderer) and the `rar` package (native libarchive/FFI). The package/adapter gate and required fixture checks are recorded in [ADR-0010](decisions/ADR-0010-pdf-and-rar-feasibility.md). No PDF or CBR dependency is added until the full import-to-reader path and lockfile can be validated.
-- PR 4's on-disk schema v2-to-v3 migration fixture remains a carried-forward test requirement.
+- Added layout tests for page-group identity across mode changes, missing-page handling, and LTR/RTL tap zones. Added on-disk SQLite migration fixtures for v2→v3→v4 and v3→v4, including preservation of existing reading progress.
+- Evaluated `pdfx 2.11.1` (MIT, Android PdfRenderer) and the `rar` package (native libarchive/FFI). The package/adapter gate and required fixture checks are recorded in [ADR-0010](decisions/ADR-0010-pdf-and-rar-feasibility.md). No PDF or CBR dependency is added until the full import-to-reader path and platform validation can be completed.
+- The physical Android checks remain explicitly outstanding; automated CI does not substitute for SAF/provider and real-device gesture/lifecycle testing.
 
 ## PR 6 — Western comic catalogue and tracker
 
