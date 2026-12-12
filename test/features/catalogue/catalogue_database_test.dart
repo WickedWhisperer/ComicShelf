@@ -1,0 +1,122 @@
+import 'package:comic_shelf/features/catalogue/domain/catalogue_models.dart';
+import 'package:comic_shelf/features/library/data/comic_shelf_database.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  late ComicShelfDatabase database;
+
+  setUp(() {
+    database = ComicShelfDatabase(NativeDatabase.memory());
+  });
+
+  tearDown(() async {
+    await database.close();
+  });
+
+  test('creates schema v5 and keeps issue display numbers as text', () async {
+    final version = await database.customSelect('PRAGMA user_version').getSingle();
+    expect(version.data['user_version'], 5);
+
+    await database.insertPublisher(
+      const Publisher(id: 'dc', name: 'DC Comics', slug: 'dc-comics'),
+    );
+    await database.insertSeries(
+      const ComicSeries(
+        id: 'batman-2016',
+        title: 'Batman',
+        sortTitle: 'Batman',
+        publisherId: 'dc',
+        volume: '3',
+        startYear: 2016,
+      ),
+    );
+    await database.insertIssue(
+      const ComicIssue(
+        id: 'batman-2016-1',
+        seriesId: 'batman-2016',
+        displayNumber: '1A',
+      ),
+    );
+    await database.insertIssue(
+      const ComicIssue(
+        id: 'batman-2016-annual-1',
+        seriesId: 'batman-2016',
+        displayNumber: 'Annual 1',
+      ),
+    );
+
+    final rows = await database.customSelect(
+      'SELECT display_number FROM issue ORDER BY id',
+    ).get();
+    expect(rows.map((row) => row.data['display_number']), ['Annual 1', '1A']);
+  });
+
+  test('keeps series status, issue reading and ownership independent', () async {
+    await database.insertSeries(
+      const ComicSeries(id: 'series-1', title: 'Example', sortTitle: 'Example'),
+    );
+    await database.insertIssue(
+      const ComicIssue(
+        id: 'issue-1',
+        seriesId: 'series-1',
+        displayNumber: '1',
+      ),
+    );
+
+    await database.saveSeriesTrackingState(
+      const SeriesTrackingState(
+        seriesId: 'series-1',
+        status: SeriesReadingStatus.reading,
+      ),
+    );
+    await database.saveIssueTrackingState(
+      const IssueTrackingState(
+        issueId: 'issue-1',
+        readStatus: IssueReadingStatus.unread,
+        ownershipStatus: IssueOwnershipStatus.owned,
+        ownedFormat: OwnedIssueFormat.physicalSingleIssue,
+        rating: 8.5,
+        notes: 'First printing',
+      ),
+    );
+
+    final series = await database.customSelect(
+      "SELECT reading_status FROM user_series_state WHERE series_id = 'series-1'",
+    ).getSingle();
+    final issue = await database.customSelect(
+      "SELECT read_status, ownership_status, owned_format, rating, notes FROM user_issue_state WHERE issue_id = 'issue-1'",
+    ).getSingle();
+
+    expect(series.data['reading_status'], 'reading');
+    expect(issue.data['read_status'], 'unread');
+    expect(issue.data['ownership_status'], 'owned');
+    expect(issue.data['owned_format'], 'physicalSingleIssue');
+    expect(issue.data['rating'], 8.5);
+    expect(issue.data['notes'], 'First printing');
+  });
+
+  test('links local files without requiring a catalogue match', () async {
+    await database.customInsert(
+      '''INSERT INTO local_comics (
+        id, source_uri, file_name, file_size, imported_at, page_count,
+        cover_path, sha256
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)''',
+      variables: [
+        const drift.Variable.withString('local-1'),
+        const drift.Variable.withString('content://provider/comic'),
+        const drift.Variable.withString('local.cbz'),
+        const drift.Variable.withInt(100),
+        const drift.Variable.withInt(1),
+        const drift.Variable.withInt(1),
+        const drift.Variable.withString('/covers/local.jpg'),
+        const drift.Variable.withString('hash'),
+      ],
+    );
+
+    final links = await database.customSelect(
+      'SELECT COUNT(*) AS count FROM local_file_link',
+    ).getSingle();
+    expect(links.data['count'], 0);
+  });
+}
