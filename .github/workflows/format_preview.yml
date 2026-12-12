@@ -17,8 +17,7 @@ jobs:
         with:
           flutter-version: 3.50.3
           channel: stable
-      - name: Print formatted changed Dart files
+      - name: Format files and print the diff
         run: |
-          dart format --output=show lib/features/catalogue/presentation/catalogue_inspection_screen.dart
-          dart format --output=show lib/features/catalogue/presentation/catalogue_screen.dart
-          dart format --output=show lib/features/library/data/comic_shelf_database.dart
+          dart format lib/features/catalogue/presentation/catalogue_inspection_screen.dart lib/features/catalogue/presentation/catalogue_screen.dart lib/features/library/data/comic_shelf_database.dart
+          git diff -- lib/features/catalogue/presentation/catalogue_inspection_screen.dart lib/features/catalogue/presentation/catalogue_screen.dart lib/features/library/data/comic_shelf_database.dart
