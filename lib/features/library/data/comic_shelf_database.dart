@@ -115,6 +115,19 @@ class ComicShelfDatabase extends GeneratedDatabase {
               updated_at INTEGER NOT NULL
             )
           ''');
+      await customStatement('''
+            CREATE TABLE comic_reader_bookmarks (
+              id TEXT PRIMARY KEY NOT NULL,
+              comic_id TEXT NOT NULL REFERENCES local_comics(id) ON DELETE CASCADE,
+              page_index INTEGER NOT NULL,
+              label TEXT NOT NULL,
+              created_at INTEGER NOT NULL,
+              UNIQUE(comic_id, page_index)
+            )
+          ''');
+      await customStatement(
+        'CREATE INDEX comic_reader_bookmarks_comic ON comic_reader_bookmarks(comic_id, page_index)',
+      );
     },
     onUpgrade: (migrator, from, to) async {
       if (from < 2) {
@@ -173,22 +186,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
                 updated_at INTEGER NOT NULL
               )
             ''');
-      await customStatement('''
-              CREATE TABLE comic_reader_bookmarks (
-                id TEXT PRIMARY KEY NOT NULL,
-                comic_id TEXT NOT NULL REFERENCES local_comics(id) ON DELETE CASCADE,
-                page_index INTEGER NOT NULL,
-                label TEXT NOT NULL,
-                created_at INTEGER NOT NULL,
-                UNIQUE(comic_id, page_index)
-              )
-            ''');
-      await customStatement(
-        'CREATE INDEX comic_reader_bookmarks_comic ON comic_reader_bookmarks(comic_id, page_index)',
-      );
       }
       if (from < 4) {
-      await customStatement('''
+        await customStatement('''
               CREATE TABLE comic_reader_bookmarks (
                 id TEXT PRIMARY KEY NOT NULL,
                 comic_id TEXT NOT NULL REFERENCES local_comics(id) ON DELETE CASCADE,
@@ -198,9 +198,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
                 UNIQUE(comic_id, page_index)
               )
             ''');
-      await customStatement(
-        'CREATE INDEX comic_reader_bookmarks_comic ON comic_reader_bookmarks(comic_id, page_index)',
-      );
+        await customStatement(
+          'CREATE INDEX comic_reader_bookmarks_comic ON comic_reader_bookmarks(comic_id, page_index)',
+        );
       }
     },
     beforeOpen: (details) async {
