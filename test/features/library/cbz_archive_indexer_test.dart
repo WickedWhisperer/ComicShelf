@@ -22,11 +22,26 @@ void main() {
     }
   });
 
+  Future<ComicArchiveIndex> indexArchive(Archive archive) async {
+    final encoded = ZipEncoder().encode(archive);
+    final archiveFile = File('${temporaryDirectory.path}/fixture.cbz');
+    await archiveFile.writeAsBytes(encoded);
+    return indexer.index(
+      archivePath: archiveFile.path,
+      comicId: 'test-comic',
+    );
+  }
+
+  List<int> tinyPng() {
+    final bitmap = image.Image(width: 2, height: 2);
+    return image.encodePng(bitmap);
+  }
+
   test('indexes a CBZ in natural order and uses ComicInfo page order', () async {
     final archive = Archive()
-      ..addFile(ArchiveFile.bytes('1.png', _tinyPng()))
-      ..addFile(ArchiveFile.bytes('10.png', _tinyPng()))
-      ..addFile(ArchiveFile.bytes('2.png', _tinyPng()))
+      ..addFile(ArchiveFile.bytes('1.png', tinyPng()))
+      ..addFile(ArchiveFile.bytes('10.png', tinyPng()))
+      ..addFile(ArchiveFile.bytes('2.png', tinyPng()))
       ..addFile(
         ArchiveFile.string(
           'ComicInfo.xml',
@@ -44,7 +59,7 @@ void main() {
         ),
       );
 
-    final result = await _index(archive);
+    final result = await indexArchive(archive);
 
     expect(result.pages, hasLength(3));
     expect(result.pages.map((page) => page.archivePath), [
@@ -60,11 +75,11 @@ void main() {
 
   test('uses natural numeric filename order when ComicInfo order is absent', () async {
     final archive = Archive()
-      ..addFile(ArchiveFile.bytes('1.png', _tinyPng()))
-      ..addFile(ArchiveFile.bytes('10.png', _tinyPng()))
-      ..addFile(ArchiveFile.bytes('2.png', _tinyPng()));
+      ..addFile(ArchiveFile.bytes('1.png', tinyPng()))
+      ..addFile(ArchiveFile.bytes('10.png', tinyPng()))
+      ..addFile(ArchiveFile.bytes('2.png', tinyPng()));
 
-    final result = await _index(archive);
+    final result = await indexArchive(archive);
 
     expect(result.pages.map((page) => page.archivePath), [
       '1.png',
@@ -75,17 +90,17 @@ void main() {
 
   test('rejects path traversal entries before any extraction', () async {
     final archive = Archive()
-      ..addFile(ArchiveFile.bytes('../outside.png', _tinyPng()))
-      ..addFile(ArchiveFile.bytes('1.png', _tinyPng()));
+      ..addFile(ArchiveFile.bytes('../outside.png', tinyPng()))
+      ..addFile(ArchiveFile.bytes('1.png', tinyPng()));
 
-    await expectLater(_index(archive), throwsA(isA<FormatException>()));
+    await expectLater(indexArchive(archive), throwsA(isA<FormatException>()));
   });
 
   test('rejects archives with no supported raster image signatures', () async {
     final archive = Archive()
       ..addFile(ArchiveFile.string('not-an-image.jpg', 'plain text'));
 
-    await expectLater(_index(archive), throwsA(isA<FormatException>()));
+    await expectLater(indexArchive(archive), throwsA(isA<FormatException>()));
   });
 
   Future<ComicArchiveIndex> _index(Archive archive) async {
@@ -98,7 +113,7 @@ void main() {
     );
   }
 
-  List<int> _tinyPng() {
+  List<int> tinyPng() {
     final bitmap = image.Image(width: 2, height: 2);
     return image.encodePng(bitmap);
   }
