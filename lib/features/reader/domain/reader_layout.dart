@@ -1,3 +1,5 @@
+import 'comic_document.dart';
+
 enum ReaderPresentationMode { singlePage, continuousVertical, doublePage }
 
 class ReaderPageGroup {
@@ -66,4 +68,27 @@ int readerPageGroupIndexForPage(
   int pageIndex,
 ) {
   return groups.indexWhere((group) => group.pageIndices.contains(pageIndex));
+}
+
+
+enum ReaderTapAction { previousPage, nextPage, toggleControls }
+
+/// Maps reader tap zones to navigation actions, respecting reading direction.
+ReaderTapAction readerTapActionForPosition({
+  required double x,
+  required double width,
+  required PageDirection direction,
+}) {
+  if (width <= 0) return ReaderTapAction.toggleControls;
+  if (x < width * 0.28) {
+    return direction == PageDirection.leftToRight
+        ? ReaderTapAction.previousPage
+        : ReaderTapAction.nextPage;
+  }
+  if (x > width * 0.72) {
+    return direction == PageDirection.leftToRight
+        ? ReaderTapAction.nextPage
+        : ReaderTapAction.previousPage;
+  }
+  return ReaderTapAction.toggleControls;
 }
