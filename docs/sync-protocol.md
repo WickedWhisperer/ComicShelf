@@ -46,7 +46,7 @@ The version-1 typed codec registry supports only these personal-data entities:
 - `reading_list` and `reading_list_item`: list metadata, ordered issue/series references and unresolved-entry snapshots.
 - `comic_bookmark`: content SHA-256 fingerprint, page index, label and creation time.
 
-The codec registry rejects unknown entity types, unknown or missing fields, unsupported schema versions, invalid enum values, invalid numeric ranges and malformed content fingerprints. Delete events must have an empty payload. The manual-read-state bit is event metadata; explicit Mark Read/Unread actions set it, while automatic page-progress events do not.
+The codec registry rejects unknown entity types, unknown or missing fields, unsupported schema versions, invalid enum values, invalid numeric ranges and malformed content fingerprints. Delete events must have an empty payload. The manual-read-state bit is part of the payload contract: event producers must set it only for explicit Mark Read/Unread actions, and leave it false for automatic page-progress events.
 
 Bookmark payloads identify a local comic by its content fingerprint, never by a database ID, filesystem path or SAF URI. The registry never accepts arbitrary Drift row maps. Source definitions, source credentials, provider tokens, extension APKs, comic archives and page bytes are not supported entities.
 
