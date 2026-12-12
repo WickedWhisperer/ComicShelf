@@ -493,7 +493,10 @@ class _AccountLinkPanel extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 preview!.localCounts.entries
-                    .map((entry) => '${_formatCountLabel(entry.key)}: ${entry.value}')
+                    .map(
+                      (entry) =>
+                          '${_formatCountLabel(entry.key)}: ${entry.value}',
+                    )
                     .join(' · '),
                 style: theme.textTheme.bodySmall,
               ),
@@ -553,16 +556,16 @@ class _AccountLinkPanel extends StatelessWidget {
   }
 
   String _formatCountLabel(String key) => switch (key) {
-    'librarySeries' => 'Series',
-    'libraryIssues' => 'Issues',
-    'seriesStates' => 'Series states',
-    'issueStates' => 'Issue states',
-    'readSessions' => 'Read sessions',
-    'bookmarks' => 'Bookmarks',
-    'readingLists' => 'Lists',
-    'readingListItems' => 'List entries',
-    'categories' => 'Categories',
-    _ => key,
-  };
+      'librarySeries' => 'Series',
+      'libraryIssues' => 'Issues',
+      'seriesStates' => 'Series states',
+      'issueStates' => 'Issue states',
+      'readSessions' => 'Read sessions',
+      'bookmarks' => 'Bookmarks',
+      'readingLists' => 'Lists',
+      'readingListItems' => 'List entries',
+      'categories' => 'Categories',
+      _ => key,
+    };
 }
 
