@@ -9,26 +9,35 @@ void main() {
   ComicVaultSnapshot sampleSnapshot() => ComicVaultSnapshot(
     createdAt: DateTime.utc(2026, 12, 12, 12),
     appVersion: '1.0.0+1',
+    databaseSchemaVersion: 11,
     sections: const {
-      'categories': [
+      'publishers': [
         {
-          'id': 'category-1',
-          'name': 'Batman',
-          'position': 0,
-          'isHidden': false,
-          'createdAt': 1797076800000,
+          'id': 'publisher-1',
+          'name': 'DC Comics',
+          'sortName': 'DC Comics',
         },
       ],
-      'readingProgress': [
+      'user_library': [
         {
-          'comicFingerprint': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-          'pageIndex': 14,
+          'seriesExternalIds': ['gcd:123'],
+          'categoryId': 'category-1',
+          'sortOrder': 0,
+          'isPinned': false,
+          'addedAt': 1797076800000,
+        },
+      ],
+      'tracking': [
+        {
+          'issueExternalIds': ['metron:123'],
+          'readStatus': 'read',
+          'currentPage': 14,
           'updatedAt': 1797076800000,
         },
       ],
       'bookmarks': [
         {
-          'comicFingerprint': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+          'issueExternalIds': ['metron:123'],
           'pageIndex': 7,
           'label': 'Continue here',
           'createdAt': 1797076800000,
@@ -37,51 +46,83 @@ void main() {
     },
   );
 
-  test('encodes and inspects a versioned backup without comic file bytes', () {
+  test('uses the specified manifest and round-trips allowed metadata sections', () {
     final encoded = codec.encode(sampleSnapshot());
     final preview = codec.inspect(encoded);
 
     expect(encoded, isA<Uint8List>());
     expect(preview.snapshot.appVersion, '1.0.0+1');
+    expect(preview.snapshot.databaseSchemaVersion, 11);
     expect(preview.sectionCounts, {
-      'categories': 1,
-      'readingProgress': 1,
+      'publishers': 1,
+      'user_library': 1,
+      'tracking': 1,
       'bookmarks': 1,
     });
     expect(
-      preview.snapshot.sections['readingProgress']!.single['pageIndex'],
+      preview.snapshot.sections['tracking']!.single['currentPage'],
       14,
     );
   });
 
-  test(
-    'rejects unknown fields that could contain local paths or credentials',
-    () {
-      final snapshot = ComicVaultSnapshot(
-        createdAt: DateTime.utc(2026, 12, 12),
-        appVersion: '1.0.0',
-        sections: const {
-          'readingProgress': [
-            {
-              'comicFingerprint': 'hash',
-              'pageIndex': 3,
-              'updatedAt': 100,
-              'sourceUri': 'content://private/document/1',
-            },
-          ],
-        },
-      );
+  test('rejects unknown fields that could contain paths or credentials', () {
+    final snapshot = ComicVaultSnapshot(
+      createdAt: DateTime.utc(2026, 12, 12),
+      appVersion: '1.0.0',
+      databaseSchemaVersion: 11,
+      sections: const {
+        'tracking': [
+          {
+            'issueExternalIds': ['metron:123'],
+            'readStatus': 'read',
+            'currentPage': 3,
+            'sourceUri': 'content://private/document/1',
+          },
+        ],
+      },
+    );
 
-      expect(() => codec.encode(snapshot), throwsFormatException);
-    },
-  );
+    expect(() => codec.encode(snapshot), throwsFormatException);
+  });
+
+  test('rejects unsupported settings and credential-bearing repository URLs', () {
+    final settingsSnapshot = ComicVaultSnapshot(
+      createdAt: DateTime.utc(2026, 12, 12),
+      appVersion: '1.0.0',
+      databaseSchemaVersion: 11,
+      sections: const {
+        'settings': [
+          {'key': 'metron.apiToken', 'value': 'secret'},
+        ],
+      },
+    );
+    final repositorySnapshot = ComicVaultSnapshot(
+      createdAt: DateTime.utc(2026, 12, 12),
+      appVersion: '1.0.0',
+      databaseSchemaVersion: 11,
+      sections: const {
+        'source_repositories': [
+          {
+            'repositoryId': 'repo-1',
+            'name': 'Repository',
+            'url': 'https://user:password@example.com/repo.json',
+            'enabled': true,
+          },
+        ],
+      },
+    );
+
+    expect(() => codec.encode(settingsSnapshot), throwsFormatException);
+    expect(() => codec.encode(repositorySnapshot), throwsFormatException);
+  });
 
   test('rejects unknown sections and unsupported format versions', () {
     final snapshot = ComicVaultSnapshot(
       createdAt: DateTime.utc(2026, 12, 12),
       appVersion: '1.0.0',
+      databaseSchemaVersion: 11,
       sections: const {
-        'sourceCredentials': [
+        'source_credentials': [
           {'apiKey': 'must-not-be-exported'},
         ],
       },
@@ -90,16 +131,13 @@ void main() {
     expect(() => codec.encode(snapshot), throwsFormatException);
   });
 
-  test(
-    'rejects a tampered archive when section checksum no longer matches',
-    () {
-      final encoded = codec.encode(sampleSnapshot());
-      final archive = codec.inspect(encoded);
-      expect(archive.sectionCounts['categories'], 1);
+  test('rejects a tampered archive when section checksum no longer matches', () {
+    final encoded = codec.encode(sampleSnapshot());
+    final preview = codec.inspect(encoded);
+    expect(preview.sectionCounts['publishers'], 1);
 
-      final tampered = Uint8List.fromList(encoded);
-      tampered[tampered.length ~/ 2] ^= 0x01;
-      expect(() => codec.inspect(tampered), throwsFormatException);
-    },
-  );
+    final tampered = Uint8List.fromList(encoded);
+    tampered[tampered.length ~/ 2] ^= 0x01;
+    expect(() => codec.inspect(tampered), throwsFormatException);
+  });
 }
