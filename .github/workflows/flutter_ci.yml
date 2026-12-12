@@ -28,8 +28,8 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Show Dart formatting output
-        run: dart format --output=show lib/app/shell/app_shell.dart lib/features/home/presentation/destination_screen.dart test/widget_test.dart
+      - name: Export resolved lockfile for bootstrap
+        run: cat pubspec.lock
 
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed .
