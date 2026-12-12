@@ -160,10 +160,20 @@ class ComicImportService {
 
   Future<int> importCandidates(List<ComicImportCandidate> candidates) async {
     var imported = 0;
-    for (final candidate in candidates) {
+    for (var index = 0; index < candidates.length; index++) {
+      final candidate = candidates[index];
       if (candidate.duplicate) continue;
-      await database.insertImportedComic(candidate);
-      imported++;
+      try {
+        await database.insertImportedComic(candidate);
+        imported++;
+      } catch (_) {
+        try {
+          await discardCandidates(candidates.skip(index).toList());
+        } catch (_) {
+          // Preserve the database error; orphaned thumbnails can be pruned later.
+        }
+        rethrow;
+      }
     }
     return imported;
   }
