@@ -84,7 +84,7 @@ class KomgaConnector implements RemoteLibraryConnector {
                 : (item['name']?.toString() ?? 'Untitled series'),
             subtitle: item['booksCount'] == null
                 ? null
-                : item['booksCount'].toString() + ' books',
+                : '${item['booksCount']} books',
             sourceUrl: item['url']?.toString() ?? '',
             coverUrl: item['thumbnail']?.toString(),
           ),

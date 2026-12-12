@@ -1334,7 +1334,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
             mapping_version = excluded.mapping_version,
             attribution = excluded.attribution''',
           variables: [
-            Variable.withString('metadata-provenance-' + candidateId),
+            Variable.withString('metadata-provenance-$candidateId'),
             Variable.withString(entityType),
             Variable.withString(entityId),
             Variable.withString(fieldName),

@@ -143,7 +143,7 @@ class _RemoteLibrariesTabState extends ConsumerState<RemoteLibrariesTab> {
       } else {
         final serverUri = uri.path.endsWith('/')
             ? uri
-            : uri.replace(path: uri.path + '/');
+            : uri.replace(path: '${uri.path}/');
         final connector = kind == 'komga'
             ? KomgaConnector(serverUri: serverUri, apiKey: key.text.trim())
             : KavitaConnector(serverUri: serverUri, apiKey: key.text.trim());
@@ -151,9 +151,9 @@ class _RemoteLibrariesTabState extends ConsumerState<RemoteLibrariesTab> {
           await connector.testConnection();
           final database = await ref.read(comicShelfDatabaseProvider.future);
           final sourceId = await database.addSourceRecord(
-            id: 'remote-' + DateTime.now().microsecondsSinceEpoch.toString(),
+            id: 'remote-${DateTime.now().microsecondsSinceEpoch}',
             name: name.text.trim(),
-            kind: 'remote_' + kind,
+            kind: 'remote_$kind',
             baseUri: serverUri.toString(),
           );
           await AndroidSourceCredentialStore().write(
@@ -164,7 +164,7 @@ class _RemoteLibrariesTabState extends ConsumerState<RemoteLibrariesTab> {
           ref.invalidate(sourceRecordsProvider);
           _showMessage('Connected to ' + name.text.trim() + '.');
         } catch (error) {
-          _showMessage('Could not connect: ' + error.toString());
+          _showMessage('Could not connect: $error');
         } finally {
           if (connector is KomgaConnector) connector.close();
           if (connector is KavitaConnector) connector.close();
@@ -188,9 +188,7 @@ class _RemoteLibrariesTabState extends ConsumerState<RemoteLibrariesTab> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Remove remote library?'),
         content: Text(
-          'Remove ' +
-              source.name +
-              ' from ComicShelf? This does not delete anything on the server.',
+          'Remove ${source.name} from ComicShelf? This does not delete anything on the server.',
         ),
         actions: [
           TextButton(
@@ -340,7 +338,7 @@ class _RemoteSearchResults extends ConsumerWidget {
       ),
       error: (error, stack) => Padding(
         padding: const EdgeInsets.all(16),
-        child: Text('Remote search failed: ' + error.toString()),
+        child: Text('Remote search failed: $error'),
       ),
       data: (items) => Column(
         children: [

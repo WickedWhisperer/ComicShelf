@@ -23,11 +23,7 @@ class ProviderRateLimitException extends ProviderHttpException {
   @override
   String toString() => rateLimitHeaders.isEmpty
       ? message
-      : message +
-            ' Rate limits: ' +
-            rateLimitHeaders.entries
-                .map((entry) => entry.key + '=' + entry.value)
-                .join(', ');
+      : '$message Rate limits: ${rateLimitHeaders.entries.map((entry) => '${entry.key}=${entry.value}').join(', ')}';
 }
 
 class ProviderHttpResponse {
@@ -136,7 +132,7 @@ class ProviderHttpClient {
       final status = response.statusCode;
       await response.drain<void>();
       throw ProviderHttpException(
-        'Provider redirect was blocked (HTTP ' + status.toString() + ').',
+        'Provider redirect was blocked (HTTP $status).',
         statusCode: status,
       );
     }
@@ -159,7 +155,7 @@ class ProviderHttpClient {
       final status = response.statusCode;
       await response.drain<void>();
       throw ProviderHttpException(
-        'Provider returned HTTP ' + status.toString() + '.',
+        'Provider returned HTTP $status.',
         statusCode: status,
       );
     }

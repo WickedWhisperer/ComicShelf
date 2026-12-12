@@ -78,8 +78,7 @@ class GcdApiProvider implements ExternalMetadataProvider {
       for (final record in _records(response.body)) {
         final mapped = const GcdMetadataAdapter().mapSeries(
           record,
-          localId:
-              'candidate-' + DateTime.now().microsecondsSinceEpoch.toString(),
+          localId: 'candidate-${DateTime.now().microsecondsSinceEpoch}',
         );
         final externalId = mapped.externalId;
         if (!seenIds.add(externalId)) continue;
@@ -93,7 +92,7 @@ class GcdApiProvider implements ExternalMetadataProvider {
             volume: mapped.series.volume,
             startYear: mapped.series.startYear,
             endYear: mapped.series.endYear,
-            sourceUrl: 'https://www.comics.org/series/' + externalId + '/',
+            sourceUrl: 'https://www.comics.org/series/$externalId/',
             retrievedAt: DateTime.now().toUtc(),
             attribution: 'Grand Comics Database (GCD)',
             apiVersion: 'unversioned-public-api',
@@ -176,7 +175,7 @@ class MetronApiProvider implements ExternalMetadataProvider {
   set isEnabled(bool value) => _isEnabled = value;
 
   Map<String, String> get _headers => {
-    'Authorization': 'Bearer ' + apiToken.trim(),
+    'Authorization': 'Bearer ${apiToken.trim()}',
     'Accept': 'application/json',
     'User-Agent': 'ComicShelf/1.0',
   };
@@ -258,7 +257,7 @@ class MetronApiProvider implements ExternalMetadataProvider {
           endYear: _integer(record['year_end']),
           sourceUrl:
               record['resource_url']?.toString() ??
-              'https://metron.cloud/series/' + externalId,
+              'https://metron.cloud/series/$externalId',
           retrievedAt: DateTime.now().toUtc(),
           attribution: 'Metron',
           apiVersion: 'v1.0',
@@ -281,10 +280,7 @@ class MetronApiProvider implements ExternalMetadataProvider {
     if (cached?.lastModified != null) {
       headers['If-Modified-Since'] = cached!.lastModified!;
     }
-    final response = await _getWithBackoff(
-      'series/' + id + '/',
-      headers: headers,
-    );
+    final response = await _getWithBackoff('series/$id/', headers: headers);
     if (response.statusCode == 304) return cached?.record;
     final body = response.body;
     if (body is! Map<String, dynamic>) {
@@ -381,7 +377,7 @@ class OpenLibraryEditionProvider implements ExternalMetadataProvider {
       path,
       query: query,
       headers: {
-        'User-Agent': 'ComicShelf/1.0 (' + contactEmail.trim() + ')',
+        'User-Agent': 'ComicShelf/1.0 (${contactEmail.trim()})',
         'Accept': 'application/json',
       },
     );
@@ -425,7 +421,7 @@ class OpenLibraryEditionProvider implements ExternalMetadataProvider {
 
     final candidates = <ExternalMetadataCandidate>[];
     for (final editionId in editionIds) {
-      final detail = await _getRateLimited('books/' + editionId + '.json');
+      final detail = await _getRateLimited('books/$editionId.json');
       final record = detail.body;
       if (record is! Map<String, dynamic>) continue;
       final title = record['title']?.toString().trim();
@@ -444,7 +440,7 @@ class OpenLibraryEditionProvider implements ExternalMetadataProvider {
           externalId: editionId,
           kind: MetadataRecordKind.collectedEdition,
           title: title,
-          sourceUrl: 'https://openlibrary.org/books/' + editionId,
+          sourceUrl: 'https://openlibrary.org/books/$editionId',
           retrievedAt: DateTime.now().toUtc(),
           attribution: 'Open Library',
           apiVersion: 'search-and-edition-json',

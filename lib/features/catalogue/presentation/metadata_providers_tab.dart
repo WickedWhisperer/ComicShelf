@@ -89,7 +89,7 @@ class _MetadataProvidersTabState extends ConsumerState<MetadataProvidersTab> {
     final credentialStore = AndroidSourceCredentialStore();
     final isMetron = providerId == 'metron';
     final key = isMetron ? 'api_token' : 'contact_email';
-    final storeId = 'metadata-' + providerId;
+    final storeId = 'metadata-$providerId';
     final storedCredential = await credentialStore.read(storeId, key);
     if (!mounted) return;
     final controller = TextEditingController(text: storedCredential ?? '');
@@ -164,9 +164,7 @@ class _MetadataProvidersTabState extends ConsumerState<MetadataProvidersTab> {
           ),
           error: (error, stack) => Padding(
             padding: const EdgeInsets.all(16),
-            child: Text(
-              'Could not load provider settings: ' + error.toString(),
-            ),
+            child: Text('Could not load provider settings: $error'),
           ),
           data: (items) => Column(
             children: [
@@ -268,7 +266,7 @@ class _MetadataSearchResults extends ConsumerWidget {
       ),
       error: (error, stack) => Padding(
         padding: const EdgeInsets.all(16),
-        child: Text('Metadata lookup failed: ' + error.toString()),
+        child: Text('Metadata lookup failed: $error'),
       ),
       data: (batch) => Column(
         children: [
@@ -289,8 +287,7 @@ class _MetadataSearchResults extends ConsumerWidget {
                   if (item.displayNumber != null) '#' + item.displayNumber!,
                   if (item.isbn != null) 'ISBN ' + item.isbn!,
                   if (item.publicationDate != null) item.publicationDate!,
-                  if (item.pageCount != null)
-                    item.pageCount.toString() + ' pages',
+                  if (item.pageCount != null) '${item.pageCount} pages',
                   if (item.licenseId != null) item.licenseId!,
                 ].join(' · '),
               ),
@@ -300,27 +297,7 @@ class _MetadataSearchResults extends ConsumerWidget {
                 builder: (dialogContext) => AlertDialog(
                   title: Text(item.title),
                   content: SelectableText(
-                    'Provider: ' +
-                        item.providerId +
-                        '\nExternal ID: ' +
-                        item.externalId +
-                        '\nSource: ' +
-                        item.sourceUrl +
-                        '\nLicense: ' +
-                        (item.licenseId ?? 'Not specified') +
-                        '\nAttribution: ' +
-                        (item.attribution ?? item.providerId) +
-                        '\nRetrieved: ' +
-                        item.retrievedAt.toIso8601String() +
-                        '\nAPI/mapping: ' +
-                        (item.apiVersion ?? 'unspecified') +
-                        ' / ' +
-                        (item.mappingVersion ?? 'unspecified') +
-                        '\nPublication date: ' +
-                        (item.publicationDate ?? 'Not supplied') +
-                        '\nPage count: ' +
-                        (item.pageCount?.toString() ?? 'Not supplied') +
-                        '\nArtwork: ' +
+                    '${'Provider: ' + item.providerId + '\nExternal ID: ' + item.externalId + '\nSource: ' + item.sourceUrl + '\nLicense: ' + (item.licenseId ?? 'Not specified') + '\nAttribution: ' + (item.attribution ?? item.providerId) + '\nRetrieved: ' + item.retrievedAt.toIso8601String() + '\nAPI/mapping: ' + (item.apiVersion ?? 'unspecified') + ' / ' + (item.mappingVersion ?? 'unspecified') + '\nPublication date: ' + (item.publicationDate ?? 'Not supplied')}\nPage count: ${item.pageCount?.toString() ?? 'Not supplied'}\nArtwork: ' +
                         (item.artworkProvenance == null
                             ? 'No external artwork supplied; use a local archive cover or separately licensed image.'
                             : item.artworkProvenance!.source) +
@@ -411,7 +388,7 @@ Future<void> _queueMetadataCandidate(
         provider: related.key,
         externalId: related.value,
         canonicalUrl: related.key == 'gcd'
-            ? 'https://www.comics.org/series/' + related.value + '/'
+            ? 'https://www.comics.org/series/${related.value}/'
             : candidate.sourceUrl,
       );
     } catch (error) {
@@ -424,10 +401,7 @@ Future<void> _queueMetadataCandidate(
   }
   for (final entry in fields.entries) {
     final recordId =
-        'metadata-' +
-        DateTime.now().microsecondsSinceEpoch.toString() +
-        '-' +
-        entry.key;
+        'metadata-${DateTime.now().microsecondsSinceEpoch}-${entry.key}';
     await database.saveMetadataCandidate(
       id: recordId,
       entityType: 'series',
@@ -447,9 +421,7 @@ Future<void> _queueMetadataCandidate(
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Added ' +
-              fields.length.toString() +
-              ' metadata field(s) to review for ' +
+          'Added ${fields.length} metadata field(s) to review for ' +
               selectedSeries.title +
               '.',
         ),
@@ -515,8 +487,7 @@ class _MetadataSeriesPickerDialogState
                   }
                   if (snapshot.hasError) {
                     return Text(
-                      'Could not load local series: ' +
-                          snapshot.error.toString(),
+                      'Could not load local series: ${snapshot.error}',
                     );
                   }
                   final series = snapshot.data ?? const <ComicSeries>[];
@@ -583,8 +554,7 @@ Future<void> _createEditionRecord(
     }
     return;
   }
-  final editionId =
-      'edition-' + DateTime.now().microsecondsSinceEpoch.toString();
+  final editionId = 'edition-${DateTime.now().microsecondsSinceEpoch}';
   await database.insertEdition(
     ComicEdition(
       id: editionId,
@@ -611,7 +581,7 @@ Future<void> _createEditionRecord(
   ];
   for (final field in provenanceFields) {
     await database.recordMetadataProvenance(
-      id: 'edition-provenance-' + editionId + '-' + field,
+      id: 'edition-provenance-$editionId-$field',
       entityType: 'edition',
       entityId: editionId,
       fieldName: field,
@@ -626,7 +596,7 @@ Future<void> _createEditionRecord(
   }
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Added collected edition: ' + candidate.title)),
+      SnackBar(content: Text('Added collected edition: ${candidate.title}')),
     );
   }
 }
@@ -658,7 +628,7 @@ Future<void> _linkProviderIdentifier(
     return;
   }
   await database.addExternalIdentifier(
-    id: 'external-' + provider + '-' + externalId,
+    id: 'external-$provider-$externalId',
     entityType: entityType,
     entityId: entityId,
     provider: provider,
