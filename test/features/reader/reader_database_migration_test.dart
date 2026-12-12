@@ -81,7 +81,7 @@ void main() {
         final progress = await database
             .customSelect(
               'SELECT current_page_index, updated_at '
-              'FROM comic_reader_progress WHERE comic_id = 'comic-1',
+              "FROM comic_reader_progress WHERE comic_id = 'comic-1'",
             )
             .getSingle();
         expect(progress.data['current_page_index'], 7);
