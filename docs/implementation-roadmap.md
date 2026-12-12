@@ -337,7 +337,7 @@ The UI keeps Mihon/Komikku's separation between local library, browse/search and
 **Branch:** `feat/optional-sync`  
 **Base:** `feat/android-source-runtime` (PR 10 merged)  
 **Milestone:** 7  
-**Status:** Local outbox, conflict foundation, Supabase event-store schema, email-auth UI/client and account-link preview are implemented. Strict version-1 typed payload codecs and codec tests now cover nine personal-data entity types. Dependency-aware transactional appliers, authenticated event transport and backup/restore remain in progress.  
+**Status:** Local outbox, conflict foundation, Supabase event-store schema, email-auth UI/client and account-link preview are implemented. Strict version-1 typed payload codecs cover nine personal-data entity types. A first dependency-aware transactional applier now applies eight entity upsert types plus typed deletes, with idempotent receipts, per-entity clocks, manual read-state precedence and bookmark fingerprint resolution. Reading-list-item upserts remain deferred until list-revision metadata is added. Authenticated event transport and backup/restore remain in progress.  
 **Implementation record:**
 - Added schema v11 local installation identity, immutable sync outbox and per-user/device pull checkpoints, with an additive v10→v11 migration.
 - Added versioned JSON sync event contracts and persistent UUIDv4 device identity.
@@ -350,12 +350,17 @@ The UI keeps Mihon/Komikku's separation between local library, browse/search and
 - Added auth client tests for password grant, confirmation-required signup, refresh-token rotation, revoked refresh tokens, retryable network failures and sanitized errors.
 - Added an authenticated first-link preview: local syncable entity counts are read from Drift, and the signed-in user's append-only cloud event count is fetched with PostgREST exact-count semantics. The UI offers upload-and-merge, download-cloud and keep-separate choices; the selected preference is stored per account in local preferences.
 - The preview explicitly labels the cloud total as an event count, not a distinct-record count. No transfer begins when the preference is saved; the server currently has no materialized per-entity projection, and typed event application/transport are still pending.
-- Added strict version-1 typed payload models/codecs for library categories and membership, series/issue tracking state, read sessions, reading lists/items and comic bookmarks. The registry enforces exact field allowlists, known enum values, numeric bounds, schema-version/entity allowlists and empty delete payloads; bookmark identity is a content SHA-256 fingerprint, not a local path or comic row ID. Codec round-trip, malformed-field, unsupported-version/entity, delete, range and bookmark-safety tests are included. Remote appliers are not implemented yet.
+- Added strict version-1 typed payload models/codecs for library categories and membership, series/issue tracking state, read sessions, reading lists/items and comic bookmarks. The registry enforces exact field allowlists, known enum values, numeric bounds, schema-version/entity allowlists and empty delete payloads; bookmark identity is a content SHA-256 fingerprint, not a local path or comic row ID. Codec round-trip, malformed-field, unsupported-version/entity, delete, range and bookmark-safety tests are included.
+- Added schema v12 tables for applied-event receipts and per-entity conflict clocks, plus persisted `read_state_is_manual` metadata on issue state.
+- Added transactional remote application for category, library membership, series/issue state, read sessions, reading-list metadata and bookmarks. Duplicate receipts are idempotent; dependency failures roll back and remain retryable; stale events are receipt-only; remote application does not enqueue local outbox events.
+- Bookmark application resolves the SHA-256 fingerprint against a local comic and never transmits or stores local paths/SAF URIs.
+- Reading-list-item upserts intentionally remain deferred because v1 has no list-revision token. Applying reorder events as independent item LWW would violate the protocol's list-revision conflict rule. Item deletes are supported.
+- Added tests for duplicate application, no-echo, missing dependencies, fingerprint-based bookmark deferral, list-item deferral and manual read-state precedence. Full CI is the validation gate for this stacked branch.
 - Supabase migration and RLS tests have passed in the local Supabase CI workflow. Flutter CI passed on the initial sync foundation; the latest auth/UI commits are awaiting their CI run.
   
 **Remaining implementation sequence:**
 1. `feat(sync): add account-link preview and initial merge choice`
-2. `feat(sync): add dependency-aware transactional appliers for typed sync entities`
+2. `feat(sync): complete dependency-aware transactional appliers for typed sync entities, including list-revision conflict handling`
 3. `feat(sync): implement authenticated bounded upload/pull and atomic cursors`
 4. `feat(backup): add database snapshot extraction, file export and transactional restore`
 5. `feat(backup): add optional user-selected cloud destination`
