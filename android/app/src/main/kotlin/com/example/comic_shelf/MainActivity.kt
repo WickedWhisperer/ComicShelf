@@ -19,6 +19,7 @@ class MainActivity : FlutterActivity() {
         const val CHANNEL = "com.comicshelf/storage"
         const val PICK_FILES_REQUEST = 7410
         const val PICK_FOLDER_REQUEST = 7411
+        const val PICK_EXTENSION_APK_REQUEST = 7412
         const val MAX_FOLDER_RESULTS = 2000
         const val MAX_FOLDER_VISITED_DOCUMENTS = 10000
         const val MAX_FOLDER_DEPTH = 16
@@ -38,8 +39,48 @@ class MainActivity : FlutterActivity() {
                     "getBridgeInfo" -> result.success(mapOf(
                         "apiVersion" to ComicSourceBridgeContract.API_VERSION,
                         "platform" to "android",
-                        "nativeExtensionsEnabled" to false
+                        "nativeExtensionsEnabled" to false,
+                        "extensionInspectionEnabled" to true,
+                        "extensionRuntimeMode" to "inspection_only"
                     ))
+                    "pickExtensionApk" -> launchPicker(
+                        Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "application/vnd.android.package-archive"
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        },
+                        PICK_EXTENSION_APK_REQUEST,
+                        result
+                    )
+                    "trustExtensionSigner" -> {
+                        val fingerprint = call.argument<String>("fingerprint")
+                        if (fingerprint.isNullOrBlank()) {
+                            result.error("invalid_arguments", "A signer fingerprint is required.", null)
+                        } else {
+                            try {
+                                ExtensionPackageInspector(this).trustSigner(fingerprint)
+                                result.success(null)
+                            } catch (error: Exception) {
+                                result.error("trust_failed", error.message, null)
+                            }
+                        }
+                    }
+                    "revokeExtensionSigner" -> {
+                        val fingerprint = call.argument<String>("fingerprint")
+                        if (fingerprint.isNullOrBlank()) {
+                            result.error("invalid_arguments", "A signer fingerprint is required.", null)
+                        } else {
+                            try {
+                                ExtensionPackageInspector(this).revokeSigner(fingerprint)
+                                result.success(null)
+                            } catch (error: Exception) {
+                                result.error("revoke_failed", error.message, null)
+                            }
+                        }
+                    }
+                    "listTrustedExtensionSigners" -> result.success(
+                        ExtensionPackageInspector(this).listTrustedSigners()
+                    )
                     "readCredential" -> {
                         if (sourceId.isNullOrBlank() || key.isNullOrBlank()) {
                             result.error("invalid_arguments", "Source and credential key are required.", null)
@@ -135,7 +176,8 @@ class MainActivity : FlutterActivity() {
     @Deprecated("The FlutterActivity result callback is used for the SAF picker.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != PICK_FILES_REQUEST && requestCode != PICK_FOLDER_REQUEST) {
+        if (requestCode != PICK_FILES_REQUEST && requestCode != PICK_FOLDER_REQUEST &&
+            requestCode != PICK_EXTENSION_APK_REQUEST) {
             return
         }
 
@@ -143,7 +185,25 @@ class MainActivity : FlutterActivity() {
         pendingPickerResult = null
 
         if (resultCode != RESULT_OK || data == null) {
-            callback.success(emptyList<Map<String, Any?>>())
+            if (requestCode == PICK_EXTENSION_APK_REQUEST) callback.success(null)
+            else callback.success(emptyList<Map<String, Any?>>())
+            return
+        }
+
+        if (requestCode == PICK_EXTENSION_APK_REQUEST) {
+            val apkUri = data.data
+            if (apkUri == null) {
+                callback.error("invalid_apk", "No APK was selected.", null)
+                return
+            }
+            ioExecutor.execute {
+                try {
+                    val inspected = ExtensionPackageInspector(this).inspect(apkUri)
+                    runOnUiThread { callback.success(inspected) }
+                } catch (error: Exception) {
+                    runOnUiThread { callback.error("apk_inspection_failed", error.message, null) }
+                }
+            }
             return
         }
 
