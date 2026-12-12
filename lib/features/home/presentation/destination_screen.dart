@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
 
 class DestinationScreen extends StatelessWidget {
   const DestinationScreen._({
@@ -47,8 +48,9 @@ class DestinationScreen extends StatelessWidget {
     : this._(
         title: 'More',
         description:
-            'Settings, downloads, reading lists, statistics, backup and '
-            'optional account features will be added in their milestones.',
+            'Settings, downloads, statistics, backup and optional account features '
+            'will be added in later milestones. Your personal reading lists '
+            'and events are available below.',
         icon: Icons.more_horiz,
       );
 
@@ -85,6 +87,14 @@ class DestinationScreen extends StatelessWidget {
                   ),
                   textAlign: TextAlign.center,
                 ),
+                if (title == 'More') ...[
+                  const SizedBox(height: 24),
+                  FilledButton.icon(
+                    onPressed: () => context.push('/reading-lists'),
+                    icon: const Icon(Icons.format_list_numbered),
+                    label: const Text('Reading lists and events'),
+                  ),
+                ],
               ],
             ),
           ),
