@@ -7,7 +7,9 @@ import 'catalogue_inspection_screen.dart';
 import 'catalogue_providers.dart';
 
 class CatalogueScreen extends ConsumerStatefulWidget {
-  const CatalogueScreen({super.key});
+  const CatalogueScreen({super.key, this.showAppBar = true});
+
+  final bool showAppBar;
 
   @override
   ConsumerState<CatalogueScreen> createState() => _CatalogueScreenState();
@@ -405,7 +407,7 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
   Widget build(BuildContext context) {
     final seriesAsync = ref.watch(catalogueSeriesProvider(_query));
     return Scaffold(
-      appBar: AppBar(
+      appBar: showAppBar ? AppBar(
         title: const Text('Comic catalogue'),
         actions: [
           IconButton(
@@ -419,7 +421,7 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
             icon: const Icon(Icons.add),
           ),
         ],
-      ),
+      ) : null,
       body: Column(
         children: [
           Padding(

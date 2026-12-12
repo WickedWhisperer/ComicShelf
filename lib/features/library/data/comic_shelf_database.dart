@@ -13,6 +13,7 @@ import '../domain/library_query.dart';
 import '../domain/local_comic.dart';
 import '../../reader/domain/reader_progress.dart';
 import '../../reader/domain/reader_bookmark.dart';
+import '../../sources/domain/source_record.dart';
 
 class ComicShelfDatabase extends GeneratedDatabase {
   ComicShelfDatabase(super.executor);
