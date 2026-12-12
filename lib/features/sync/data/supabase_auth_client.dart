@@ -325,6 +325,7 @@ class SupabaseAuthClient {
     }
     return count;
   }
+
   Future<void> signOut() async {
     final session = _session;
     try {
