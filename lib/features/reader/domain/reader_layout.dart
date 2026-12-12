@@ -1,0 +1,57 @@
+enum ReaderPresentationMode { singlePage, continuousVertical, doublePage }
+
+class ReaderPageGroup {
+  const ReaderPageGroup(this.pageIndices);
+
+  final List<int> pageIndices;
+
+  bool get isSpread => pageIndices.length == 2;
+}
+
+/// Groups logical page indices for a reader presentation.
+///
+/// Page indices always remain in source-document order. Direction and visual
+/// navigation are presentation concerns and must not rewrite saved progress.
+List<ReaderPageGroup> buildReaderPageGroups({
+  required int pageCount,
+  required ReaderPresentationMode mode,
+  bool coverFirst = true,
+  Set<int> doublePageIndices = const {},
+}) {
+  if (pageCount < 0) {
+    throw ArgumentError.value(pageCount, 'pageCount', 'Must not be negative.');
+  }
+
+  if (mode != ReaderPresentationMode.doublePage) {
+    return List.unmodifiable([
+      for (var index = 0; index < pageCount; index++)
+        ReaderPageGroup(List.unmodifiable([index])),
+    ]);
+  }
+
+  final groups = <ReaderPageGroup>[];
+  var index = 0;
+
+  while (index < pageCount) {
+    final isCover = coverFirst && index == 0;
+    final isDoublePage = doublePageIndices.contains(index);
+
+    if (isCover || isDoublePage || index == pageCount - 1) {
+      groups.add(ReaderPageGroup(List.unmodifiable([index])));
+      index++;
+      continue;
+    }
+
+    final nextIsDoublePage = doublePageIndices.contains(index + 1);
+    if (nextIsDoublePage) {
+      groups.add(ReaderPageGroup(List.unmodifiable([index])));
+      index++;
+      continue;
+    }
+
+    groups.add(ReaderPageGroup(List.unmodifiable([index, index + 1])));
+    index += 2;
+  }
+
+  return List.unmodifiable(groups);
+}
