@@ -39,7 +39,7 @@ Client timestamps are useful conflict evidence but are not trusted as server aut
 
 The first backend migration creates per-user device records and an append-only event table. RLS is enabled on both tables. Authenticated users can read only their own events and append events only for a device they own. Clients cannot update or delete accepted events. The Flutter app uses only the publishable key and the current user's JWT; service-role credentials never ship in the APK.
 
-The migration is in `supabase/migrations`. Run it against a disposable Supabase project or local Supabase stack before enabling cloud sync.
+The migration is in `supabase/migrations`; the local stack is configured in `supabase/config.toml`, and two-user RLS checks are in `supabase/tests/sync_rls_test.sql`. Run `supabase start`, `supabase db reset`, then `supabase test db` against the disposable local stack before enabling cloud sync. Do not link or push this migration to a hosted project until its owner has reviewed the schema and RLS policies.
 
 ## ComicVault backup container
 
