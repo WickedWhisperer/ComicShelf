@@ -115,9 +115,9 @@ void main() {
           'metadata_field_provenance',
           'local_file_link',
         };
-        final tables = await database.customSelect(
-          "SELECT name FROM sqlite_master WHERE type = 'table'",
-        ).get();
+        final tables = await database
+            .customSelect("SELECT name FROM sqlite_master WHERE type = 'table'")
+            .get();
         final names = tables.map((row) => row.data['name']).toSet();
         expect(names, containsAll(expectedTables));
       } finally {
