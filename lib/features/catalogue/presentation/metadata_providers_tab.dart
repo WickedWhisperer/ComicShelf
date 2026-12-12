@@ -39,7 +39,10 @@ final metadataLookupProvider =
         return record != null && (record['is_enabled'] as int) == 1;
       }
 
-      final metronToken = await credentials.read('metadata-metron', 'api_token');
+      final metronToken = await credentials.read(
+        'metadata-metron',
+        'api_token',
+      );
       final contactEmail = await credentials.read(
         'metadata-openlibrary',
         'contact_email',
@@ -96,11 +99,15 @@ class _MetadataProvidersTabState extends ConsumerState<MetadataProvidersTab> {
     final saved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(isMetron ? 'Metron API token' : 'Open Library contact email'),
+        title: Text(
+          isMetron ? 'Metron API token' : 'Open Library contact email',
+        ),
         content: TextField(
           controller: controller,
           obscureText: isMetron,
-          keyboardType: isMetron ? TextInputType.text : TextInputType.emailAddress,
+          keyboardType: isMetron
+              ? TextInputType.text
+              : TextInputType.emailAddress,
           decoration: InputDecoration(
             labelText: isMetron ? 'User-generated API token' : 'Contact email',
           ),
@@ -156,7 +163,9 @@ class _MetadataProvidersTabState extends ConsumerState<MetadataProvidersTab> {
           ),
           error: (error, stack) => Padding(
             padding: const EdgeInsets.all(16),
-            child: Text('Could not load provider settings: ' + error.toString()),
+            child: Text(
+              'Could not load provider settings: ' + error.toString(),
+            ),
           ),
           data: (items) => Column(
             children: [
@@ -177,7 +186,9 @@ class _MetadataProvidersTabState extends ConsumerState<MetadataProvidersTab> {
                       Switch(
                         value: (record['is_enabled'] as int) == 1,
                         onChanged: (enabled) async {
-                          final db = await ref.read(comicShelfDatabaseProvider.future);
+                          final db = await ref.read(
+                            comicShelfDatabaseProvider.future,
+                          );
                           await db.setMetadataProviderEnabled(
                             record['id'] as String,
                             enabled,
@@ -219,8 +230,7 @@ class _MetadataProvidersTabState extends ConsumerState<MetadataProvidersTab> {
             ],
           ),
         ),
-        if (_activeQuery != null)
-          _MetadataSearchResults(query: _activeQuery!),
+        if (_activeQuery != null) _MetadataSearchResults(query: _activeQuery!),
       ],
     );
   }
@@ -272,7 +282,8 @@ class _MetadataSearchResults extends ConsumerWidget {
                   if (item.displayNumber != null) '#' + item.displayNumber!,
                   if (item.isbn != null) 'ISBN ' + item.isbn!,
                   if (item.publicationDate != null) item.publicationDate!,
-                  if (item.pageCount != null) item.pageCount.toString() + ' pages',
+                  if (item.pageCount != null)
+                    item.pageCount.toString() + ' pages',
                   if (item.licenseId != null) item.licenseId!,
                 ].join(' · '),
               ),
@@ -282,17 +293,31 @@ class _MetadataSearchResults extends ConsumerWidget {
                 builder: (dialogContext) => AlertDialog(
                   title: Text(item.title),
                   content: SelectableText(
-                    'Provider: ' + item.providerId +
-                    '\nExternal ID: ' + item.externalId +
-                    '\nSource: ' + item.sourceUrl +
-                    '\nLicense: ' + (item.licenseId ?? 'Not specified') +
-                    '\nAttribution: ' + (item.attribution ?? item.providerId) +
-                    '\nRetrieved: ' + item.retrievedAt.toIso8601String() +
-                    '\nAPI/mapping: ' + (item.apiVersion ?? 'unspecified') + ' / ' + (item.mappingVersion ?? 'unspecified') +
-                    '\nPublication date: ' + (item.publicationDate ?? 'Not supplied') +
-                    '\nPage count: ' + (item.pageCount?.toString() ?? 'Not supplied') +
-                    '\nArtwork: ' + (item.artworkProvenance == null ? 'No external artwork supplied; use a local archive cover or separately licensed image.' : item.artworkProvenance!.source) +
-                    '\n\nThis is a lookup candidate only. It has not been imported or assigned a local catalogue ID.',
+                    'Provider: ' +
+                        item.providerId +
+                        '\nExternal ID: ' +
+                        item.externalId +
+                        '\nSource: ' +
+                        item.sourceUrl +
+                        '\nLicense: ' +
+                        (item.licenseId ?? 'Not specified') +
+                        '\nAttribution: ' +
+                        (item.attribution ?? item.providerId) +
+                        '\nRetrieved: ' +
+                        item.retrievedAt.toIso8601String() +
+                        '\nAPI/mapping: ' +
+                        (item.apiVersion ?? 'unspecified') +
+                        ' / ' +
+                        (item.mappingVersion ?? 'unspecified') +
+                        '\nPublication date: ' +
+                        (item.publicationDate ?? 'Not supplied') +
+                        '\nPage count: ' +
+                        (item.pageCount?.toString() ?? 'Not supplied') +
+                        '\nArtwork: ' +
+                        (item.artworkProvenance == null
+                            ? 'No external artwork supplied; use a local archive cover or separately licensed image.'
+                            : item.artworkProvenance!.source) +
+                        '\n\nThis is a lookup candidate only. It has not been imported or assigned a local catalogue ID.',
                   ),
                   actions: [
                     if (item.kind == MetadataRecordKind.collectedEdition)
@@ -329,7 +354,6 @@ class _MetadataSearchResults extends ConsumerWidget {
   }
 }
 
-
 Future<void> _queueMetadataCandidate(
   BuildContext context,
   WidgetRef ref,
@@ -348,9 +372,9 @@ Future<void> _queueMetadataCandidate(
       'volume': candidate.volume!,
     if (candidate.startYear != null)
       'start_year': candidate.startYear.toString(),
-    if (candidate.endYear != null)
-      'end_year': candidate.endYear.toString(),
-    if (candidate.description != null && candidate.description!.trim().isNotEmpty)
+    if (candidate.endYear != null) 'end_year': candidate.endYear.toString(),
+    if (candidate.description != null &&
+        candidate.description!.trim().isNotEmpty)
       'description': candidate.description!,
   };
   final timestamp = candidate.retrievedAt;
@@ -365,14 +389,14 @@ Future<void> _queueMetadataCandidate(
     );
   } catch (error) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
     }
     return;
   }
   for (final entry in fields.entries) {
-    final recordId = 'metadata-' +
+    final recordId =
+        'metadata-' +
         DateTime.now().microsecondsSinceEpoch.toString() +
         '-' +
         entry.key;
@@ -395,8 +419,11 @@ Future<void> _queueMetadataCandidate(
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Added ' + fields.length.toString() +
-              ' metadata field(s) to review for ' + selectedSeries.title + '.',
+          'Added ' +
+              fields.length.toString() +
+              ' metadata field(s) to review for ' +
+              selectedSeries.title +
+              '.',
         ),
       ),
     );
@@ -476,10 +503,13 @@ class _MetadataSeriesPickerDialogState
                       final item = series[index];
                       return ListTile(
                         title: Text(item.title),
-                        subtitle: Text([
-                          if (item.volume != null) 'Vol. ' + item.volume!,
-                          if (item.startYear != null) item.startYear.toString(),
-                        ].join(' · ')),
+                        subtitle: Text(
+                          [
+                            if (item.volume != null) 'Vol. ' + item.volume!,
+                            if (item.startYear != null)
+                              item.startYear.toString(),
+                          ].join(' · '),
+                        ),
                         onTap: () => Navigator.pop(context, item),
                       );
                     },
@@ -500,30 +530,33 @@ class _MetadataSeriesPickerDialogState
   }
 }
 
-
 Future<void> _createEditionRecord(
   BuildContext context,
   WidgetRef ref,
   ExternalMetadataCandidate candidate,
 ) async {
   final database = await ref.read(comicShelfDatabaseProvider.future);
-  final existing = await database.customSelect(
-    'SELECT entity_id FROM external_identifier WHERE provider = ? AND external_id = ?',
-    variables: [
-      Variable.withString(candidate.providerId),
-      Variable.withString(candidate.externalId),
-    ],
-  ).get();
+  final existing = await database
+      .customSelect(
+        'SELECT entity_id FROM external_identifier WHERE provider = ? AND external_id = ?',
+        variables: [
+          Variable.withString(candidate.providerId),
+          Variable.withString(candidate.externalId),
+        ],
+      )
+      .get();
   if (existing.isNotEmpty) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('This Open Library edition is already linked.')),
+        const SnackBar(
+          content: Text('This Open Library edition is already linked.'),
+        ),
       );
     }
     return;
   }
-  final editionId = 'edition-' +
-      DateTime.now().microsecondsSinceEpoch.toString();
+  final editionId =
+      'edition-' + DateTime.now().microsecondsSinceEpoch.toString();
   await database.insertEdition(
     ComicEdition(
       id: editionId,
@@ -550,10 +583,7 @@ Future<void> _createEditionRecord(
   ];
   for (final field in provenanceFields) {
     await database.recordMetadataProvenance(
-      id: 'edition-provenance-' +
-          editionId +
-          '-' +
-          field,
+      id: 'edition-provenance-' + editionId + '-' + field,
       entityType: 'edition',
       entityId: editionId,
       fieldName: field,
@@ -568,9 +598,7 @@ Future<void> _createEditionRecord(
   }
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Added collected edition: ' + candidate.title),
-      ),
+      SnackBar(content: Text('Added collected edition: ' + candidate.title)),
     );
   }
 }
@@ -583,13 +611,15 @@ Future<void> _linkProviderIdentifier(
   required String externalId,
   required String canonicalUrl,
 }) async {
-  final existing = await database.customSelect(
-    'SELECT entity_type, entity_id FROM external_identifier WHERE provider = ? AND external_id = ?',
-    variables: [
-      Variable.withString(provider),
-      Variable.withString(externalId),
-    ],
-  ).get();
+  final existing = await database
+      .customSelect(
+        'SELECT entity_type, entity_id FROM external_identifier WHERE provider = ? AND external_id = ?',
+        variables: [
+          Variable.withString(provider),
+          Variable.withString(externalId),
+        ],
+      )
+      .get();
   if (existing.isNotEmpty) {
     final row = existing.single.data;
     if (row['entity_type'] != entityType || row['entity_id'] != entityId) {

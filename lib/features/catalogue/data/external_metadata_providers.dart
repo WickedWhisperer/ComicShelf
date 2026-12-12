@@ -3,12 +3,11 @@ import 'gcd_metadata_adapter.dart';
 import 'provider_http_client.dart';
 
 class GcdApiProvider implements ExternalMetadataProvider {
-  GcdApiProvider({
-    ProviderHttpClient? client,
-    bool enabled = false,
-  }) : _client = client ??
-           ProviderHttpClient(baseUri: Uri.parse('https://www.comics.org/api/')),
-       _isEnabled = enabled;
+  GcdApiProvider({ProviderHttpClient? client, bool enabled = false})
+    : _client =
+          client ??
+          ProviderHttpClient(baseUri: Uri.parse('https://www.comics.org/api/')),
+      _isEnabled = enabled;
 
   final ProviderHttpClient _client;
   bool _isEnabled;
@@ -35,30 +34,33 @@ class GcdApiProvider implements ExternalMetadataProvider {
     );
     final records = _records(response.body);
     const mapper = GcdMetadataAdapter();
-    return records.map((record) {
-      final mapped = mapper.mapSeries(
-        record,
-        localId: 'candidate-' + DateTime.now().microsecondsSinceEpoch.toString(),
-      );
-      final externalId = mapped.externalId;
-      return ExternalMetadataCandidate(
-        providerId: id,
-        externalId: externalId,
-        kind: MetadataRecordKind.series,
-        title: mapped.series.title,
-        publisher: mapped.publisherName,
-        volume: mapped.series.volume,
-        startYear: mapped.series.startYear,
-        endYear: mapped.series.endYear,
-        sourceUrl: 'https://www.comics.org/series/' + externalId + '/',
-        retrievedAt: DateTime.now().toUtc(),
-        attribution: 'Grand Comics Database (GCD)',
-        apiVersion: 'unversioned-public-api',
-        mappingVersion: mapped.adapterVersion,
-        licenseId: 'CC-BY-SA-4.0',
-        description: mapped.series.description,
-      );
-    }).toList(growable: false);
+    return records
+        .map((record) {
+          final mapped = mapper.mapSeries(
+            record,
+            localId:
+                'candidate-' + DateTime.now().microsecondsSinceEpoch.toString(),
+          );
+          final externalId = mapped.externalId;
+          return ExternalMetadataCandidate(
+            providerId: id,
+            externalId: externalId,
+            kind: MetadataRecordKind.series,
+            title: mapped.series.title,
+            publisher: mapped.publisherName,
+            volume: mapped.series.volume,
+            startYear: mapped.series.startYear,
+            endYear: mapped.series.endYear,
+            sourceUrl: 'https://www.comics.org/series/' + externalId + '/',
+            retrievedAt: DateTime.now().toUtc(),
+            attribution: 'Grand Comics Database (GCD)',
+            apiVersion: 'unversioned-public-api',
+            mappingVersion: mapped.adapterVersion,
+            licenseId: 'CC-BY-SA-4.0',
+            description: mapped.series.description,
+          );
+        })
+        .toList(growable: false);
   }
 
   List<Map<String, dynamic>> _records(Object? body) {
@@ -82,7 +84,8 @@ class MetronApiProvider implements ExternalMetadataProvider {
     required this.apiToken,
     ProviderHttpClient? client,
     bool enabled = false,
-  }) : _client = client ??
+  }) : _client =
+           client ??
            ProviderHttpClient(baseUri: Uri.parse('https://metron.cloud/api/')),
        _isEnabled = enabled;
 
@@ -118,32 +121,35 @@ class MetronApiProvider implements ExternalMetadataProvider {
       },
     );
     final records = _records(response.body);
-    return records.map((record) {
-      final externalId = record['id']?.toString();
-      final title = (record['series'] ?? record['name'])?.toString().trim();
-      if (externalId == null || title == null || title.isEmpty) {
-        throw const FormatException('Metron series record is incomplete.');
-      }
-      final publisher = _named(record['publisher']);
-      final startYear = _integer(record['year_began']);
-      final endYear = _integer(record['year_end']);
-      return ExternalMetadataCandidate(
-        providerId: id,
-        externalId: externalId,
-        kind: MetadataRecordKind.series,
-        title: title,
-        publisher: publisher,
-        volume: record['volume']?.toString(),
-        startYear: startYear,
-        endYear: endYear,
-        sourceUrl: record['resource_url']?.toString() ??
-            'https://metron.cloud/series/' + externalId,
-        retrievedAt: DateTime.now().toUtc(),
-        attribution: 'Metron',
-        apiVersion: 'v1.0',
-        mappingVersion: 'metron-series-v1',
-      );
-    }).toList(growable: false);
+    return records
+        .map((record) {
+          final externalId = record['id']?.toString();
+          final title = (record['series'] ?? record['name'])?.toString().trim();
+          if (externalId == null || title == null || title.isEmpty) {
+            throw const FormatException('Metron series record is incomplete.');
+          }
+          final publisher = _named(record['publisher']);
+          final startYear = _integer(record['year_began']);
+          final endYear = _integer(record['year_end']);
+          return ExternalMetadataCandidate(
+            providerId: id,
+            externalId: externalId,
+            kind: MetadataRecordKind.series,
+            title: title,
+            publisher: publisher,
+            volume: record['volume']?.toString(),
+            startYear: startYear,
+            endYear: endYear,
+            sourceUrl:
+                record['resource_url']?.toString() ??
+                'https://metron.cloud/series/' + externalId,
+            retrievedAt: DateTime.now().toUtc(),
+            attribution: 'Metron',
+            apiVersion: 'v1.0',
+            mappingVersion: 'metron-series-v1',
+          );
+        })
+        .toList(growable: false);
   }
 
   List<Map<String, dynamic>> _records(Object? body) {
@@ -175,7 +181,8 @@ class OpenLibraryEditionProvider implements ExternalMetadataProvider {
     required this.contactEmail,
     ProviderHttpClient? client,
     bool enabled = false,
-  }) : _client = client ??
+  }) : _client =
+           client ??
            ProviderHttpClient(baseUri: Uri.parse('https://openlibrary.org/')),
        _isEnabled = enabled;
 
@@ -267,8 +274,8 @@ class OpenLibraryEditionProvider implements ExternalMetadataProvider {
       final isbn = isbn13 is List && isbn13.isNotEmpty
           ? isbn13.first.toString()
           : isbn10 is List && isbn10.isNotEmpty
-              ? isbn10.first.toString()
-              : null;
+          ? isbn10.first.toString()
+          : null;
       candidates.add(
         ExternalMetadataCandidate(
           providerId: id,

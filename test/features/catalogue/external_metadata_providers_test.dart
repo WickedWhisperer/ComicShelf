@@ -55,10 +55,7 @@ void main() {
       final provider = MetronApiProvider(apiToken: '', enabled: true);
       addTearDown(provider.close);
 
-      await expectLater(
-        provider.search('Batman'),
-        throwsA(isA<StateError>()),
-      );
+      await expectLater(provider.search('Batman'), throwsA(isA<StateError>()));
     });
 
     test('Open Library requires contact email when enabled', () async {
@@ -68,10 +65,7 @@ void main() {
       );
       addTearDown(provider.close);
 
-      await expectLater(
-        provider.search('Batman'),
-        throwsA(isA<StateError>()),
-      );
+      await expectLater(provider.search('Batman'), throwsA(isA<StateError>()));
     });
 
     test('Komga requires an API key', () async {
@@ -81,10 +75,7 @@ void main() {
       );
       addTearDown(connector.close);
 
-      await expectLater(
-        connector.testConnection(),
-        throwsA(isA<StateError>()),
-      );
+      await expectLater(connector.testConnection(), throwsA(isA<StateError>()));
     });
 
     test('Kavita requires an auth key', () async {
@@ -94,10 +85,7 @@ void main() {
       );
       addTearDown(connector.close);
 
-      await expectLater(
-        connector.testConnection(),
-        throwsA(isA<StateError>()),
-      );
+      await expectLater(connector.testConnection(), throwsA(isA<StateError>()));
     });
   });
 }

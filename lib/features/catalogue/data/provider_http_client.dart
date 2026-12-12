@@ -66,13 +66,7 @@ class ProviderHttpClient {
     required Object body,
     Map<String, String> headers = const {},
     Map<String, String> query = const {},
-  }) => request(
-    'POST',
-    path,
-    headers: headers,
-    query: query,
-    body: body,
-  );
+  }) => request('POST', path, headers: headers, query: query, body: body);
 
   Future<ProviderHttpResponse> request(
     String method,
@@ -89,9 +83,9 @@ class ProviderHttpClient {
         path.startsWith('//')) {
       throw const ProviderHttpException('Provider endpoint must be relative.');
     }
-    final resolved = baseUri.resolveUri(relative).replace(
-      queryParameters: query.isEmpty ? null : query,
-    );
+    final resolved = baseUri
+        .resolveUri(relative)
+        .replace(queryParameters: query.isEmpty ? null : query);
     if (resolved.scheme != 'https' ||
         resolved.host.toLowerCase() != baseUri.host.toLowerCase() ||
         resolved.port != baseUri.port) {
@@ -115,9 +109,7 @@ class ProviderHttpClient {
       request.add(utf8.encode(jsonEncode(body)));
     }
 
-    final response = await request.close().timeout(
-      const Duration(seconds: 20),
-    );
+    final response = await request.close().timeout(const Duration(seconds: 20));
     if (response.statusCode >= 300 && response.statusCode < 400) {
       final status = response.statusCode;
       await response.drain<void>();

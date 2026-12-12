@@ -15,7 +15,9 @@ final remoteLibrarySearchProvider =
       key,
     ) async {
       final records = await ref.watch(sourceRecordsProvider.future);
-      final source = records.where((item) => item.id == key.sourceId).firstOrNull;
+      final source = records
+          .where((item) => item.id == key.sourceId)
+          .firstOrNull;
       if (source == null || !source.isEnabled) {
         throw StateError('This remote library is disabled or unavailable.');
       }
@@ -27,8 +29,14 @@ final remoteLibrarySearchProvider =
         'api_key',
       );
       final connector = source.kind == 'remote_komga'
-          ? KomgaConnector(serverUri: Uri.parse(source.baseUri), apiKey: apiKey ?? '')
-          : KavitaConnector(serverUri: Uri.parse(source.baseUri), apiKey: apiKey ?? '');
+          ? KomgaConnector(
+              serverUri: Uri.parse(source.baseUri),
+              apiKey: apiKey ?? '',
+            )
+          : KavitaConnector(
+              serverUri: Uri.parse(source.baseUri),
+              apiKey: apiKey ?? '',
+            );
       try {
         return await connector.search(key.query);
       } finally {
@@ -98,7 +106,9 @@ class _RemoteLibrariesTabState extends ConsumerState<RemoteLibrariesTab> {
                   controller: key,
                   obscureText: true,
                   decoration: InputDecoration(
-                    labelText: kind == 'komga' ? 'Komga API key' : 'Kavita auth key',
+                    labelText: kind == 'komga'
+                        ? 'Komga API key'
+                        : 'Kavita auth key',
                     helperText: 'Encrypted with Android Keystore. Never stored in SQLite.',
                   ),
                 ),
@@ -168,7 +178,8 @@ class _RemoteLibrariesTabState extends ConsumerState<RemoteLibrariesTab> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _removeServer(SourceRecord source) async {
@@ -176,7 +187,11 @@ class _RemoteLibrariesTabState extends ConsumerState<RemoteLibrariesTab> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Remove remote library?'),
-        content: Text('Remove ' + source.name + ' from ComicShelf? This does not delete anything on the server.'),
+        content: Text(
+          'Remove ' +
+              source.name +
+              ' from ComicShelf? This does not delete anything on the server.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -228,11 +243,16 @@ class _RemoteLibrariesTabState extends ConsumerState<RemoteLibrariesTab> {
         Expanded(
           child: records.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, stack) => Center(child: Text('Could not load servers: $error')),
+            error: (error, stack) =>
+                Center(child: Text('Could not load servers: $error')),
             data: (items) {
-              final servers = items.where(
-                (item) => item.kind == 'remote_komga' || item.kind == 'remote_kavita',
-              ).toList();
+              final servers = items
+                  .where(
+                    (item) =>
+                        item.kind == 'remote_komga' ||
+                        item.kind == 'remote_kavita',
+                  )
+                  .toList();
               if (servers.isEmpty) {
                 return const Center(
                   child: Padding(
@@ -263,7 +283,9 @@ class _RemoteLibrariesTabState extends ConsumerState<RemoteLibrariesTab> {
                           title: const Text('Enabled'),
                           value: server.isEnabled,
                           onChanged: (enabled) async {
-                            final db = await ref.read(comicShelfDatabaseProvider.future);
+                            final db = await ref.read(
+                              comicShelfDatabaseProvider.future,
+                            );
                             await db.setSourceEnabled(server.id, enabled);
                             ref.invalidate(sourceRecordsProvider);
                           },

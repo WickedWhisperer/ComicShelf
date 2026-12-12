@@ -1342,9 +1342,11 @@ class ComicShelfDatabase extends GeneratedDatabase {
             Variable.withInt(candidate['retrieved_at'] as int),
             Variable<String>(candidate['license_id'] as String?),
             Variable<String>(candidate['source_url'] as String?),
-            Variable<double>(candidate['confidence'] is num
-                ? (candidate['confidence'] as num).toDouble()
-                : null),
+            Variable<double>(
+              candidate['confidence'] is num
+                  ? (candidate['confidence'] as num).toDouble()
+                  : null,
+            ),
             Variable<String>(null),
             Variable<String>(candidate['api_version'] as String?),
             Variable<String>(candidate['mapping_version'] as String?),
@@ -2469,10 +2471,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
   Future<void> setMetadataProviderEnabled(String id, bool enabled) async {
     await customUpdate(
       'UPDATE metadata_provider_config SET is_enabled = ? WHERE id = ?',
-      variables: [
-        Variable.withInt(enabled ? 1 : 0),
-        Variable.withString(id),
-      ],
+      variables: [Variable.withInt(enabled ? 1 : 0), Variable.withString(id)],
     );
   }
 

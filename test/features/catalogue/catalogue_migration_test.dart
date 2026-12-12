@@ -97,9 +97,19 @@ void main() {
         final candidateColumns = await database
             .customSelect('PRAGMA table_info(metadata_field_candidate)')
             .get();
-        for (final column in ['api_version', 'mapping_version', 'attribution']) {
-          expect(provenanceColumns.map((row) => row.data['name']), contains(column));
-          expect(candidateColumns.map((row) => row.data['name']), contains(column));
+        for (final column in [
+          'api_version',
+          'mapping_version',
+          'attribution',
+        ]) {
+          expect(
+            provenanceColumns.map((row) => row.data['name']),
+            contains(column),
+          );
+          expect(
+            candidateColumns.map((row) => row.data['name']),
+            contains(column),
+          );
         }
         await database.insertSeries(
           const ComicSeries(

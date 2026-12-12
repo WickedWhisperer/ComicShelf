@@ -60,7 +60,9 @@ class KomgaConnector implements RemoteLibraryConnector {
     final response = await _client.postJson(
       'api/v1/series/list',
       body: {
-        'condition': {'anyOf': [null]},
+        'condition': {
+          'anyOf': [null],
+        },
         'fullTextSearch': query.trim(),
       },
       query: {'page': '0', 'size': '20'},
@@ -76,7 +78,9 @@ class KomgaConnector implements RemoteLibraryConnector {
           (item) => RemoteLibraryItem(
             serverId: item['id']?.toString() ?? '',
             title: item['metadata'] is Map<String, dynamic>
-                ? (item['metadata']['title']?.toString() ?? item['name']?.toString() ?? 'Untitled series')
+                ? (item['metadata']['title']?.toString() ??
+                      item['name']?.toString() ??
+                      'Untitled series')
                 : (item['name']?.toString() ?? 'Untitled series'),
             subtitle: item['booksCount'] == null
                 ? null
@@ -141,8 +145,10 @@ class KavitaConnector implements RemoteLibraryConnector {
         .whereType<Map<String, dynamic>>()
         .map(
           (item) => RemoteLibraryItem(
-            serverId: item['seriesId']?.toString() ?? item['id']?.toString() ?? '',
-            title: item['name']?.toString() ??
+            serverId:
+                item['seriesId']?.toString() ?? item['id']?.toString() ?? '',
+            title:
+                item['name']?.toString() ??
                 item['originalName']?.toString() ??
                 'Untitled series',
             subtitle: item['libraryName']?.toString(),
