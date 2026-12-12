@@ -25,7 +25,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('Comic catalogue'), findsOneWidget);
+    expect(find.text('Catalogue'), findsOneWidget);
     expect(find.text('Search your catalogue'), findsOneWidget);
   });
 }
