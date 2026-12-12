@@ -290,7 +290,7 @@ The source engine keeps OPDS/manifest providers portable and separate from local
 **Branch:** feat/metadata-connectors  
 **Base:** feat/android-source-runtime (stacked on PR 9)  
 **Milestone:** 6  
-**Status:** Implementation slice complete; push-triggered CI passed (format, analyze, 87 tests and Android debug APK). A duplicate PR-event run is being retried after transient Maven Central HTTP 429. Live-provider/device validation remains outstanding. PR 9 remains open and must be merged before this stack.
+**Status:** Implementation slice complete; push-triggered CI passed (format, analyze, 87 tests and Android debug APK). A duplicate PR-event run is being retried after transient Maven Central HTTP 429. PR 9 is merged. PR 10 is open and ready for its planned merge; live-provider/device validation remains outstanding.
 
 ### Implementation record
 
@@ -316,7 +316,7 @@ The source engine keeps OPDS/manifest providers portable and separate from local
 - [x] Open Library resolves real edition IDs and enriches collected editions/ISBNs.
 - [x] Artwork rights are shown separately; no GCD, Metron or Open Library cover images are fetched or cached.
 - [x] Initial Komga/Kavita connection and series-search vertical slice is available.
-- [x] Schema v4→v9 migration and provider registry/security tests are included.
+- [x] Schema v4→v10 migration and provider registry/security tests are included.
 - [ ] Capture and verify a real GCD API response fixture. No live response is claimed or fabricated.
 - [ ] Implement complete Komga/Kavita library → collection → series → book browsing, book streaming/page loading, reader integration and compatible read-progress sync.
 - [x] Add bounded Metron pagination, detail hydration, rate-limit backoff/header reporting and conditional detail caching.
@@ -336,7 +336,17 @@ The UI keeps Mihon/Komikku's separation between local library, browse/search and
 
 **Branch:** `feat/optional-sync`  
 **Milestone:** 7  
-**Commits:**
+**Status:** Initial offline-first sync foundation implemented on top of PR 10; end-to-end Supabase auth/transport and backup/restore remain in progress.  
+**Implementation record (initial slice):**
+- Added schema v11 local installation identity, immutable sync outbox and per-user/device pull checkpoints, with an additive v10→v11 migration.
+- Added versioned JSON sync event contracts and persistent UUIDv4 device identity.
+- Added transaction wrapper that commits an eligible local mutation and its outbox event atomically; duplicate event IDs are idempotent.
+- Added bounded pending batches, acknowledgement, retry scheduling and allowlisted failure codes so raw server errors/tokens are not persisted.
+- Added deterministic per-entity conflict policies: manual read state outranks automatic progress; page position has stable timestamp/device/event ordering; concurrent same-base text edits retain a conflict copy.
+- Added a Supabase append-only event-store migration with per-user RLS, device ownership constraints, idempotent event IDs and no client update/delete privilege on accepted events.
+- Added Dart event, outbox, conflict and migration tests. The backend migration still requires execution and RLS verification against a disposable Supabase project.
+  
+**Remaining implementation sequence:**
 1. `feat(sync): define outbox events and per-entity sync cursors`
 2. `feat(auth): add optional Supabase account flow`
 3. `feat(sync): add conflict policy and offline retry`
