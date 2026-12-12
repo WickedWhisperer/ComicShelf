@@ -31,7 +31,7 @@ class IssueMatchInput {
 }
 
 class CatalogueIssueCandidate extends IssueMatchInput {
-  const CatalogueIssueCandidate({
+  CatalogueIssueCandidate({
     required this.issue,
     required this.series,
     this.providerIds = const {},
