@@ -783,7 +783,7 @@ class _ImportCandidateTile extends StatelessWidget {
                 if (candidate.pages.isNotEmpty)
                   Text(
                     '${candidate.pages.length} pages · '
-                    '${_formatFileSize(candidate.fileSize)}',
+                    '${'${candidate.fileSize} bytes'}',
                     style: theme.textTheme.bodySmall,
                   ),
                 if (candidate.duplicate)
@@ -832,8 +832,3 @@ class _LibraryError extends StatelessWidget {
   }
 }
 
-String _formatFileSize(int bytes) {
-  if (bytes < 1024) { return '$bytes B'; }
-  if (bytes < 1024 * 1024) { return '${(bytes / 1024).toStringAsFixed(1)} KB'; }
-  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-}
