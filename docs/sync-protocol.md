@@ -43,7 +43,7 @@ The migration is in `supabase/migrations`. Run it against a disposable Supabase 
 
 ## ComicVault backup container
 
-The version-1 `.comicvault` container is a ZIP archive with a manifest and checksummed JSON sections. Its codec validates the format version, section allowlist, field allowlists, row counts, archive/expanded-size limits, entry paths and SHA-256 checksums before returning an import preview. It stores reading state by comic fingerprint rather than local filesystem path. It deliberately has no section for comic bytes, page images, SAF URIs, source credentials, tokens or APKs. The codec is implemented; database snapshot extraction, user-selected file export and transactional restore/merge preview remain rollout work.
+The version-1 `.comicvault` container follows the `comicvault-backup` manifest contract: format version, creation time, app version, database schema version, included data groups and explicit exclusions. It uses the documented `data/publishers.json`, `data/series.json`, `data/issues.json`, `data/user_library.json`, `data/tracking.json`, `data/read_sessions.json`, `data/bookmarks.json`, `data/lists.json` and `data/settings.json` layout, with optional source repository metadata. Its codec validates the format version, section allowlist, field allowlists, row counts, archive/expanded-size limits, entry paths and SHA-256 checksums before returning an import preview. It stores reading state by comic fingerprint rather than local filesystem path. It deliberately has no section for comic bytes, page images, SAF URIs, source credentials, tokens or APKs. The codec is implemented; database snapshot extraction, user-selected file export and transactional restore/merge preview remain rollout work.
 
 ## Remaining rollout gates
 
