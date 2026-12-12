@@ -337,8 +337,8 @@ The UI keeps Mihon/Komikku's separation between local library, browse/search and
 **Branch:** `feat/optional-sync`  
 **Base:** `feat/android-source-runtime` (PR 10 merged)  
 **Milestone:** 7  
-**Status:** Initial offline-first sync foundation implemented on top of PR 10; end-to-end Supabase auth/transport and backup/restore remain in progress.  
-**Implementation record (initial slice):**
+**Status:** Local outbox, conflict foundation, Supabase event-store schema and initial email-auth UI/client are implemented. Authenticated event transport, account linking and backup/restore remain in progress.  
+**Implementation record:**
 - Added schema v11 local installation identity, immutable sync outbox and per-user/device pull checkpoints, with an additive v10→v11 migration.
 - Added versioned JSON sync event contracts and persistent UUIDv4 device identity.
 - Added transaction wrapper that commits an eligible local mutation and its outbox event atomically; duplicate event IDs are idempotent.
@@ -346,15 +346,17 @@ The UI keeps Mihon/Komikku's separation between local library, browse/search and
 - Added deterministic per-entity conflict policies: manual read state outranks automatic progress; page position has stable timestamp/device/event ordering; concurrent same-base text edits retain a conflict copy.
 - Added a Supabase append-only event-store migration with per-user RLS, device ownership constraints, idempotent event IDs and no client update/delete privilege on accepted events.
 - Added a versioned `.comicvault` ZIP codec using the specified `comicvault-backup` manifest fields, database schema version, include/exclude groups, data-file layout and per-file SHA-256 checksums. Strict section/field allowlists, safe source-repository URLs and archive/expanded-size/path validation are enforced. Database snapshot extraction, export UI and transactional merge/replace restore remain outstanding.
-- Added Dart event, outbox, conflict and migration tests. The backend migration still requires execution and RLS verification against a disposable Supabase project.
+- Added optional Supabase email/password authentication using build-time `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` values. Refresh tokens use the existing Android Keystore-backed credential bridge; access tokens remain in memory. The More destination links to the account screen, which clearly distinguishes authentication from active sync.
+- Added auth client tests for password grant, confirmation-required signup, refresh-token rotation, revoked refresh tokens, retryable network failures and sanitized errors.
+- Supabase migration and RLS tests have passed in the local Supabase CI workflow. Flutter CI passed on the initial sync foundation; the latest auth/UI commits are awaiting their CI run.
   
 **Remaining implementation sequence:**
-1. `feat(sync): define outbox events and per-entity sync cursors`
-2. `feat(auth): add optional Supabase account flow`
-3. `feat(sync): add conflict policy and offline retry`
-4. `feat(backup): add versioned local export and restore`
+1. `feat(sync): add account-link preview and initial merge choice`
+2. `feat(sync): add typed event codecs for supported entities`
+3. `feat(sync): implement authenticated bounded upload/pull and atomic cursors`
+4. `feat(backup): add database snapshot extraction, file export and transactional restore`
 5. `feat(backup): add optional user-selected cloud destination`
-6. `test(sync): cover offline queue, conflict and migration recovery`
+6. `test(sync): verify offline retry and two-device conflict recovery`
 
 Acceptance:
 - App remains fully usable logged out.
