@@ -9,6 +9,7 @@ import '../domain/library_category.dart';
 import '../domain/library_query.dart';
 import '../domain/local_comic.dart';
 import '../../reader/domain/reader_progress.dart';
+import '../../reader/domain/reader_bookmark.dart';
 
 class ComicShelfDatabase extends GeneratedDatabase {
   ComicShelfDatabase(super.executor);
@@ -20,7 +21,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
@@ -172,6 +173,34 @@ class ComicShelfDatabase extends GeneratedDatabase {
                 updated_at INTEGER NOT NULL
               )
             ''');
+      await customStatement('''
+              CREATE TABLE comic_reader_bookmarks (
+                id TEXT PRIMARY KEY NOT NULL,
+                comic_id TEXT NOT NULL REFERENCES local_comics(id) ON DELETE CASCADE,
+                page_index INTEGER NOT NULL,
+                label TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                UNIQUE(comic_id, page_index)
+              )
+            ''');
+      await customStatement(
+        'CREATE INDEX comic_reader_bookmarks_comic ON comic_reader_bookmarks(comic_id, page_index)',
+      );
+      }
+      if (from < 4) {
+      await customStatement('''
+              CREATE TABLE comic_reader_bookmarks (
+                id TEXT PRIMARY KEY NOT NULL,
+                comic_id TEXT NOT NULL REFERENCES local_comics(id) ON DELETE CASCADE,
+                page_index INTEGER NOT NULL,
+                label TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                UNIQUE(comic_id, page_index)
+              )
+            ''');
+      await customStatement(
+        'CREATE INDEX comic_reader_bookmarks_comic ON comic_reader_bookmarks(comic_id, page_index)',
+      );
       }
     },
     beforeOpen: (details) async {
@@ -622,6 +651,47 @@ class ComicShelfDatabase extends GeneratedDatabase {
         Variable.withInt(DateTime.now().millisecondsSinceEpoch),
       ],
     );
+  }
+
+
+  Future<List<ReaderBookmark>> getReaderBookmarks(String comicId) async {
+    final rows = await customSelect(
+      'SELECT id, comic_id, page_index, label, created_at FROM comic_reader_bookmarks WHERE comic_id = ? ORDER BY page_index ASC',
+      variables: [Variable.withString(comicId)],
+    ).get();
+    return rows.map((row) => ReaderBookmark(
+      id: row.data['id'] as String,
+      comicId: row.data['comic_id'] as String,
+      pageIndex: row.data['page_index'] as int,
+      label: row.data['label'] as String,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(row.data['created_at'] as int),
+    )).toList(growable: false);
+  }
+
+  Future<void> addReaderBookmark({
+    required String id,
+    required String comicId,
+    required int pageIndex,
+    required String label,
+  }) async {
+    await customInsert(
+      '''
+        INSERT INTO comic_reader_bookmarks (id, comic_id, page_index, label, created_at)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(comic_id, page_index) DO UPDATE SET label = excluded.label
+      ''',
+      variables: [
+        Variable.withString(id),
+        Variable.withString(comicId),
+        Variable.withInt(pageIndex),
+        Variable.withString(label.trim().isEmpty ? 'Page ${pageIndex + 1}' : label.trim()),
+        Variable.withInt(DateTime.now().millisecondsSinceEpoch),
+      ],
+    );
+  }
+
+  Future<void> deleteReaderBookmark(String id) async {
+    await customStatement('DELETE FROM comic_reader_bookmarks WHERE id = ?', [id]);
   }
 
   Future<void> updateComicSourceUri(String comicId, String sourceUri) async {
