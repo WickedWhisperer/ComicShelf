@@ -23,7 +23,8 @@ class SupabaseAuthConfig {
   }
 
   static bool _isAllowedBaseUri(Uri uri) {
-    final localHost = uri.host == 'localhost' ||
+    final localHost =
+        uri.host == 'localhost' ||
         uri.host == '127.0.0.1' ||
         uri.host == '10.0.2.2';
     return uri.hasAuthority &&
@@ -133,16 +134,14 @@ class IoSupabaseAuthTransport implements SupabaseAuthTransport {
     required Map<String, String> headers,
     required String body,
   }) async {
-    final request = await _client.postUrl(uri).timeout(
-      const Duration(seconds: 20),
-    );
+    final request = await _client
+        .postUrl(uri)
+        .timeout(const Duration(seconds: 20));
     headers.forEach(request.headers.set);
     request.followRedirects = false;
     request.headers.contentType = ContentType.json;
     request.write(body);
-    final response = await request.close().timeout(
-      const Duration(seconds: 20),
-    );
+    final response = await request.close().timeout(const Duration(seconds: 20));
     if (response.contentLength > 1024 * 1024) {
       await response.drain<void>();
       throw const FormatException('Authentication response is too large.');
@@ -165,14 +164,12 @@ class IoSupabaseAuthTransport implements SupabaseAuthTransport {
     Uri uri, {
     required Map<String, String> headers,
   }) async {
-    final request = await _client.getUrl(uri).timeout(
-      const Duration(seconds: 20),
-    );
+    final request = await _client
+        .getUrl(uri)
+        .timeout(const Duration(seconds: 20));
     headers.forEach(request.headers.set);
     request.followRedirects = false;
-    final response = await request.close().timeout(
-      const Duration(seconds: 20),
-    );
+    final response = await request.close().timeout(const Duration(seconds: 20));
     if (response.contentLength > 1024 * 1024) {
       await response.drain<void>();
       throw const FormatException('Sync preview response is too large.');
@@ -217,7 +214,7 @@ class SupabaseAuthClient {
   Uri _restEndpoint(String path, {Map<String, String>? queryParameters}) {
     final basePath = config.baseUrl.path.replaceFirst(RegExp(r'/+$'), '');
     return config.baseUrl.replace(
-      path: '${basePath}/rest/v1/${path}',
+      path: '$basePath/rest/v1/$path',
       queryParameters: queryParameters,
       fragment: null,
     );
@@ -229,7 +226,7 @@ class SupabaseAuthClient {
     final query = separator < 0 ? null : path.substring(separator + 1);
     final basePath = config.baseUrl.path.replaceFirst(RegExp(r'/+$'), '');
     return config.baseUrl.replace(
-      path: '${basePath}/auth/v1/${endpointPath}',
+      path: '$basePath/auth/v1/$endpointPath',
       query: query,
       fragment: null,
     );
@@ -250,10 +247,10 @@ class SupabaseAuthClient {
     required String email,
     required String password,
   }) async {
-    final json = await _request(
-      'token?grant_type=password',
-      {'email': email.trim(), 'password': password},
-    );
+    final json = await _request('token?grant_type=password', {
+      'email': email.trim(),
+      'password': password,
+    });
     final session = await _acceptResponse(json);
     if (session == null) {
       throw const SupabaseAuthException(401, 'session_missing');
@@ -265,11 +262,10 @@ class SupabaseAuthClient {
     final refreshToken = await tokenStore.read();
     if (refreshToken == null || refreshToken.isEmpty) return null;
     try {
-      final json = await _request(
-        'token?grant_type=refresh_token',
-        {'refresh_token': refreshToken},
-      );
-      return _acceptResponse(json);
+      final json = await _request('token?grant_type=refresh_token', {
+        'refresh_token': refreshToken,
+      });
+      return await _acceptResponse(json);
     } on SupabaseAuthException catch (error) {
       if (error.statusCode == 400 || error.statusCode == 401) {
         await tokenStore.clear();
@@ -421,8 +417,7 @@ class SupabaseAuthClient {
       final json = jsonDecode(body);
       if (json is Map) {
         final raw = json['error_code'] ?? json['code'];
-        if (raw is String &&
-            RegExp(r'^[a-zA-Z0-9_.-]{1,64}$').hasMatch(raw)) {
+        if (raw is String && RegExp(r'^[a-zA-Z0-9_.-]{1,64}$').hasMatch(raw)) {
           return raw;
         }
       }
