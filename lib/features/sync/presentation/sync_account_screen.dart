@@ -25,8 +25,7 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
   String? _error;
   String? _linkError;
   SyncAccountLinkPreview? _linkPreview;
-  SyncAccountLinkChoice _linkChoice =
-      SyncAccountLinkChoice.uploadLocalAndMerge;
+  SyncAccountLinkChoice _linkChoice = SyncAccountLinkChoice.uploadLocalAndMerge;
   bool _isLoadingLinkPreview = false;
   bool _isSavingLinkChoice = false;
 
@@ -36,7 +35,7 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
     _config = SupabaseAuthConfig.fromEnvironment();
     if (_config != null) {
       _client = SupabaseAuthClient(
-        config: _config!,
+        config: _config,
         tokenStore: AndroidSyncRefreshTokenStore(),
       );
       _restoreSession();
@@ -82,10 +81,7 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
 
     try {
       if (_isSignUp) {
-        final session = await _client!.signUp(
-          email: email,
-          password: password,
-        );
+        final session = await _client!.signUp(email: email, password: password);
         if (!mounted) return;
         setState(() {
           _session = session;
@@ -95,10 +91,7 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
         });
         if (session != null) await _loadAccountLinkPreview();
       } else {
-        final session = await _client!.signIn(
-          email: email,
-          password: password,
-        );
+        final session = await _client!.signIn(email: email, password: password);
         if (!mounted) return;
         setState(() {
           _session = session;
@@ -146,14 +139,12 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
       if (!mounted) return;
       setState(() {
         _linkPreview = preview;
-        _linkChoice =
-            savedChoice ?? SyncAccountLinkChoice.uploadLocalAndMerge;
+        _linkChoice = savedChoice ?? SyncAccountLinkChoice.uploadLocalAndMerge;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _linkError =
-            'Could not load the account preview. Check your connection and retry.';
+        _linkError = 'Could not load the account preview. Check your connection and retry.';
       });
     } finally {
       await database?.close();
@@ -177,8 +168,7 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
       ).saveChoice(userId: session.userId, choice: _linkChoice);
       if (!mounted) return;
       setState(() {
-        _message =
-            'First-sync preference saved on this device. No data has been uploaded or downloaded.';
+        _message = 'First-sync preference saved on this device. No data has been uploaded or downloaded.';
       });
     } catch (_) {
       if (!mounted) return;
@@ -207,8 +197,7 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error =
-            'Sign-out could not reach the service. Local credentials were cleared.';
+        _error = 'Sign-out could not reach the service. Local credentials were cleared.';
         _session = null;
       });
     } finally {
@@ -232,10 +221,7 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text(
-            'Optional account',
-            style: theme.textTheme.headlineSmall,
-          ),
+          Text('Optional account', style: theme.textTheme.headlineSmall),
           const SizedBox(height: 8),
           const Text(
             'An account is optional. Your library and reading progress stay '
@@ -282,17 +268,11 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
           ],
           if (_message != null) ...[
             const SizedBox(height: 16),
-            Text(
-              _message!,
-              style: TextStyle(color: theme.colorScheme.primary),
-            ),
+            Text(_message!, style: TextStyle(color: theme.colorScheme.primary)),
           ],
           if (_error != null) ...[
             const SizedBox(height: 16),
-            Text(
-              _error!,
-              style: TextStyle(color: theme.colorScheme.error),
-            ),
+            Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
           ],
         ],
       ),
@@ -556,16 +536,15 @@ class _AccountLinkPanel extends StatelessWidget {
   }
 
   String _formatCountLabel(String key) => switch (key) {
-      'librarySeries' => 'Series',
-      'libraryIssues' => 'Issues',
-      'seriesStates' => 'Series states',
-      'issueStates' => 'Issue states',
-      'readSessions' => 'Read sessions',
-      'bookmarks' => 'Bookmarks',
-      'readingLists' => 'Lists',
-      'readingListItems' => 'List entries',
-      'categories' => 'Categories',
-      _ => key,
-    };
+    'librarySeries' => 'Series',
+    'libraryIssues' => 'Issues',
+    'seriesStates' => 'Series states',
+    'issueStates' => 'Issue states',
+    'readSessions' => 'Read sessions',
+    'bookmarks' => 'Bookmarks',
+    'readingLists' => 'Lists',
+    'readingListItems' => 'List entries',
+    'categories' => 'Categories',
+    _ => key,
+  };
 }
-
