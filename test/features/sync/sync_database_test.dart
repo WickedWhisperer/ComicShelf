@@ -123,23 +123,45 @@ void main() {
     },
   );
 
-  test('mutation and outbox event roll back together on failure', () async {
-    await expectLater(
-      database.commitWithSyncEvent<void>(
-        event: event(),
-        mutation: () async {
-          await database.customInsert(
-            "INSERT INTO sync_outbox (event_id, device_id, entity_type, "
-            "entity_id, operation, payload_json, created_at, schema_version, "
-            "next_attempt_at) VALUES ('mutation-side-effect', 'device-1', "
-            "'bookmark', 'bookmark-1', 'upsert', '{}', 1, 1, 1)",
-          );
-          throw StateError('simulate local mutation failure');
-        },
-      ),
-      throwsStateError,
+  test('local mutation rolls back when its outbox event cannot be queued', () async {
+    final invalidEvent = SyncEvent(
+      eventId: 'not-a-uuid',
+      deviceId: '22222222-2222-4222-8222-222222222222',
+      entityType: 'bookmark',
+      entityId: 'bookmark-1',
+      operation: SyncOperation.upsert,
+      payload: const {'pageIndex': 4},
+      createdAt: DateTime.utc(2026, 12, 12),
+      schemaVersion: 1,
     );
 
+    await expectLater(
+      database.commitWithSyncEvent<void>(
+        event: invalidEvent,
+        mutation: () async {
+          await database.customInsert(
+            'INSERT INTO sync_checkpoint '
+            '(user_id, device_id, last_pulled_cursor, last_success_at) '
+            'VALUES (?, ?, ?, ?)',
+            variables: [
+              Variable.withString('user-rollback'),
+              Variable.withString('22222222-2222-4222-8222-222222222222'),
+              Variable.withInt(9),
+              const Variable<int>(null),
+            ],
+          );
+        },
+      ),
+      throwsArgumentError,
+    );
+
+    expect(
+      await database.getSyncCheckpoint(
+        userId: 'user-rollback',
+        deviceId: '22222222-2222-4222-8222-222222222222',
+      ),
+      isNull,
+    );
     expect(
       await database.getPendingSyncEvents(now: DateTime.utc(2026, 12, 13)),
       isEmpty,
