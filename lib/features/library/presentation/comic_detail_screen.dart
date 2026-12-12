@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/local_comic.dart';
@@ -111,6 +112,11 @@ class ComicDetailScreen extends ConsumerWidget {
                 const SizedBox(height: 12),
                 Text(item.effectiveSummary!),
               ],
+              FilledButton.icon(
+                onPressed: () => context.push('/reader/${item.id}'),
+                icon: const Icon(Icons.menu_book_outlined),
+                label: const Text('Read comic'),
+              ),
               const Divider(height: 32),
               Text('Comic metadata', style: theme.textTheme.titleMedium),
               _DetailRow(label: 'Series', value: item.effectiveSeries),

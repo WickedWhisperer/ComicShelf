@@ -8,6 +8,7 @@ import '../domain/comic_import_candidate.dart';
 import '../domain/library_category.dart';
 import '../domain/library_query.dart';
 import '../domain/local_comic.dart';
+import '../../reader/domain/reader_progress.dart';
 
 class ComicShelfDatabase extends GeneratedDatabase {
   ComicShelfDatabase(super.executor);
@@ -19,7 +20,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
@@ -106,6 +107,13 @@ class ComicShelfDatabase extends GeneratedDatabase {
               preference_value TEXT NOT NULL
             )
           ''');
+          await customStatement('''
+            CREATE TABLE comic_reader_progress (
+              comic_id TEXT PRIMARY KEY NOT NULL REFERENCES local_comics(id) ON DELETE CASCADE,
+              current_page_index INTEGER NOT NULL DEFAULT 0,
+              updated_at INTEGER NOT NULL
+            )
+          ''');
         },
         onUpgrade: (migrator, from, to) async {
           if (from < 2) {
@@ -139,6 +147,15 @@ class ComicShelfDatabase extends GeneratedDatabase {
               CREATE TABLE library_preferences (
                 preference_key TEXT PRIMARY KEY NOT NULL,
                 preference_value TEXT NOT NULL
+              )
+            ''');
+          }
+          if (from < 3) {
+            await customStatement('''
+              CREATE TABLE comic_reader_progress (
+                comic_id TEXT PRIMARY KEY NOT NULL REFERENCES local_comics(id) ON DELETE CASCADE,
+                current_page_index INTEGER NOT NULL DEFAULT 0,
+                updated_at INTEGER NOT NULL
               )
             ''');
           }
@@ -486,6 +503,69 @@ class ComicShelfDatabase extends GeneratedDatabase {
         );
       }
     });
+  }
+
+  Future<List<ComicPageIndexEntry>> getComicPages(String comicId) async {
+    final rows = await customSelect(
+      'SELECT * FROM comic_pages WHERE comic_id = ? ORDER BY page_index ASC',
+      variables: [Variable.withString(comicId)],
+    ).get();
+    return rows.map((row) => ComicPageIndexEntry(
+      index: row.data['page_index'] as int,
+      archivePath: row.data['archive_path'] as String,
+      uncompressedSize: row.data['uncompressed_size'] as int,
+      compressedSize: row.data['compressed_size'] as int,
+      crc32: row.data['crc32'] as int,
+      stableKey: row.data['id'] as String,
+      role: row.data['role'] as String?,
+      doublePage: (row.data['double_page'] as int) == 1,
+    )).toList(growable: false);
+  }
+
+  Future<ReaderProgress> getReaderProgress(String comicId) async {
+    final rows = await customSelect(
+      'SELECT current_page_index, updated_at FROM comic_reader_progress WHERE comic_id = ? LIMIT 1',
+      variables: [Variable.withString(comicId)],
+    ).get();
+    if (rows.isEmpty) return ReaderProgress(
+      comicId: comicId,
+      currentPageIndex: 0,
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(0),
+    );
+    return ReaderProgress(
+      comicId: comicId,
+      currentPageIndex: rows.single.data['current_page_index'] as int,
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(rows.single.data['updated_at'] as int),
+    );
+  }
+
+  Future<void> saveReaderProgress({
+    required String comicId,
+    required int currentPageIndex,
+    required int pageCount,
+  }) async {
+    final safeIndex = pageCount <= 0 ? 0 : currentPageIndex.clamp(0, pageCount - 1);
+    await customInsert(
+      '''
+        INSERT INTO comic_reader_progress (comic_id, current_page_index, updated_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT(comic_id) DO UPDATE SET
+          current_page_index = excluded.current_page_index,
+          updated_at = excluded.updated_at
+      ''',
+      variables: [
+        Variable.withString(comicId),
+        Variable.withInt(safeIndex),
+        Variable.withInt(DateTime.now().millisecondsSinceEpoch),
+      ],
+    );
+  }
+
+  Future<void> updateComicSourceUri(String comicId, String sourceUri) async {
+    await customUpdate(
+      'UPDATE local_comics SET source_uri = ? WHERE id = ?',
+      variables: [Variable.withString(sourceUri), Variable.withString(comicId)],
+    );
   }
 
   Future<int> countComics() async {
