@@ -2495,171 +2495,276 @@ class ComicShelfDatabase extends GeneratedDatabase {
         PRIMARY KEY(entity_type, entity_id)
       )
     ''');
-    final columns = await customSelect('PRAGMA table_info(user_issue_state)').get();
+    final columns = await customSelect('PRAGMA table_info(user_issue_state)')
+        .get();
     if (!columns.any((row) => row.data['name'] == 'read_state_is_manual')) {
       await customStatement(
         'ALTER TABLE user_issue_state ADD COLUMN read_state_is_manual INTEGER NOT NULL DEFAULT 0',
-      );
-    }
+            Variable.withInt(DateTime.now().toUtc().millisecondsSinceEpoch),
+          ],
+        );
+        return const SyncApplyResult(
+          SyncApplyStatus.applied,
+          reason: 'stale_event_ignored',
+        );
+      }
+      // Item order is list-revision scoped. The v1 item payload has no list
+      // revision, so applying concurrent reorder events as independent LWW
+    final incomingTime = event.createdAt.toUtc().millisecondsSinceEpoch;
+    final currentTime = row.data['created_at'] as int;
+    if (incomingTime != currentTime) return incomingTime < currentTime;
+    final incomingDevice = event.deviceId.compareTo(
+      row.data['device_id'] as String,
+    );
+    if (incomingDevice != 0) return incomingDevice < 0;
+    return event.eventId.compareTo(row.data['event_id'] as String) <= 0;
   }
-
-  Future<void> _createMetadataProviderConfigTable() async {
-    await customStatement('''
-      CREATE TABLE metadata_provider_config (
-        id TEXT PRIMARY KEY NOT NULL,
-        display_name TEXT NOT NULL,
-        is_enabled INTEGER NOT NULL DEFAULT 0,
-        configured_at INTEGER NOT NULL
+        PRIMARY KEY(entity_type, entity_id)
       )
     ''');
-  }
-
-  Future<void> ensureMetadataProviderConfig({
-    required String id,
-    required String displayName,
-  }) async {
-    await customInsert(
-      '''
-        INSERT OR IGNORE INTO metadata_provider_config
-          (id, display_name, is_enabled, configured_at)
-        VALUES (?, ?, 0, ?)
-      ''',
-      variables: [
-        Variable.withString(id),
-        Variable.withString(displayName),
-        Variable.withInt(DateTime.now().millisecondsSinceEpoch),
-      ],
+    final columns = await customSelect('PRAGMA table_info(user_issue_state)')
+        .get();
+    if (!columns.any((row) => row.data['name'] == 'read_state_is_manual')) {
+      await customStatement(
+        'ALTER TABLE user_issue_state ADD COLUMN read_state_is_manual INTEGER NOT NULL DEFAULT 0',
+          'SELECT read_state_is_manual FROM user_issue_state WHERE issue_id = ?',
+          variables: [Variable.withString(issueId)],
+        ).getSingleOrNull();
+        final existingManual =
+            (current?.data['read_state_is_manual'] as int? ?? 0) == 1;
+        values.addAll({
+          'issue_id': issueId,
+          'read_status': json['readStatus'],
+  ) async {
+    final columns = values.keys.toList(growable: false);
+    final placeholders = List.filled(columns.length, '?').join(', ');
+    final updates = columns
+        .where((column) => column != conflictKey)
+        .map((column) => '$column = excluded.$column')
+        .join(', ');
+    final sql =
+        '''
+      INSERT INTO $table (${columns.join(', ')})
+      VALUES ($placeholders)
+      ON CONFLICT($conflictKey) DO UPDATE SET $updates
+    ''';
+    await customStatement(
+      sql,
+      columns.map((column) => values[column]).toList(),
     );
   }
 
-  Future<List<Map<String, Object?>>> getMetadataProviderConfigs() async {
-    final rows = await customSelect(
-      'SELECT id, display_name, is_enabled FROM metadata_provider_config ORDER BY display_name COLLATE NOCASE',
-    ).get();
-    return rows
-        .map((row) => Map<String, Object?>.from(row.data))
-        .toList(growable: false);
-  }
-
-  Future<void> setMetadataProviderEnabled(String id, bool enabled) async {
-    await customUpdate(
-      'UPDATE metadata_provider_config SET is_enabled = ? WHERE id = ?',
-      variables: [Variable.withInt(enabled ? 1 : 0), Variable.withString(id)],
+  int _boolInt(Object? value) => value == true ? 1 : 0;
     );
   }
 
-  Future<String> addSourceRecord({
-    required String id,
-    required String name,
-    required String kind,
-    required String baseUri,
-  }) async {
-    await customInsert(
-      '''
-        INSERT INTO comic_sources (id, name, kind, base_uri, is_enabled, added_at)
-        VALUES (?, ?, ?, ?, 1, ?)
-        ON CONFLICT(kind, base_uri) DO UPDATE SET name = excluded.name, is_enabled = 1
-      ''',
-      variables: [
-        Variable.withString(id),
-        Variable.withString(name.trim()),
-        Variable.withString(kind),
-        Variable.withString(baseUri),
-        Variable.withInt(DateTime.now().millisecondsSinceEpoch),
-      ],
-    );
-    final saved = await customSelect(
-      'SELECT id FROM comic_sources WHERE kind = ? AND base_uri = ? LIMIT 1',
-      variables: [Variable.withString(kind), Variable.withString(baseUri)],
-    ).getSingle();
-    return saved.data['id'] as String;
-  }
+  test(
+    'applies remote categories once without creating local outbox events',
+    () async {
+      final remote = event(
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        type: 'library_category',
+        entityId: 'category-1',
+        payload: const {
+          'name': 'Reading',
+          'position': 0,
+          'isHidden': false,
+          'createdAt': 1797000000000,
+        },
+      );
 
-  Future<List<SourceRecord>> getSourceRecords() async {
-    final rows = await customSelect(
-      'SELECT id, name, kind, base_uri, is_enabled, added_at FROM comic_sources ORDER BY name COLLATE NOCASE',
-    ).get();
-    return rows
-        .map(
-          (row) => SourceRecord(
-            id: row.data['id'] as String,
-            name: row.data['name'] as String,
-            kind: row.data['kind'] as String,
-            baseUri: row.data['base_uri'] as String,
-            isEnabled: (row.data['is_enabled'] as int) == 1,
-            addedAt: DateTime.fromMillisecondsSinceEpoch(
-              row.data['added_at'] as int,
-            ),
-          ),
+      final first = await database.applyRemoteSyncEvent(remote);
+      final duplicate = await database.applyRemoteSyncEvent(remote);
+      final categories = await database
+          .customSelect('SELECT id, name FROM library_categories')
+          .get();
+      final outbox = await database
+          .customSelect('SELECT COUNT(*) AS count FROM sync_outbox')
+          .getSingle();
+
+      expect(first.status, SyncApplyStatus.applied);
+      expect(duplicate.status, SyncApplyStatus.duplicate);
+      expect(categories, hasLength(1));
+      expect(categories.single.data['id'], 'category-1');
+      expect(outbox.data['count'], 0);
+    },
+  );
+
+  test(
+    'missing catalogue dependency fails atomically and remains retryable',
+    () async {
+      final remote = event(
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        type: 'library_series',
+        entityId: 'library-series-1',
+        payload: const {
+          'seriesId': 'series-missing',
+          'categoryId': null,
+          'addedAt': 1797000000000,
+          'sortOrder': 0,
+          'pinned': false,
+        },
+      );
+
+      await expectLater(
+        database.applyRemoteSyncEvent(remote),
+        throwsA(isA<SyncDependencyException>()),
+      );
+      final receipt = await database
+          .customSelect(
+            'SELECT 1 FROM sync_applied_event WHERE event_id = ?',
+            variables: [Variable.withString(remote.eventId)],
+          )
+          .getSingleOrNull();
+
+      expect(receipt, isNull);
+    },
+  );
+
+  test('bookmark waits for matching local content fingerprint', () async {
+    final remote = event(
+      database.applyRemoteSyncEvent(remote),
+      throwsA(isA<SyncDependencyException>()),
+    );
+    final receipt = await database
+        .customSelect(
+          'SELECT 1 FROM sync_applied_event WHERE event_id = ?',
+          variables: [Variable.withString(remote.eventId)],
         )
-        .toList(growable: false);
-  }
+        .getSingleOrNull();
+    expect(receipt, isNull);
+  });
 
-  Future<void> setSourceEnabled(String id, bool enabled) async {
-    await customUpdate(
-      'UPDATE comic_sources SET is_enabled = ? WHERE id = ?',
-      variables: [Variable.withInt(enabled ? 1 : 0), Variable.withString(id)],
-    );
-  }
+  test(
+    'defers reading-list item events until list revision metadata exists',
+    () async {
+      final remote = event(
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        type: 'reading_list_item',
+        entityId: 'list-item-1',
+        payload: const {
+          'readingListId': 'list-1',
+          'issueId': null,
+          'seriesId': null,
+          'seriesTitleSnapshot': 'Batman',
+          'displayNumberSnapshot': '1',
+          'issueTitleSnapshot': null,
+          'role': 'main',
+          'isOptional': false,
+          'sequenceIndex': 0,
+          'notes': null,
+        },
+      );
 
-  Future<void> deleteSourceRecord(String id) async {
-    await customStatement('DELETE FROM comic_sources WHERE id = ?', [id]);
-  }
+      final result = await database.applyRemoteSyncEvent(remote);
+      final receipt = await database
+          .customSelect(
+            'SELECT 1 FROM sync_applied_event WHERE event_id = ?',
+            variables: [Variable.withString(remote.eventId)],
+          )
+          .getSingleOrNull();
 
-  Future<void> saveSourceSearch({
-    required String id,
-    required String sourceId,
-    required String query,
-  }) async {
-    final normalized = query.trim();
-    if (normalized.isEmpty) return;
-    await customInsert(
-      '''
-        INSERT INTO source_saved_searches (id, source_id, query, created_at)
-        VALUES (?, ?, ?, ?)
-        ON CONFLICT(source_id, query) DO UPDATE SET created_at = excluded.created_at
-      ''',
-      variables: [
-        Variable.withString(id),
-        Variable.withString(sourceId),
-        Variable.withString(normalized),
-        Variable.withInt(DateTime.now().millisecondsSinceEpoch),
-      ],
-    );
-  }
+      expect(result.status, SyncApplyStatus.deferred);
+      expect(result.reason, 'reading_list_revision_required');
+      expect(receipt, isNull);
+    },
+  );
 
-  Future<List<SavedSourceSearch>> getSavedSourceSearches() async {
-    final rows = await customSelect('''
-        SELECT saved.id, saved.source_id, saved.query, saved.created_at,
-               source.name AS source_name
-        FROM source_saved_searches saved
-        INNER JOIN comic_sources source ON source.id = saved.source_id
-        ORDER BY saved.created_at DESC
-      ''').get();
-    return rows
-        .map(
-          (row) => SavedSourceSearch(
-            id: row.data['id'] as String,
-            sourceId: row.data['source_id'] as String,
-            sourceName: row.data['source_name'] as String,
-            query: row.data['query'] as String,
-            createdAt: DateTime.fromMillisecondsSinceEpoch(
-              row.data['created_at'] as int,
-            ),
-          ),
-        )
-        .toList(growable: false);
-  }
+  test(
+    'manual read state is not overwritten by later automatic progress',
+    () async {
+      await database.customStatement(
+        "INSERT INTO series (id, title, sort_title, created_at, updated_at) VALUES ('series-1', 'Series', 'Series', 1, 1)",
+      );
+      await database.customStatement(
+        "INSERT INTO issue (id, series_id, display_number, created_at, updated_at) VALUES ('issue-1', 'series-1', '1', 1, 1)",
+      );
 
-  Future<void> deleteSavedSourceSearch(String id) async {
-    await customStatement('DELETE FROM source_saved_searches WHERE id = ?', [
-      id,
-    ]);
-  }
+      final manual = event(
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        type: 'user_issue_state',
+        entityId: 'issue-1',
+        createdAt: DateTime.utc(2026, 12, 12, 1),
+        payload: const {
+          'readStatus': 'read',
+          'currentPage': 20,
+          'progress': 1.0,
+          'readAt': 1797000000000,
+          'rating': null,
+          'notes': null,
+          'ownershipStatus': 'notOwned',
+          'ownedFormat': null,
+          'condition': null,
+          'grade': null,
+          'purchasePriceMinor': null,
+          'purchaseCurrency': null,
+          'purchaseStore': null,
+          'purchaseDate': null,
+          'updatedAt': 1797000000000,
+          'readStateIsManual': true,
+        },
+      );
+      final automatic = event(
+        id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        type: 'user_issue_state',
+        entityId: 'issue-1',
+        createdAt: DateTime.utc(2026, 12, 12, 2),
+        payload: const {
+          'readStatus': 'inProgress',
+          'currentPage': 5,
+          'progress': 0.25,
+          'readAt': null,
+          'rating': null,
+          'notes': 'automatic update',
+          'ownershipStatus': 'notOwned',
+          'ownedFormat': null,
+          'condition': null,
+          'grade': null,
+          'purchasePriceMinor': null,
+          'purchaseCurrency': null,
+          'purchaseStore': null,
+          'purchaseDate': null,
+          'updatedAt': 1797000001000,
+          'readStateIsManual': false,
+        },
+      );
 
-  Future<int> countComics() async {
-    final row = await customSelect('SELECT COUNT(*) AS total FROM local_comics')
-        .getSingle();
-    return row.data['total'] as int;
-  }
+      await database.applyRemoteSyncEvent(manual);
+      await database.applyRemoteSyncEvent(automatic);
+      final state = await database
+          .customSelect(
+            'SELECT read_status, current_page, progress, notes, read_state_is_manual FROM user_issue_state WHERE issue_id = ?',
+            variables: [Variable.withString('issue-1')],
+          )
+          .getSingle();
+
+      expect(state.data['read_status'], 'read');
+      expect(state.data['current_page'], 20);
+      expect(state.data['progress'], 1.0);
+      expect(state.data['notes'], 'automatic update');
+      expect(state.data['read_state_is_manual'], 1);
+    },
+  );
 }
+            .get();
+        expect(tables, hasLength(5));
+
+        final manualStateColumn = await database
+            .customSelect('PRAGMA table_info(user_issue_state)')
+            .get();
+        expect(
+          manualStateColumn.any(
+            (row) => row.data['name'] == 'read_state_is_manual',
+          ),
+          isTrue,
+        );
+
+ FLUTTER_ROOT: /opt/hostedtoolcache/flutter/stable-3.50.3-x64/flutter
+ PUB_CACHE: /home/runner/.pub-cache
+ cupertino_icons 1.0.9 (2.0.0 available)
+ material_color_utilities 0.13.0 (0.13.1 available)
+ test_api 0.7.14 (0.7.16 available)
+ vector_math 2.4.3 (2.4.4 available)
+ error • The name 'isNull' is defined in the libraries 'package:drift/src/runtime/query_builder/query_builder.dart (via package:drift/drift.dart)' and 'package:matcher/src/core_matchers.dart (via package:flutter_test/flutter_test.dart)'. Try using 'as prefix' for one of the import directives, or hiding the name from all but one of the imports • test/features/sync/sync_event_applier_test.dart:98:23 • ambiguous_import
+ error • The name 'isNull' is defined in the libraries 'package:drift/src/runtime/query_builder/query_builder.dart (via package:drift/drift.dart)' and 'package:matcher/src/core_matchers.dart (via package:flutter_test/flutter_test.dart)'. Try using 'as prefix' for one of the import directives, or hiding the name from all but one of the imports • test/features/sync/sync_event_applier_test.dart:125:21 • ambiguous_import
+ error • The name 'isNull' is defined in the libraries 'package:drift/src/runtime/query_builder/query_builder.dart (via package:drift/drift.dart)' and 'package:matcher/src/core_matchers.dart (via package:flutter_test/flutter_test.dart)'. Try using 'as prefix' for one of the import directives, or hiding the name from all but one of the imports • test/features/sync/sync_event_applier_test.dart:159:23 • ambiguous_import
