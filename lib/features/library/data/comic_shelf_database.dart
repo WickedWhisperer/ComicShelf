@@ -454,7 +454,6 @@ class ComicShelfDatabase extends GeneratedDatabase {
     ''');
   }
 
-
   Future<void> _createMetadataCandidateTable() async {
     await customStatement('''
       CREATE TABLE metadata_field_candidate (
@@ -699,7 +698,6 @@ class ComicShelfDatabase extends GeneratedDatabase {
     );
   }
 
-
   Future<void> saveMetadataCandidate({
     required String id,
     required String entityType,
@@ -714,12 +712,25 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }) async {
     const fields = {
       'series': {
-        'title', 'sort_title', 'volume', 'start_year', 'end_year',
-        'description', 'series_type', 'publication_status',
+        'title',
+        'sort_title',
+        'volume',
+        'start_year',
+        'end_year',
+        'description',
+        'series_type',
+        'publication_status',
       },
       'issue': {
-        'display_number', 'title', 'cover_date', 'store_date',
-        'release_date', 'volume', 'barcode', 'description', 'page_count',
+        'display_number',
+        'title',
+        'cover_date',
+        'store_date',
+        'release_date',
+        'volume',
+        'barcode',
+        'description',
+        'page_count',
         'publication_status',
       },
     };
@@ -760,12 +771,25 @@ class ComicShelfDatabase extends GeneratedDatabase {
   ) async {
     const fields = {
       'series': {
-        'title', 'sort_title', 'volume', 'start_year', 'end_year',
-        'description', 'series_type', 'publication_status',
+        'title',
+        'sort_title',
+        'volume',
+        'start_year',
+        'end_year',
+        'description',
+        'series_type',
+        'publication_status',
       },
       'issue': {
-        'display_number', 'title', 'cover_date', 'store_date',
-        'release_date', 'volume', 'barcode', 'description', 'page_count',
+        'display_number',
+        'title',
+        'cover_date',
+        'store_date',
+        'release_date',
+        'volume',
+        'barcode',
+        'description',
+        'page_count',
         'publication_status',
       },
     };
@@ -815,21 +839,38 @@ class ComicShelfDatabase extends GeneratedDatabase {
       if (useCandidate) {
         const fields = {
           'series': {
-            'title', 'sort_title', 'volume', 'start_year', 'end_year',
-            'description', 'series_type', 'publication_status',
+            'title',
+            'sort_title',
+            'volume',
+            'start_year',
+            'end_year',
+            'description',
+            'series_type',
+            'publication_status',
           },
           'issue': {
-            'display_number', 'title', 'cover_date', 'store_date',
-            'release_date', 'volume', 'barcode', 'description', 'page_count',
+            'display_number',
+            'title',
+            'cover_date',
+            'store_date',
+            'release_date',
+            'volume',
+            'barcode',
+            'description',
+            'page_count',
             'publication_status',
           },
         };
         if (!(fields[entityType]?.contains(fieldName) ?? false)) {
-          throw ArgumentError('Unsupported metadata field: $entityType.$fieldName');
+          throw ArgumentError(
+            'Unsupported metadata field: $entityType.$fieldName',
+          );
         }
         final value = candidate['candidate_value'] as String;
-        final numeric = fieldName == 'start_year' ||
-            fieldName == 'end_year' || fieldName == 'page_count';
+        final numeric =
+            fieldName == 'start_year' ||
+            fieldName == 'end_year' ||
+            fieldName == 'page_count';
         final parsed = numeric ? int.tryParse(value) : null;
         if (numeric && parsed == null) {
           throw FormatException('Expected an integer for $fieldName.');

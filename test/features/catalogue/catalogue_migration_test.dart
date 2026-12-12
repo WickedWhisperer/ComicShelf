@@ -33,9 +33,11 @@ void main() {
             .getSingle();
         expect(version.data['user_version'], 6);
 
-        final candidates = await database.customSelect(
-          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'metadata_field_candidate'",
-        ).get();
+        final candidates = await database
+            .customSelect(
+              "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'metadata_field_candidate'",
+            )
+            .get();
         expect(candidates, hasLength(1));
 
         final local = await database

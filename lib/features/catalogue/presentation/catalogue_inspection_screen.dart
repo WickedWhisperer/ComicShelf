@@ -182,10 +182,7 @@ class _CatalogueInspectionScreenState
               text: 'Metadata sources',
               icon: Icon(Icons.fact_check_outlined),
             ),
-            Tab(
-              text: 'Conflicts',
-              icon: Icon(Icons.compare_arrows),
-            ),
+            Tab(text: 'Conflicts', icon: Icon(Icons.compare_arrows)),
           ],
         ),
       ),
@@ -266,7 +263,6 @@ class _CatalogueInspectionScreenState
     );
   }
 
-
   Widget _buildConflicts() {
     return FutureBuilder<List<Map<String, Object?>>>(
       future: ref
@@ -277,7 +273,9 @@ class _CatalogueInspectionScreenState
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return const Center(child: Text('Could not load metadata conflicts.'));
+          return const Center(
+            child: Text('Could not load metadata conflicts.'),
+          );
         }
         final candidates = snapshot.data ?? const <Map<String, Object?>>[];
         if (candidates.isEmpty) {
