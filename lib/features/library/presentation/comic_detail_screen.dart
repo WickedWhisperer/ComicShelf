@@ -168,16 +168,16 @@ class ComicDetailScreen extends ConsumerWidget {
                   'Differs: ${match.mismatches.join(', ')}',
               ].join('\n');
               return ListTile(
-                leading: CircleAvatar(
-                  child: Text(match.score.toString()),
-                ),
+                leading: CircleAvatar(child: Text(match.score.toString())),
                 title: Text('${series.title} #${issue.displayNumber}'),
-                subtitle: Text([
-                  if (run.isNotEmpty) run,
-                  if (issue.title != null) issue.title!,
-                  if (isStrongMatch) 'Strong, unique match candidate',
-                  explanation,
-                ].join('\n')),
+                subtitle: Text(
+                  [
+                    if (run.isNotEmpty) run,
+                    if (issue.title != null) issue.title!,
+                    if (isStrongMatch) 'Strong, unique match candidate',
+                    explanation,
+                  ].join('\n'),
+                ),
                 isThreeLine: true,
                 onTap: () => Navigator.pop(dialogContext, match),
               );

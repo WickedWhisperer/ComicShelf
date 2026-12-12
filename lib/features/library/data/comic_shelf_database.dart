@@ -1016,7 +1016,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
           publisher: data['publisher_name'] as String?,
           imprint: data['imprint_name'] as String?,
           creators: credits
-              .map((credit) => (credit.data['sort_name'] as String).toLowerCase())
+              .map(
+                (credit) => (credit.data['sort_name'] as String).toLowerCase(),
+              )
               .toSet(),
           providerIds: {
             for (final identifier in identifiers)

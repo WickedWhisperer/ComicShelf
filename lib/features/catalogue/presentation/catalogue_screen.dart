@@ -150,7 +150,6 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
     ).showSnackBar(SnackBar(content: Text('${series.title} added to Library')));
   }
 
-
   Future<void> _editIssueDetails(ComicIssue issue) async {
     final database = await ref.read(comicShelfDatabaseProvider.future);
     final current = await database.getIssueTrackingState(issue.id);
@@ -184,15 +183,15 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  decoration: const InputDecoration(
-                    labelText: 'Rating (0–10)',
-                  ),
+                  decoration: const InputDecoration(labelText: 'Rating (0–10)'),
                 ),
                 TextField(
                   controller: notes,
                   minLines: 2,
                   maxLines: 4,
-                  decoration: const InputDecoration(labelText: 'Personal notes'),
+                  decoration: const InputDecoration(
+                    labelText: 'Personal notes',
+                  ),
                 ),
                 TextField(
                   controller: condition,
@@ -245,8 +244,7 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
     if (result == true) {
       final parsedRating = double.tryParse(rating.text.trim());
       final parsedPrice = int.tryParse(price.text.trim());
-      if (parsedRating != null &&
-          (parsedRating < 0 || parsedRating > 10)) {
+      if (parsedRating != null && (parsedRating < 0 || parsedRating > 10)) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Rating must be between 0 and 10.')),
         );
@@ -286,7 +284,6 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
     currency.dispose();
     store.dispose();
   }
-
 
   Future<void> _setSeriesStatus(
     ComicSeries series,
