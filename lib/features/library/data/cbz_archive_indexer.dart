@@ -299,7 +299,8 @@ class ComicArchiveIndexer {
             dimensions.$1 * dimensions.$2 > maximumCoverPixels) {
           return null;
         }
-        return image.WebPDecoder().decode(bytes, frame: 0);
+        final decoder = image.WebPDecoder()..maxPixels = maximumCoverPixels;
+        return decoder.decode(bytes, frame: 0);
       case 'bmp':
         return image.BmpDecoder(maxPixels: maximumCoverPixels).decode(bytes);
     }
