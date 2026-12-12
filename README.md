@@ -24,7 +24,7 @@ flutter test
 flutter run
 ```
 
-The authoritative product requirements and milestone roadmap are maintained in the project-source master `AGENTS.md`. Repository-specific agent rules are in [AGENTS.md](AGENTS.md), and architecture decisions are recorded in [docs/decisions](docs/decisions).
+The complete authoritative product requirements, roadmap and agent instructions are committed in [AGENTS.md](AGENTS.md). Architecture decisions are recorded in [docs/decisions](docs/decisions), and implementation research is in [docs/research](docs/research).
 
 ## Current status
 
