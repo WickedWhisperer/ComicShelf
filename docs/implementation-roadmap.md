@@ -254,21 +254,36 @@ Acceptance:
 
 The source engine keeps OPDS/manifest providers portable and separate from local content. SQLite schema v8 stores source definitions and saved searches. Android Keystore-backed AES-GCM storage isolates per-source bearer credentials. The source bridge reports API version 1 and exposes credential operations only; it does not execute extension APKs. Production APK execution remains gated by PR 9.
 
-## PR 9 — Android APK source runtime (gated)
+## PR 9 — Android APK extension inspection and signer trust prototype (gated)
 
 **Branch:** `feat/android-source-runtime`  
 **Milestone:** 5  
-**Commits:**
-1. `spike(android): prototype extension package metadata and signer inspection`
-2. `feat(android): implement versioned Kotlin source bridge`
-3. `feat(android): add explicit source trust and permission UX`
-4. `feat(android): isolate extension lifecycle and diagnostics`
-5. `test(android): add invalid signature and incompatible ABI fixtures`
+**Status:** Inspection/trust prototype only. Production APK installation and runtime execution remain disabled.
 
-Acceptance:
-- Do not merge production APK execution until threat model, signer trust, compatibility, permission UX, install/uninstall and malicious fixture tests pass.
-- APK extensions are Android-only and are never described as sandboxed.
-- This milestone may ship with portable OPDS/manifest sources only if the APK proof-of-concept is not safe or reliable.
+### Implementation record
+- Added a versioned v2 Android source bridge while preserving the v1 credential operations.
+- Added bounded user-selected APK inspection (100 MB maximum) using Android package metadata APIs.
+- Extracts package identity, version, declared ComicShelf API version, source entry-point metadata, capabilities, language, content warning and SHA-256 signing-certificate fingerprints.
+- Added an explicit per-device signer trust/revoke flow. Trust is shown separately from API compatibility and never silently granted.
+- Added Browse → Extensions UI with signer review, trust revocation and clear inspection-only status.
+- APKs are copied to a temporary cache file for inspection and deleted afterward. They are not installed, loaded, reflected into, or executed.
+- Added bridge contract tests and documented the extension metadata contract and security boundary.
+
+### Deliberate safety gate
+- This PR does **not** enable production APK execution or claim extensions are sandboxed.
+- A signer fingerprint authenticates the package publisher; it does not establish benign behavior.
+- No dynamic class loading, PackageInstaller flow, shared-package install, or extension source registration is enabled.
+- A future runtime implementation requires a separate threat model, reviewed API compatibility and permissions, lifecycle/cancellation design, signer-rotation and downgrade policy, invalid/tampered APK fixtures, malicious-extension review, and physical-device install/uninstall testing.
+- If that gate cannot be satisfied safely, ComicShelf remains on portable OPDS/declarative HTTP sources.
+
+### Acceptance status
+- [x] Inspect user-selected APK metadata without executing code.
+- [x] Display and persist explicit signer trust/revocation on device.
+- [x] Reject unreadable/unsigned APKs and flag missing or incompatible ComicShelf API metadata.
+- [x] Keep Android-only extension controls out of portable source adapters.
+- [ ] Production extension installation and runtime loading — intentionally deferred.
+- [ ] Invalid-signature, signer-rotation, downgrade and malicious-extension integration fixtures.
+- [ ] Physical Android verification of document picker and APK inspection on supported API levels.
 
 ## PR 10 — External catalogue and remote libraries
 
