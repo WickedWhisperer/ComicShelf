@@ -5,6 +5,32 @@ import 'opds_catalog.dart';
 class OpdsParser {
   const OpdsParser();
 
+  Uri parseSearchTemplate(String xml, Uri descriptionUri, String query) {
+    if (xml.length > 256 * 1024) {
+      throw const FormatException('OpenSearch description exceeds 256 KiB.');
+    }
+    final document = XmlDocument.parse(xml);
+    final url = document.descendants
+        .whereType<XmlElement>()
+        .where((element) => element.localName == 'Url')
+        .where((element) => (element.getAttribute('type') ?? '').contains('atom+xml'))
+        .firstOrNull;
+    final template = url?.getAttribute('template');
+    if (template == null || template.isEmpty) {
+      throw const FormatException('OpenSearch description has no Atom URL template.');
+    }
+    final expanded = template
+        .replaceAll('{searchTerms}', Uri.encodeQueryComponent(query))
+        .replaceAll('{startIndex}', '1')
+        .replaceAll('{count}', '20');
+    final target = descriptionUri.resolve(expanded);
+    if (target.scheme != 'https' || target.host != descriptionUri.host ||
+        target.userInfo.isNotEmpty || target.hasFragment) {
+      throw const FormatException('OpenSearch template resolves outside the source host.');
+    }
+    return target;
+  }
+
   OpdsCatalog parse(String xml, Uri documentUri) {
     if (xml.length > 2 * 1024 * 1024) {
       throw const FormatException('OPDS document exceeds the 2 MiB limit.');

@@ -45,14 +45,22 @@ class OpdsComicSource implements ComicSource {
     final target = page == null ? rootUri : Uri.parse(page);
     final response = await _fetch(target);
     final feed = _parser.parse(response.body, response.uri);
-    if (page == null && feed.search == null) {
+    if (page != null) return _readFeed(target);
+    final searchLink = feed.search;
+    if (searchLink == null) {
       throw const SourceNetworkException('This OPDS catalogue has no search link.');
     }
-    final searchUri = page == null
-        ? feed.search!.replace(queryParameters: {
-            ...feed.search!.queryParameters, 'searchTerms': query,
-          })
-        : target;
+    final descriptionBytes = await _client.get(searchLink, headers: headers);
+    final description = utf8.decode(descriptionBytes, allowMalformed: false);
+    Uri searchUri;
+    try {
+      searchUri = _parser.parseSearchTemplate(description, searchLink, query);
+    } on FormatException {
+      _parser.parse(description, searchLink);
+      searchUri = searchLink.replace(queryParameters: {
+        ...searchLink.queryParameters, 'searchTerms': query,
+      });
+    }
     return _readFeed(searchUri);
   }
 
