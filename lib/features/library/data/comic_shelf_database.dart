@@ -25,7 +25,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 10;
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
@@ -136,6 +136,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
       await _createMetadataCandidateTable();
       await _createReadingOrderTables();
       await _createSourceTables();
+      await _createMetadataProviderConfigTable();
     },
     onUpgrade: (migrator, from, to) async {
       if (from < 2) {
@@ -221,6 +222,12 @@ class ComicShelfDatabase extends GeneratedDatabase {
       }
       if (from < 8) {
         await _createSourceTables();
+      }
+      if (from < 9) {
+        await _createMetadataProviderConfigTable();
+      }
+      if (from < 10) {
+        await _ensureMetadataProvenanceColumns();
       }
     },
     beforeOpen: (details) async {
@@ -378,6 +385,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
         source_url TEXT,
         confidence REAL,
         payload_hash TEXT,
+        api_version TEXT,
+        mapping_version TEXT,
+        attribution TEXT,
         UNIQUE(entity_type, entity_id, field_name, provider)
       )
     ''');
@@ -476,6 +486,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
         license_id TEXT,
         source_url TEXT,
         confidence REAL,
+        api_version TEXT,
+        mapping_version TEXT,
+        attribution TEXT,
         status TEXT NOT NULL DEFAULT 'pending',
         resolved_at INTEGER,
         UNIQUE(entity_type, entity_id, field_name, provider, candidate_value)
@@ -757,12 +770,16 @@ class ComicShelfDatabase extends GeneratedDatabase {
     String? sourceUrl,
     double? confidence,
     String? payloadHash,
+    String? apiVersion,
+    String? mappingVersion,
+    String? attribution,
   }) async {
     await customInsert(
       '''INSERT INTO metadata_field_provenance (
         id, entity_type, entity_id, field_name, provider, retrieved_at,
-        license_id, source_url, confidence, payload_hash
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+        license_id, source_url, confidence, payload_hash,
+        api_version, mapping_version, attribution
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
       variables: [
         Variable.withString(id),
         Variable.withString(entityType),
@@ -774,6 +791,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
         Variable<String>(sourceUrl),
         Variable<double>(confidence),
         Variable<String>(payloadHash),
+        Variable<String>(apiVersion),
+        Variable<String>(mappingVersion),
+        Variable<String>(attribution),
       ],
     );
   }
@@ -1114,6 +1134,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
     String? licenseId,
     String? sourceUrl,
     double? confidence,
+    String? apiVersion,
+    String? mappingVersion,
+    String? attribution,
   }) async {
     const fields = {
       'series': {
@@ -1148,12 +1171,15 @@ class ComicShelfDatabase extends GeneratedDatabase {
     await customInsert(
       '''INSERT INTO metadata_field_candidate (
         id, entity_type, entity_id, field_name, provider, candidate_value,
-        retrieved_at, license_id, source_url, confidence, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+        retrieved_at, license_id, source_url, confidence,
+        api_version, mapping_version, attribution, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
       ON CONFLICT(entity_type, entity_id, field_name, provider, candidate_value)
       DO UPDATE SET retrieved_at = excluded.retrieved_at,
         license_id = excluded.license_id, source_url = excluded.source_url,
-        confidence = excluded.confidence, status = 'pending', resolved_at = NULL''',
+        confidence = excluded.confidence, api_version = excluded.api_version,
+        mapping_version = excluded.mapping_version, attribution = excluded.attribution,
+        status = 'pending', resolved_at = NULL''',
       variables: [
         Variable.withString(id),
         Variable.withString(entityType),
@@ -1165,6 +1191,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
         Variable<String>(licenseId),
         Variable<String>(sourceUrl),
         Variable<double>(confidence),
+        Variable<String>(apiVersion),
+        Variable<String>(mappingVersion),
+        Variable<String>(attribution),
       ],
     );
   }
@@ -1291,6 +1320,37 @@ class ComicShelfDatabase extends GeneratedDatabase {
         [useCandidate ? 'selected' : 'dismissed', now, candidateId],
       );
       if (useCandidate) {
+        await customInsert(
+          '''INSERT INTO metadata_field_provenance (
+            id, entity_type, entity_id, field_name, provider, retrieved_at,
+            license_id, source_url, confidence, payload_hash,
+            api_version, mapping_version, attribution
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(entity_type, entity_id, field_name, provider)
+          DO UPDATE SET retrieved_at = excluded.retrieved_at,
+            license_id = excluded.license_id, source_url = excluded.source_url,
+            confidence = excluded.confidence, payload_hash = excluded.payload_hash,
+            api_version = excluded.api_version,
+            mapping_version = excluded.mapping_version,
+            attribution = excluded.attribution''',
+          variables: [
+            Variable.withString('metadata-provenance-' + candidateId),
+            Variable.withString(entityType),
+            Variable.withString(entityId),
+            Variable.withString(fieldName),
+            Variable.withString(candidate['provider'] as String),
+            Variable.withInt(candidate['retrieved_at'] as int),
+            Variable<String>(candidate['license_id'] as String?),
+            Variable<String>(candidate['source_url'] as String?),
+            Variable<double>(candidate['confidence'] is num
+                ? (candidate['confidence'] as num).toDouble()
+                : null),
+            Variable<String>(null),
+            Variable<String>(candidate['api_version'] as String?),
+            Variable<String>(candidate['mapping_version'] as String?),
+            Variable<String>(candidate['attribution'] as String?),
+          ],
+        );
         await customStatement(
           '''UPDATE metadata_field_candidate
           SET status = 'superseded', resolved_at = ?
@@ -1379,7 +1439,8 @@ class ComicShelfDatabase extends GeneratedDatabase {
     final where = clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}';
     final rows = await customSelect(
       '''SELECT entity_type, entity_id, field_name, provider, retrieved_at,
-        license_id, source_url, confidence, payload_hash
+        license_id, source_url, confidence, payload_hash,
+        api_version, mapping_version, attribution
       FROM metadata_field_provenance
       $where
       ORDER BY retrieved_at DESC, entity_type, entity_id, field_name''',
@@ -2342,6 +2403,77 @@ class ComicShelfDatabase extends GeneratedDatabase {
         UNIQUE(source_id, query)
       )
     ''');
+  }
+
+  Future<void> _ensureMetadataProvenanceColumns() async {
+    Future<void> ensureColumn(
+      String table,
+      String column,
+      String definition,
+    ) async {
+      final columns = await customSelect('PRAGMA table_info($table)').get();
+      if (columns.any((row) => row.data['name'] == column)) return;
+      await customStatement(
+        'ALTER TABLE $table ADD COLUMN $column $definition',
+      );
+    }
+
+    for (final table in [
+      'metadata_field_candidate',
+      'metadata_field_provenance',
+    ]) {
+      await ensureColumn(table, 'api_version', 'TEXT');
+      await ensureColumn(table, 'mapping_version', 'TEXT');
+      await ensureColumn(table, 'attribution', 'TEXT');
+    }
+  }
+
+  Future<void> _createMetadataProviderConfigTable() async {
+    await customStatement('''
+      CREATE TABLE metadata_provider_config (
+        id TEXT PRIMARY KEY NOT NULL,
+        display_name TEXT NOT NULL,
+        is_enabled INTEGER NOT NULL DEFAULT 0,
+        configured_at INTEGER NOT NULL
+      )
+    ''');
+  }
+
+  Future<void> ensureMetadataProviderConfig({
+    required String id,
+    required String displayName,
+  }) async {
+    await customInsert(
+      '''
+        INSERT OR IGNORE INTO metadata_provider_config
+          (id, display_name, is_enabled, configured_at)
+        VALUES (?, ?, 0, ?)
+      ''',
+      variables: [
+        Variable.withString(id),
+        Variable.withString(displayName),
+        Variable.withInt(DateTime.now().millisecondsSinceEpoch),
+      ],
+    );
+  }
+
+  Future<List<Map<String, Object?>>> getMetadataProviderConfigs() async {
+    final rows = await customSelect(
+      'SELECT id, display_name, is_enabled FROM metadata_provider_config ORDER BY display_name COLLATE NOCASE',
+    ).get();
+    return rows
+        .map((row) => Map<String, Object?>.from(row.data))
+        .toList(growable: false);
+  }
+
+  Future<void> setMetadataProviderEnabled(String id, bool enabled) async {
+    await customUpdate(
+      'UPDATE metadata_provider_config SET is_enabled = ? WHERE id = ?',
+      variables: [
+        Variable.withInt(enabled ? 1 : 0),
+        Variable.withString(id),
+      ],
+    );
   }
 
   Future<String> addSourceRecord({

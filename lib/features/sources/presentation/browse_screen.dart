@@ -2,26 +2,31 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../catalogue/presentation/catalogue_screen.dart';
+import '../../catalogue/presentation/metadata_providers_tab.dart';
 import '../../library/presentation/library_providers.dart';
 import '../data/source_credential_store.dart';
 import '../domain/source_record.dart';
 import 'source_providers.dart';
 import 'extension_manager_tab.dart';
+import 'remote_libraries_tab.dart';
 
 class BrowseScreen extends StatelessWidget {
   const BrowseScreen({super.key});
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-    length: 4,
+    length: 6,
     child: Scaffold(
       appBar: AppBar(
         title: const Text('Browse'),
         bottom: const TabBar(
+          isScrollable: true,
           tabs: [
             Tab(text: 'Catalogue'),
+            Tab(text: 'Metadata'),
             Tab(text: 'Sources'),
             Tab(text: 'Feed'),
+            Tab(text: 'Remote'),
             Tab(text: 'Extensions'),
           ],
         ),
@@ -29,8 +34,10 @@ class BrowseScreen extends StatelessWidget {
       body: const TabBarView(
         children: [
           CatalogueScreen(showAppBar: false),
+          MetadataProvidersTab(),
           SourcesTab(),
           SourceFeedTab(),
+          RemoteLibrariesTab(),
           ExtensionManagerTab(),
         ],
       ),
@@ -201,7 +208,9 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (error, stack) =>
                 Center(child: Text('Could not load sources: $error')),
-            data: (items) => items.isEmpty
+            data: (items) {
+              final opdsSources = items.where((item) => item.kind == 'opds').toList();
+              return opdsSources.isEmpty
                 ? const Center(
                     child: Padding(
                       padding: EdgeInsets.all(28),
@@ -222,7 +231,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                   )
                 : ListView(
                     children: [
-                      for (final source in items)
+                      for (final source in opdsSources)
                         ExpansionTile(
                           key: ValueKey(source.id),
                           leading: const Icon(Icons.rss_feed),
@@ -298,7 +307,8 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
                           ],
                         ),
                     ],
-                  ),
+                  );
+            },
           ),
         ),
       ],
@@ -386,9 +396,9 @@ class SourceFeedTab extends ConsumerWidget {
               ),
           ],
           const ListTile(title: Text('Latest from sources')),
-          for (final source in items.where((item) => item.isEnabled))
+          for (final source in items.where((item) => item.isEnabled && item.kind == 'opds'))
             _LatestSourceSection(sourceId: source.id, sourceName: source.name),
-          if (items.isEmpty)
+          if (items.where((item) => item.kind == 'opds').isEmpty)
             const Padding(
               padding: EdgeInsets.all(24),
               child: Text(
