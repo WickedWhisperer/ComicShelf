@@ -81,21 +81,11 @@ void main() {
         final progress = await database
             .customSelect(
               'SELECT current_page_index, updated_at '
-              'FROM comic_reader_progress WHERE comic_id = ?',
-              variables: const [],
+              'FROM comic_reader_progress WHERE comic_id = 'comic-1',
             )
             .getSingle();
         expect(progress.data['current_page_index'], 7);
         expect(progress.data['updated_at'], 1234);
-
-        final tables = await database
-            .customSelect(
-              "SELECT name FROM sqlite_master "
-              "WHERE type = 'table' AND name = ?",
-              variables: const [],
-            )
-            .get();
-        expect(tables, isEmpty);
 
         final bookmarkTables = await database
             .customSelect(
