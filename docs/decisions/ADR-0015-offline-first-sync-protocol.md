@@ -1,0 +1,28 @@
+# ADR-0015: Offline-first sync protocol
+
+- **Status:** Accepted for the first Milestone 7 implementation slice
+- **Date:** 2026-12-12
+
+## Context
+
+ComicShelf already stores the library, reader progress, bookmarks, catalogue tracking and reading orders locally. Cloud accounts must remain optional. A device must not require a network connection to open the library or read imported comics.
+
+A naive direct-to-cloud write path would make user actions dependent on network availability and would allow partial local/cloud updates. A generic last-write-wins policy would also allow stale page progress to undo an explicit Mark Read/Unread action.
+
+## Decision
+
+1. Keep Drift as the local source of truth.
+2. Record eligible mutations in an immutable local outbox in the same SQLite transaction as the mutation.
+3. Give every installation a persistent UUIDv4 device ID.
+4. Use UUID event IDs for idempotent upload and server-issued monotonically increasing revisions for pull pagination.
+5. Store per-user/device pull checkpoints and advance them only in the same transaction that applies a complete pull page.
+6. Use entity-specific conflict rules: manual read state outranks automatic progress, page position is ordered by timestamp with deterministic tie-breakers, and concurrent text edits preserve a conflict copy.
+7. Never sync comic bytes, absolute local paths, SAF permissions, source credentials or extension APKs by default.
+8. Use Supabase Auth + Postgres RLS as an optional transport. The client uses only a publishable key and the authenticated user's JWT.
+
+## Consequences
+
+- Local-only behavior remains unchanged when sync is unconfigured or unavailable.
+- Syncable mutations must be migrated incrementally to transactionally enqueue typed events.
+- The first slice provides the local queue, retry scheduling, checkpoint storage, conflict policy and backend event-store schema; it does not yet claim end-to-end cloud sync.
+- Account linking and restore need explicit preview and user choice before the first cloud write.
