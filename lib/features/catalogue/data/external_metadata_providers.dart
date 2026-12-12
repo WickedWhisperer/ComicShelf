@@ -120,13 +120,13 @@ class MetronApiProvider implements ExternalMetadataProvider {
     final records = _records(response.body);
     return records.map((record) {
       final externalId = record['id']?.toString();
-      final title = record['name']?.toString().trim();
+      final title = (record['series'] ?? record['name'])?.toString().trim();
       if (externalId == null || title == null || title.isEmpty) {
         throw const FormatException('Metron series record is incomplete.');
       }
       final publisher = _named(record['publisher']);
       final startYear = _integer(record['year_began']);
-      final endYear = _integer(record['year_ended']);
+      final endYear = _integer(record['year_end']);
       return ExternalMetadataCandidate(
         providerId: id,
         externalId: externalId,
