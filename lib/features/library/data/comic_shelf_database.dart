@@ -24,7 +24,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
@@ -134,6 +134,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
       await _createCatalogueTables();
       await _createMetadataCandidateTable();
       await _createReadingOrderTables();
+      await _createSourceTables();
     },
     onUpgrade: (migrator, from, to) async {
       if (from < 2) {
@@ -216,6 +217,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
       }
       if (from < 7) {
         await _createReadingOrderTables();
+      }
+      if (from < 8) {
+        await _createSourceTables();
       }
     },
     beforeOpen: (details) async {
@@ -2314,6 +2318,122 @@ class ComicShelfDatabase extends GeneratedDatabase {
       'UPDATE local_comics SET source_uri = ? WHERE id = ?',
       variables: [Variable.withString(sourceUri), Variable.withString(comicId)],
     );
+  }
+
+
+  Future<void> _createSourceTables() async {
+    await customStatement('''
+      CREATE TABLE comic_sources (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        base_uri TEXT NOT NULL,
+        is_enabled INTEGER NOT NULL DEFAULT 1,
+        added_at INTEGER NOT NULL,
+        UNIQUE(kind, base_uri)
+      )
+    ''');
+    await customStatement('''
+      CREATE TABLE source_saved_searches (
+        id TEXT PRIMARY KEY NOT NULL,
+        source_id TEXT NOT NULL REFERENCES comic_sources(id) ON DELETE CASCADE,
+        query TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        UNIQUE(source_id, query)
+      )
+    ''');
+  }
+
+  Future<void> addSourceRecord({
+    required String id,
+    required String name,
+    required String kind,
+    required String baseUri,
+  }) async {
+    await customInsert(
+      '''
+        INSERT INTO comic_sources (id, name, kind, base_uri, is_enabled, added_at)
+        VALUES (?, ?, ?, ?, 1, ?)
+        ON CONFLICT(kind, base_uri) DO UPDATE SET name = excluded.name, is_enabled = 1
+      ''',
+      variables: [
+        Variable.withString(id),
+        Variable.withString(name.trim()),
+        Variable.withString(kind),
+        Variable.withString(baseUri),
+        Variable.withInt(DateTime.now().millisecondsSinceEpoch),
+      ],
+    );
+  }
+
+  Future<List<SourceRecord>> getSourceRecords() async {
+    final rows = await customSelect(
+      'SELECT id, name, kind, base_uri, is_enabled, added_at FROM comic_sources ORDER BY name COLLATE NOCASE',
+    ).get();
+    return rows.map((row) => SourceRecord(
+      id: row.data['id'] as String,
+      name: row.data['name'] as String,
+      kind: row.data['kind'] as String,
+      baseUri: row.data['base_uri'] as String,
+      isEnabled: (row.data['is_enabled'] as int) == 1,
+      addedAt: DateTime.fromMillisecondsSinceEpoch(row.data['added_at'] as int),
+    )).toList(growable: false);
+  }
+
+  Future<void> setSourceEnabled(String id, bool enabled) async {
+    await customUpdate(
+      'UPDATE comic_sources SET is_enabled = ? WHERE id = ?',
+      variables: [Variable.withInt(enabled ? 1 : 0), Variable.withString(id)],
+    );
+  }
+
+  Future<void> deleteSourceRecord(String id) async {
+    await customStatement('DELETE FROM comic_sources WHERE id = ?', [id]);
+  }
+
+  Future<void> saveSourceSearch({
+    required String id,
+    required String sourceId,
+    required String query,
+  }) async {
+    final normalized = query.trim();
+    if (normalized.isEmpty) return;
+    await customInsert(
+      '''
+        INSERT INTO source_saved_searches (id, source_id, query, created_at)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(source_id, query) DO UPDATE SET created_at = excluded.created_at
+      ''',
+      variables: [
+        Variable.withString(id),
+        Variable.withString(sourceId),
+        Variable.withString(normalized),
+        Variable.withInt(DateTime.now().millisecondsSinceEpoch),
+      ],
+    );
+  }
+
+  Future<List<SavedSourceSearch>> getSavedSourceSearches() async {
+    final rows = await customSelect(
+      '''
+        SELECT saved.id, saved.source_id, saved.query, saved.created_at,
+               source.name AS source_name
+        FROM source_saved_searches saved
+        INNER JOIN comic_sources source ON source.id = saved.source_id
+        ORDER BY saved.created_at DESC
+      ''',
+    ).get();
+    return rows.map((row) => SavedSourceSearch(
+      id: row.data['id'] as String,
+      sourceId: row.data['source_id'] as String,
+      sourceName: row.data['source_name'] as String,
+      query: row.data['query'] as String,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(row.data['created_at'] as int),
+    )).toList(growable: false);
+  }
+
+  Future<void> deleteSavedSourceSearch(String id) async {
+    await customStatement('DELETE FROM source_saved_searches WHERE id = ?', [id]);
   }
 
   Future<int> countComics() async {
