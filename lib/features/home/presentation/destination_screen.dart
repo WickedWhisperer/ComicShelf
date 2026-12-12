@@ -8,49 +8,49 @@ class DestinationScreen extends StatelessWidget {
   });
 
   const DestinationScreen.library()
-      : this._(
-          title: 'Library',
-          description:
-              'Your personal comic collection will live here. Local import and '
-              'library management are the first reader milestone.',
-          icon: Icons.collections_bookmark_outlined,
-        );
+    : this._(
+        title: 'Library',
+        description:
+            'Your personal comic collection will live here. Local import and '
+            'library management are the first reader milestone.',
+        icon: Icons.collections_bookmark_outlined,
+      );
 
   const DestinationScreen.updates()
-      : this._(
-          title: 'Updates',
-          description:
-              'New issue and source updates will appear here once providers '
-              'and update checks are implemented.',
-          icon: Icons.update_outlined,
-        );
+    : this._(
+        title: 'Updates',
+        description:
+            'New issue and source updates will appear here once providers '
+            'and update checks are implemented.',
+        icon: Icons.update_outlined,
+      );
 
   const DestinationScreen.history()
-      : this._(
-          title: 'History',
-          description:
-              'Your reading sessions and resume positions will be recorded '
-              'locally in a later reader milestone.',
-          icon: Icons.history,
-        );
+    : this._(
+        title: 'History',
+        description:
+            'Your reading sessions and resume positions will be recorded '
+            'locally in a later reader milestone.',
+        icon: Icons.history,
+      );
 
   const DestinationScreen.browse()
-      : this._(
-          title: 'Browse',
-          description:
-              'Discover catalogue entries, OPDS libraries and user-configured '
-              'sources here. No content provider is bundled by default.',
-          icon: Icons.explore_outlined,
-        );
+    : this._(
+        title: 'Browse',
+        description:
+            'Discover catalogue entries, OPDS libraries and user-configured '
+            'sources here. No content provider is bundled by default.',
+        icon: Icons.explore_outlined,
+      );
 
   const DestinationScreen.more()
-      : this._(
-          title: 'More',
-          description:
-              'Settings, downloads, reading lists, statistics, backup and '
-              'optional account features will be added in their milestones.',
-          icon: Icons.more_horiz,
-        );
+    : this._(
+        title: 'More',
+        description:
+            'Settings, downloads, reading lists, statistics, backup and '
+            'optional account features will be added in their milestones.',
+        icon: Icons.more_horiz,
+      );
 
   final String title;
   final String description;
@@ -70,11 +70,7 @@ class DestinationScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  icon,
-                  size: 52,
-                  color: theme.colorScheme.primary,
-                ),
+                Icon(icon, size: 52, color: theme.colorScheme.primary),
                 const SizedBox(height: 20),
                 Text(
                   title,
