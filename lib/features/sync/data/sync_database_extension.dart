@@ -195,4 +195,67 @@ extension SyncDatabaseExtension on ComicShelfDatabase {
             ),
     );
   }
+
+  Future<Map<String, int>> getSyncableLocalRecordCounts() async {
+    final row = await customSelect('''
+      SELECT
+        (SELECT COUNT(*) FROM library_series) AS library_series,
+        (SELECT COUNT(*) FROM library_issue) AS library_issues,
+        (SELECT COUNT(*) FROM user_series_state) AS series_states,
+        (SELECT COUNT(*) FROM user_issue_state) AS issue_states,
+        (SELECT COUNT(*) FROM read_session) AS read_sessions,
+        (SELECT COUNT(*) FROM comic_reader_bookmarks) AS bookmarks,
+        (SELECT COUNT(*) FROM reading_list) AS reading_lists,
+        (SELECT COUNT(*) FROM reading_list_item) AS reading_list_items,
+        (SELECT COUNT(*) FROM library_categories) AS categories
+    ''').getSingle();
+    return {
+      'librarySeries': row.data['library_series'] as int,
+      'libraryIssues': row.data['library_issues'] as int,
+      'seriesStates': row.data['series_states'] as int,
+      'issueStates': row.data['issue_states'] as int,
+      'readSessions': row.data['read_sessions'] as int,
+      'bookmarks': row.data['bookmarks'] as int,
+      'readingLists': row.data['reading_lists'] as int,
+      'readingListItems': row.data['reading_list_items'] as int,
+      'categories': row.data['categories'] as int,
+    };
+  }
+
+  Future<String?> getSyncAccountLinkChoice(String userId) async {
+    final row = await customSelect(
+      'SELECT preference_value FROM library_preferences WHERE preference_key = ?',
+      variables: [
+        Variable.withString('sync.account_link.$userId'),
+      ],
+    ).getSingleOrNull();
+    return row?.data['preference_value'] as String?;
+  }
+
+  Future<void> saveSyncAccountLinkChoice({
+    required String userId,
+    required String choice,
+  }) async {
+    const allowed = {
+      'uploadLocalAndMerge',
+      'downloadCloud',
+      'keepSeparate',
+    };
+    if (!allowed.contains(choice)) {
+      throw ArgumentError.value(choice, 'choice', 'Unsupported link choice.');
+    }
+    await customInsert(
+      '''
+        INSERT INTO library_preferences (preference_key, preference_value)
+        VALUES (?, ?)
+        ON CONFLICT(preference_key) DO UPDATE SET
+          preference_value = excluded.preference_value
+      ''',
+      variables: [
+        Variable.withString('sync.account_link.$userId'),
+        Variable.withString(choice),
+      ],
+    );
+  }
+
 }
