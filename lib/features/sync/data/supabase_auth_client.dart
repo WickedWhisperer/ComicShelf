@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -181,11 +180,15 @@ class SupabaseAuthClient {
       fragment: null,
     );
   }
+
   Future<SupabaseAuthSession?> signUp({
     required String email,
     required String password,
   }) async {
-    final json = await _request('signup', {'email': email.trim(), 'password': password});
+    final json = await _request('signup', {
+      'email': email.trim(),
+      'password': password,
+    });
     return _acceptResponse(json);
   }
 
