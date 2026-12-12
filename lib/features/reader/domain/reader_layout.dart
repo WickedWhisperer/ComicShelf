@@ -58,7 +58,6 @@ List<ReaderPageGroup> buildReaderPageGroups({
   return List.unmodifiable(groups);
 }
 
-
 /// Returns the presentation group containing an original logical page index.
 ///
 /// A missing page returns -1. This lets mode changes preserve the reader's
@@ -69,7 +68,6 @@ int readerPageGroupIndexForPage(
 ) {
   return groups.indexWhere((group) => group.pageIndices.contains(pageIndex));
 }
-
 
 enum ReaderTapAction { previousPage, nextPage, toggleControls }
 
