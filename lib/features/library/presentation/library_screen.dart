@@ -31,6 +31,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   LibrarySort _sort = LibrarySort.dateAdded;
   bool _descending = true;
   bool _selectionMode = false;
+  bool _searchExpanded = false;
   String _displayMode = 'comfortableGrid';
   final Set<String> _selectedIds = {};
 
@@ -349,7 +350,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       ),
     );
     controller.dispose();
-    if (name == null || name.trim().isEmpty) return;
+    if (name == null || name.trim().isEmpty) { return; }
     final db = await ref.read(comicShelfDatabaseProvider.future);
     try {
       await db.createCategory(name);
@@ -367,7 +368,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   Future<void> _removeSelected() async {
-    if (_selectedIds.isEmpty) return;
+    if (_selectedIds.isEmpty) { return; }
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -393,7 +394,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   Future<void> _addSelectedToCategory(List<LibraryCategory> categories) async {
-    if (_selectedIds.isEmpty || categories.isEmpty) return;
+    if (_selectedIds.isEmpty || categories.isEmpty) { return; }
     final id = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -422,13 +423,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (final sort in LibrarySort.values)
-              RadioListTile<LibrarySort>(
-                value: sort,
-                groupValue: _sort,
-                title: Text(sort.name),
-                onChanged: (value) => Navigator.pop(context, (value!, _descending)),
-              ),
+            DropdownButtonFormField<LibrarySort>(
+              value: _sort,
+              decoration: const InputDecoration(labelText: 'Sort by'),
+              items: [
+                for (final sort in LibrarySort.values)
+                  DropdownMenuItem(value: sort, child: Text(sort.name)),
+              ],
+              onChanged: (value) => Navigator.pop(context, (value!, _descending)),
+            ),
             SwitchListTile(
               value: _descending,
               title: const Text('Descending'),
@@ -438,7 +441,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         ),
       ),
     );
-    if (result != null) setState(() { _sort = result.$1; _descending = result.$2; });
+    if (result != null) { setState(() { _sort = result.$1; _descending = result.$2; }); }
   }
 
   Future<void> _filterLibrary() async {
@@ -466,7 +469,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     );
     publisher.dispose();
     year.dispose();
-    if (result != null) setState(() { _publisher = result.$1; _year = result.$2; });
+    if (result != null) { setState(() { _publisher = result.$1; _year = result.$2; }); }
   }
 
 
@@ -474,12 +477,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   Widget build(BuildContext context) {
     final library = ref.watch(libraryQueryProvider(_query));
     final categoriesAsync = ref.watch(libraryCategoriesProvider);
-    final categories = categoriesAsync.valueOrNull ?? const <LibraryCategory>[];
+    final categories = categoriesAsync.asData?.value ?? const <LibraryCategory>[];
     final visibleCategories = categories.where((item) => !item.hidden).toList();
     return Scaffold(
       appBar: AppBar(
         title: _selectionMode
-            ? Text(_selectedIds.length.toString() + ' selected')
+            ? Text('${_selectedIds.length} selected')
             : _searchExpanded
                 ? TextField(
                     autofocus: true,
@@ -509,20 +512,20 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 IconButton(onPressed: _sortLibrary, tooltip: 'Sort', icon: const Icon(Icons.sort)),
                 PopupMenuButton<String>(
                   onSelected: (value) {
-                    if (value == 'select') setState(() => _selectionMode = true);
-                    if (value == 'category') _createCategory();
-                    if (value == 'manage') _manageCategories(categories);
+                    if (value == 'select') { setState(() => _selectionMode = true); }
+                    if (value == 'category') { _createCategory(); }
+                    if (value == 'manage') { _manageCategories(categories); }
                     if (value == 'display') {
                       const modes = ['compactGrid', 'comfortableGrid', 'coverOnly', 'list'];
                       _setDisplayMode(modes[(modes.indexOf(_displayMode) + 1) % modes.length]);
                     }
-                    if (value == 'clear') setState(() {
+                    if (value == 'clear') { setState(() {
                       _search = '';
                       _publisher = null;
                       _year = null;
                       _hasMetadata = null;
                       _categoryId = null;
-                    });
+                    }); }
                   },
                   itemBuilder: (context) => const [
                     PopupMenuItem(value: 'select', child: Text('Select comics')),
@@ -550,7 +553,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   Padding(
                     padding: const EdgeInsets.only(left: 8),
                     child: ChoiceChip(
-                      label: Text(category.name + ' · ' + category.itemCount.toString()),
+                      label: Text('${category.name} · ${category.itemCount}'),
                       selected: _categoryId == category.id,
                       onSelected: (_) => setState(() => _categoryId = category.id),
                     ),
@@ -568,7 +571,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             data: (comics) {
               if (comics.isEmpty) {
                 final noFilter = _search.isEmpty && _publisher == null && _year == null && _categoryId == null;
-                if (noFilter) return _EmptyLibrary(isImporting: _isImporting, onImport: _showImportOptions);
+                if (noFilter) { return _EmptyLibrary(isImporting: _isImporting, onImport: _showImportOptions); }
                 return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                   const Text('No matching comics'),
                   TextButton(onPressed: () => setState(() {
@@ -598,7 +601,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                           child: Image.file(File(comic.coverPath), fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.menu_book)),
                         ),
                         title: Text(comic.displayTitle),
-                        subtitle: Text((comic.effectivePublisher ?? 'Local comic') + ' · ' + comic.pageCount.toString() + ' pages'),
+                        subtitle: Text('${comic.effectivePublisher ?? 'Local comic'} · ${comic.pageCount} pages'),
                         trailing: selected ? const Icon(Icons.check_circle) : const Icon(Icons.chevron_right),
                       );
                     },
@@ -655,7 +658,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                           if (_displayMode != 'compactGrid' && _displayMode != 'coverOnly') ...[
                             const SizedBox(height: 6),
                             Text(comic.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis),
-                            Text(comic.pageCount.toString() + ' pages', style: Theme.of(context).textTheme.bodySmall),
+                            Text('${comic.pageCount} pages', style: Theme.of(context).textTheme.bodySmall),
                           ],
                         ]),
                       ),
@@ -725,49 +728,6 @@ class _EmptyLibrary extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _LibraryComicTile extends StatelessWidget {
-  const _LibraryComicTile({required this.comic});
-
-  final LocalComic comic;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(vertical: 8),
-      leading: ClipRRect(
-        borderRadius: BorderRadius.circular(6),
-        child: SizedBox(
-          width: 64,
-          height: 88,
-          child: Image.file(
-            File(comic.coverPath),
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) => ColoredBox(
-              color: theme.colorScheme.surfaceContainerHighest,
-              child: const Icon(Icons.menu_book_outlined),
-            ),
-          ),
-        ),
-      ),
-      title: Text(
-        comic.displayTitle,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Text(
-        [
-          if (comic.publisher != null) comic.publisher!,
-          '${comic.pageCount} pages',
-          comic.fileName,
-        ].join(' · '),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
       ),
     );
   }

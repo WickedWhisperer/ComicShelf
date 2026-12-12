@@ -342,7 +342,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   Future<void> removeCategoryFromComics(List<String> comicIds, String categoryId) async {
-    if (comicIds.isEmpty) return;
+    if (comicIds.isEmpty) { return; }
     final placeholders = List.filled(comicIds.length, '?').join(', ');
     await customStatement(
       'DELETE FROM comic_category_assignments WHERE category_id = ? AND comic_id IN ($placeholders)',
@@ -382,7 +382,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   Future<List<String>> removeComicsFromLibrary(List<String> comicIds) async {
-    if (comicIds.isEmpty) return const [];
+    if (comicIds.isEmpty) { return const []; }
     final placeholders = List.filled(comicIds.length, '?').join(', ');
     return transaction(() async {
       final rows = await customSelect(

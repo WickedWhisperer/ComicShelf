@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/comic_shelf_database.dart';
 import '../domain/local_comic.dart';
 import 'library_providers.dart';
 
@@ -83,7 +82,7 @@ class ComicDetailScreen extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: 'Edit metadata',
-            onPressed: comic.valueOrNull == null ? null : () => _editMetadata(context, ref, comic.valueOrNull!),
+            onPressed: comic.asData?.value == null ? null : () => _editMetadata(context, ref, comic.asData!.value!),
             icon: const Icon(Icons.edit_outlined),
           ),
         ],
@@ -92,7 +91,7 @@ class ComicDetailScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => const Center(child: Text('Comic details could not be loaded.')),
         data: (item) {
-          if (item == null) return const Center(child: Text('This comic is no longer in the library.'));
+          if (item == null) { return const Center(child: Text('This comic is no longer in the library.')); }
           final theme = Theme.of(context);
           return ListView(
             padding: const EdgeInsets.all(20),
@@ -123,7 +122,7 @@ class ComicDetailScreen extends ConsumerWidget {
               Text('Local file', style: theme.textTheme.titleMedium),
               _DetailRow(label: 'File name', value: item.fileName),
               _DetailRow(label: 'Pages', value: item.pageCount.toString()),
-              _DetailRow(label: 'File size', value: item.fileSize.toString() + ' bytes'),
+              _DetailRow(label: 'File size', value: '${item.fileSize} bytes'),
               _DetailRow(label: 'Imported', value: item.importedAt.toLocal().toString()),
               _DetailRow(label: 'SHA-256', value: item.sha256),
               const SizedBox(height: 12),
@@ -147,7 +146,7 @@ class _DetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (value == null || value!.isEmpty) return const SizedBox.shrink();
+    if (value == null || value!.isEmpty) { return const SizedBox.shrink(); }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
