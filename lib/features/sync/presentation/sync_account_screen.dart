@@ -494,15 +494,21 @@ class _AccountLinkPanel extends StatelessWidget {
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 12),
-              for (final option in SyncAccountLinkChoice.values)
-                RadioListTile<SyncAccountLinkChoice>(
-                  contentPadding: EdgeInsets.zero,
-                  value: option,
-                  groupValue: choice,
-                  onChanged: isSaving ? null : onChoiceChanged,
-                  title: Text(option.label),
-                  subtitle: Text(option.description),
+              RadioGroup<SyncAccountLinkChoice>(
+                groupValue: choice,
+                onChanged: isSaving ? null : onChoiceChanged,
+                child: Column(
+                  children: [
+                    for (final option in SyncAccountLinkChoice.values)
+                      RadioListTile<SyncAccountLinkChoice>(
+                        contentPadding: EdgeInsets.zero,
+                        value: option,
+                        title: Text(option.label),
+                        subtitle: Text(option.description),
+                      ),
+                  ],
                 ),
+              ),
               FilledButton(
                 onPressed: isSaving ? null : onSave,
                 child: isSaving
