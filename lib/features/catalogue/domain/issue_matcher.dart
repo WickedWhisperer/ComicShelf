@@ -164,7 +164,18 @@ IssueMatchResult rankIssueMatches(
   MatchCandidate? autoMatch;
   if (ranked.isNotEmpty && ranked.first.score >= autoMatchThreshold) {
     final runnerUp = ranked.length > 1 ? ranked[1].score : 0;
-    if (ranked.first.score - runnerUp >= minimumLead) {
+    const identityFields = {
+      'series title',
+      'publisher',
+      'imprint',
+      'series year',
+      'issue number',
+    };
+    final hasIdentityConflict = ranked.first.mismatches.any(
+      identityFields.contains,
+    );
+    if (ranked.first.score - runnerUp >= minimumLead &&
+        !hasIdentityConflict) {
       autoMatch = ranked.first;
     }
   }
