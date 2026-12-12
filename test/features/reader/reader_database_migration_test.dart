@@ -11,7 +11,8 @@ void main() {
         'comic-shelf-schema-v2-',
       );
       final database = ComicShelfDatabase(
-        NativeDatabase(File('${directory.path}/comic-shelf.sqlite'),
+        NativeDatabase(
+          File('${directory.path}/comic-shelf.sqlite'),
           setup: (database) {
             database.execute(
               'CREATE TABLE local_comics (id TEXT PRIMARY KEY NOT NULL)',
@@ -60,7 +61,8 @@ void main() {
         'comic-shelf-schema-v3-',
       );
       final database = ComicShelfDatabase(
-        NativeDatabase(File('${directory.path}/comic-shelf.sqlite'),
+        NativeDatabase(
+          File('${directory.path}/comic-shelf.sqlite'),
           setup: (database) {
             database.execute(
               'CREATE TABLE local_comics (id TEXT PRIMARY KEY NOT NULL)',
