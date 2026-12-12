@@ -9,19 +9,20 @@ import 'cbz_comic_document.dart';
 
 class LocalComicDocumentRepository implements ComicDocumentRepository {
   LocalComicDocumentRepository({
-    required Future<ComicShelfDatabase> Function() database,
+    required this.databaseProvider,
     required this.storage,
-  }) : _database = database;
+  });
 
-  final Future<ComicShelfDatabase> Function() _database;
+  final Future<ComicShelfDatabase> Function() databaseProvider;
   final AndroidSafStorage storage;
 
   @override
   Future<ComicDocument> open(String comicId) async {
-    final database = await _database();
+    final database = await databaseProvider();
     final comic = await database.getComicById(comicId);
-    if (comic == null)
+    if (comic == null) {
       throw StateError('This comic is no longer in the library.');
+    }
     final pageEntries = await database.getComicPages(comicId);
     if (pageEntries.isEmpty || pageEntries.length != comic.pageCount) {
       throw const FormatException(
