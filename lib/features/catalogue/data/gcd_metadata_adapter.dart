@@ -110,6 +110,7 @@ class GcdMetadataAdapter {
 class GcdMappedSeries {
   const GcdMappedSeries({
     required this.series,
+    this.publisherName,
     required this.externalId,
     required this.licenseId,
     required this.adapterVersion,
