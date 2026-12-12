@@ -109,6 +109,7 @@ The current branch keeps implementation changes separated by concern. The logica
 
 **Branch:** `feat/cbz-reader`  
 **Milestone:** 1  
+**Status:** This review is based on the merged PR 3 feature branch; PR 3 had been merged into feat/local-comic-import rather than main, so its library changes are included in this promotion to main.  
 **Commits:**
 1. `feat(reader): define ComicDocument and PageProvider contracts`
 2. `feat(reader): add isolated CBZ page decoder and bounded cache`
