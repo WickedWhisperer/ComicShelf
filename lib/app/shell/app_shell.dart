@@ -65,7 +65,6 @@ class AppShell extends StatelessWidget {
             destinations: [
               for (final destination in _destinations)
                 NavigationDestination(
-                  key: ValueKey('nav-${destination.label.toLowerCase()}'),
                   icon: Icon(destination.icon),
                   label: destination.label,
                 ),
