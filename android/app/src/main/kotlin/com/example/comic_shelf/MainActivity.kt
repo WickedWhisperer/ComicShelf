@@ -206,6 +206,7 @@ class MainActivity : FlutterActivity() {
         parentDocumentId: String,
         depth: Int,
         persisted: Boolean,
+        state: FolderScanState,
         results: MutableList<Map<String, Any?>>
     ) {
         if (depth > MAX_FOLDER_DEPTH || results.size >= MAX_FOLDER_RESULTS) return
