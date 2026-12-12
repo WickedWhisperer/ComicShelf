@@ -12,8 +12,20 @@ class ProviderHttpException implements Exception {
 }
 
 class ProviderRateLimitException extends ProviderHttpException {
-  const ProviderRateLimitException(super.message, {this.retryAfter});
+  const ProviderRateLimitException(
+    super.message, {
+    this.retryAfter,
+    this.rateLimitHeaders = const {},
+  });
   final Duration? retryAfter;
+  final Map<String, String> rateLimitHeaders;
+
+  @override
+  String toString() => rateLimitHeaders.isEmpty
+      ? message
+      : message + ' Rate limits: ' + rateLimitHeaders.entries
+            .map((entry) => entry.key + '=' + entry.value)
+            .join(', ');
 }
 
 class ProviderHttpResponse {
@@ -110,6 +122,14 @@ class ProviderHttpClient {
     }
 
     final response = await request.close().timeout(const Duration(seconds: 20));
+    if (response.statusCode == HttpStatus.notModified) {
+      await response.drain<void>();
+      return ProviderHttpResponse(
+        statusCode: response.statusCode,
+        body: null,
+        headers: response.headers,
+      );
+    }
     if (response.statusCode >= 300 && response.statusCode < 400) {
       final status = response.statusCode;
       await response.drain<void>();
@@ -120,10 +140,17 @@ class ProviderHttpClient {
     }
     if (response.statusCode == HttpStatus.tooManyRequests) {
       final retry = response.headers.value(HttpHeaders.retryAfterHeader);
+      final rateHeaders = <String, String>{};
+      response.headers.forEach((name, values) {
+        if (name.toLowerCase().startsWith('x-ratelimit-')) {
+          rateHeaders[name] = values.join(', ');
+        }
+      });
       await response.drain<void>();
       throw ProviderRateLimitException(
         'Provider rate limit reached.',
         retryAfter: _retryAfter(retry),
+        rateLimitHeaders: rateHeaders,
       );
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
