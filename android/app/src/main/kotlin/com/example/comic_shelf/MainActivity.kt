@@ -20,6 +20,7 @@ class MainActivity : FlutterActivity() {
         const val PICK_FILES_REQUEST = 7410
         const val PICK_FOLDER_REQUEST = 7411
         const val MAX_FOLDER_RESULTS = 2000
+        const val MAX_FOLDER_VISITED_DOCUMENTS = 10000
         const val MAX_FOLDER_DEPTH = 16
     }
 
@@ -195,7 +196,8 @@ class MainActivity : FlutterActivity() {
     ): List<Map<String, Any?>> {
         val rootId = DocumentsContract.getTreeDocumentId(treeUri)
         val results = mutableListOf<Map<String, Any?>>()
-        scanChildren(treeUri, rootId, 0, persisted, results)
+        val state = FolderScanState()
+        scanChildren(treeUri, rootId, 0, persisted, state, results)
         return results
     }
 
@@ -231,13 +233,17 @@ class MainActivity : FlutterActivity() {
                 DocumentsContract.Document.COLUMN_SIZE
             )
 
-            while (cursor.moveToNext() && results.size < MAX_FOLDER_RESULTS) {
+            while (cursor.moveToNext() &&
+                results.size < MAX_FOLDER_RESULTS &&
+                state.visitedDocuments < MAX_FOLDER_VISITED_DOCUMENTS
+            ) {
+                state.visitedDocuments++
                 if (idColumn < 0 || nameColumn < 0 || mimeColumn < 0) continue
                 val documentId = cursor.getString(idColumn) ?: continue
                 val name = cursor.getString(nameColumn) ?: continue
                 val mime = cursor.getString(mimeColumn) ?: ""
                 if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                    scanChildren(treeUri, documentId, depth + 1, persisted, results)
+                    scanChildren(treeUri, documentId, depth + 1, persisted, state, results)
                 } else if (name.endsWith(".cbz", true) || name.endsWith(".zip", true)) {
                     val uri = DocumentsContract.buildDocumentUriUsingTree(
                         treeUri,
@@ -258,6 +264,8 @@ class MainActivity : FlutterActivity() {
             }
         }
     }
+
+    private class FolderScanState(var visitedDocuments: Int = 0)
 
     private fun copyUriToCache(
         arguments: Any?,
