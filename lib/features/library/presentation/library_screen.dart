@@ -110,10 +110,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         await service.discardCandidates(scan.candidates);
       }
     } on PlatformException catch (error) {
+      ref.invalidate(localLibraryProvider);
       if (mounted) {
         _showMessage(error.message ?? 'Android could not open the selected documents.');
       }
     } catch (_) {
+      ref.invalidate(localLibraryProvider);
       if (mounted) {
         _showMessage('The import could not be completed. Please try the files again.');
       }
