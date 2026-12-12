@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../domain/comic_import_candidate.dart';
+import '../../catalogue/domain/catalogue_models.dart';
 import '../domain/library_category.dart';
 import '../domain/library_query.dart';
 import '../domain/local_comic.dart';
@@ -447,6 +448,371 @@ class ComicShelfDatabase extends GeneratedDatabase {
         duration_seconds INTEGER
       )
     ''');
+  }
+
+  Future<void> insertPublisher(Publisher publisher) async {
+    await customInsert(
+      'INSERT INTO publisher (id, name, slug, country, website, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      variables: [
+        Variable.withString(publisher.id),
+        Variable.withString(publisher.name.trim()),
+        Variable.withString(publisher.slug.trim()),
+        Variable<String>(publisher.country),
+        Variable<String>(publisher.website),
+        Variable.withInt(DateTime.now().millisecondsSinceEpoch),
+      ],
+    );
+  }
+
+  Future<void> insertImprint(Imprint imprint) async {
+    await customInsert(
+      'INSERT INTO imprint (id, publisher_id, name, start_year, end_year) VALUES (?, ?, ?, ?, ?)',
+      variables: [
+        Variable.withString(imprint.id),
+        Variable.withString(imprint.publisherId),
+        Variable.withString(imprint.name.trim()),
+        Variable<int>(imprint.startYear),
+        Variable<int>(imprint.endYear),
+      ],
+    );
+  }
+
+  Future<void> insertCreator(Creator creator) async {
+    await customInsert(
+      'INSERT INTO creator (id, display_name, sort_name, biography, birth_date, death_date) VALUES (?, ?, ?, ?, ?, ?)',
+      variables: [
+        Variable.withString(creator.id),
+        Variable.withString(creator.displayName.trim()),
+        Variable.withString(creator.sortName.trim()),
+        Variable<String>(creator.biography),
+        Variable<String>(creator.birthDate),
+        Variable<String>(creator.deathDate),
+      ],
+    );
+  }
+
+  Future<void> insertSeries(ComicSeries series) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await customInsert(
+      '''INSERT INTO series (
+        id, title, sort_title, publisher_id, imprint_id, volume, start_year,
+        end_year, series_type, publication_status, description, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+      variables: [
+        Variable.withString(series.id),
+        Variable.withString(series.title.trim()),
+        Variable.withString(series.sortTitle.trim()),
+        Variable<String>(series.publisherId),
+        Variable<String>(series.imprintId),
+        Variable<String>(series.volume),
+        Variable<int>(series.startYear),
+        Variable<int>(series.endYear),
+        Variable.withString(series.seriesType),
+        Variable.withString(series.publicationStatus),
+        Variable<String>(series.description),
+        Variable.withInt(now),
+        Variable.withInt(now),
+      ],
+    );
+  }
+
+  Future<void> insertIssue(ComicIssue issue) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await customInsert(
+      '''INSERT INTO issue (
+        id, series_id, display_number, number_sort, title, cover_date, store_date,
+        release_date, volume, barcode, description, page_count, publication_status,
+        created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+      variables: [
+        Variable.withString(issue.id),
+        Variable.withString(issue.seriesId),
+        Variable.withString(issue.displayNumber),
+        Variable<double>(issue.numberSort),
+        Variable<String>(issue.title),
+        Variable<String>(issue.coverDate),
+        Variable<String>(issue.storeDate),
+        Variable<String>(issue.releaseDate),
+        Variable<String>(issue.volume),
+        Variable<String>(issue.barcode),
+        Variable<String>(issue.description),
+        Variable<int>(issue.pageCount),
+        Variable.withString(issue.publicationStatus),
+        Variable.withInt(now),
+        Variable.withInt(now),
+      ],
+    );
+  }
+
+  Future<void> insertIssueVariant(IssueVariant variant) async {
+    await customInsert(
+      '''INSERT INTO issue_variant (
+        id, base_issue_id, variant_issue_id, variant_code, cover_description, ratio, printing
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)''',
+      variables: [
+        Variable.withString(variant.id),
+        Variable.withString(variant.baseIssueId),
+        Variable.withString(variant.variantIssueId),
+        Variable<String>(variant.variantCode),
+        Variable<String>(variant.coverDescription),
+        Variable<String>(variant.ratio),
+        Variable<int>(variant.printing),
+      ],
+    );
+  }
+
+  Future<void> insertEdition(ComicEdition edition) async {
+    await customInsert(
+      '''INSERT INTO edition (
+        id, title, publisher_id, isbn, upc, format, release_date, page_count,
+        description, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+      variables: [
+        Variable.withString(edition.id),
+        Variable.withString(edition.title.trim()),
+        Variable<String>(edition.publisherId),
+        Variable<String>(edition.isbn),
+        Variable<String>(edition.upc),
+        Variable.withString(edition.format),
+        Variable<String>(edition.releaseDate),
+        Variable<int>(edition.pageCount),
+        Variable<String>(edition.description),
+        Variable.withInt(DateTime.now().millisecondsSinceEpoch),
+      ],
+    );
+  }
+
+  Future<void> addIssueToEdition({
+    required String editionId,
+    required String issueId,
+    int? sequenceNumber,
+    String? notes,
+  }) async {
+    await customInsert(
+      'INSERT INTO edition_issue (edition_id, issue_id, sequence_number, notes) VALUES (?, ?, ?, ?)',
+      variables: [
+        Variable.withString(editionId),
+        Variable.withString(issueId),
+        Variable<int>(sequenceNumber),
+        Variable<String>(notes),
+      ],
+    );
+  }
+
+  Future<void> addIssueCredit({
+    required String issueId,
+    required String creatorId,
+    required CreatorCreditRole role,
+    int displayOrder = 0,
+  }) async {
+    await customInsert(
+      'INSERT INTO issue_credit (issue_id, creator_id, role, display_order) VALUES (?, ?, ?, ?)',
+      variables: [
+        Variable.withString(issueId),
+        Variable.withString(creatorId),
+        Variable.withString(role.name),
+        Variable.withInt(displayOrder),
+      ],
+    );
+  }
+
+  Future<void> addExternalIdentifier({
+    required String id,
+    required String entityType,
+    required String entityId,
+    required String provider,
+    required String externalId,
+    String? canonicalUrl,
+  }) async {
+    await customInsert(
+      'INSERT INTO external_identifier (id, entity_type, entity_id, provider, external_id, canonical_url) VALUES (?, ?, ?, ?, ?, ?)',
+      variables: [
+        Variable.withString(id),
+        Variable.withString(entityType),
+        Variable.withString(entityId),
+        Variable.withString(provider),
+        Variable.withString(externalId),
+        Variable<String>(canonicalUrl),
+      ],
+    );
+  }
+
+  Future<void> recordMetadataProvenance({
+    required String id,
+    required String entityType,
+    required String entityId,
+    required String fieldName,
+    required String provider,
+    required DateTime retrievedAt,
+    String? licenseId,
+    String? sourceUrl,
+    double? confidence,
+    String? payloadHash,
+  }) async {
+    await customInsert(
+      '''INSERT INTO metadata_field_provenance (
+        id, entity_type, entity_id, field_name, provider, retrieved_at,
+        license_id, source_url, confidence, payload_hash
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+      variables: [
+        Variable.withString(id),
+        Variable.withString(entityType),
+        Variable.withString(entityId),
+        Variable.withString(fieldName),
+        Variable.withString(provider),
+        Variable.withInt(retrievedAt.millisecondsSinceEpoch),
+        Variable<String>(licenseId),
+        Variable<String>(sourceUrl),
+        Variable<double>(confidence),
+        Variable<String>(payloadHash),
+      ],
+    );
+  }
+
+  Future<void> addSeriesToLibrary(String id, String seriesId) async {
+    await customInsert(
+      'INSERT INTO library_series (id, series_id, added_at) VALUES (?, ?, ?)',
+      variables: [
+        Variable.withString(id),
+        Variable.withString(seriesId),
+        Variable.withInt(DateTime.now().millisecondsSinceEpoch),
+      ],
+    );
+  }
+
+  Future<void> saveSeriesTrackingState(SeriesTrackingState state) async {
+    if (state.rating != null && (state.rating! < 0 || state.rating! > 10)) {
+      throw ArgumentError.value(state.rating, 'rating', 'Must be between 0 and 10.');
+    }
+    await customInsert(
+      '''INSERT INTO user_series_state (
+        series_id, reading_status, started_at, completed_at, rating, notes, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(series_id) DO UPDATE SET
+        reading_status = excluded.reading_status,
+        started_at = excluded.started_at,
+        completed_at = excluded.completed_at,
+        rating = excluded.rating,
+        notes = excluded.notes,
+        updated_at = excluded.updated_at''',
+      variables: [
+        Variable.withString(state.seriesId),
+        Variable.withString(state.status.name),
+        Variable<int>(state.startedAt?.millisecondsSinceEpoch),
+        Variable<int>(state.completedAt?.millisecondsSinceEpoch),
+        Variable<double>(state.rating),
+        Variable<String>(state.notes),
+        Variable.withInt(DateTime.now().millisecondsSinceEpoch),
+      ],
+    );
+  }
+
+  Future<void> saveIssueTrackingState(IssueTrackingState state) async {
+    if (state.progress < 0 || state.progress > 1) {
+      throw ArgumentError.value(state.progress, 'progress', 'Must be between 0 and 1.');
+    }
+    if (state.rating != null && (state.rating! < 0 || state.rating! > 10)) {
+      throw ArgumentError.value(state.rating, 'rating', 'Must be between 0 and 10.');
+    }
+    await customInsert(
+      '''INSERT INTO user_issue_state (
+        issue_id, read_status, current_page, progress, read_at, rating, notes,
+        ownership_status, owned_format, condition, grade, purchase_price_minor,
+        purchase_currency, purchase_store, purchase_date, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(issue_id) DO UPDATE SET
+        read_status = excluded.read_status,
+        current_page = excluded.current_page,
+        progress = excluded.progress,
+        read_at = excluded.read_at,
+        rating = excluded.rating,
+        notes = excluded.notes,
+        ownership_status = excluded.ownership_status,
+        owned_format = excluded.owned_format,
+        condition = excluded.condition,
+        grade = excluded.grade,
+        purchase_price_minor = excluded.purchase_price_minor,
+        purchase_currency = excluded.purchase_currency,
+        purchase_store = excluded.purchase_store,
+        purchase_date = excluded.purchase_date,
+        updated_at = excluded.updated_at''',
+      variables: [
+        Variable.withString(state.issueId),
+        Variable.withString(state.readStatus.name),
+        Variable.withInt(state.currentPage),
+        Variable.withReal(state.progress),
+        Variable<int>(state.readAt?.millisecondsSinceEpoch),
+        Variable<double>(state.rating),
+        Variable<String>(state.notes),
+        Variable.withString(state.ownershipStatus.name),
+        Variable<String>(state.ownedFormat?.name),
+        Variable<String>(state.condition),
+        Variable<String>(state.grade),
+        Variable<int>(state.purchasePriceMinor),
+        Variable<String>(state.purchaseCurrency),
+        Variable<String>(state.purchaseStore),
+        Variable<String>(state.purchaseDate?.toIso8601String()),
+        Variable.withInt(DateTime.now().millisecondsSinceEpoch),
+      ],
+    );
+  }
+
+  Future<void> linkLocalComicToIssue({
+    required String id,
+    required String localComicId,
+    required String issueId,
+    required double confidence,
+    required String source,
+  }) async {
+    if (confidence < 0 || confidence > 1) {
+      throw ArgumentError.value(confidence, 'confidence', 'Must be between 0 and 1.');
+    }
+    await customInsert(
+      '''INSERT INTO local_file_link (
+        id, local_comic_id, target_type, target_id, match_confidence, match_source, linked_at
+      ) VALUES (?, ?, 'issue', ?, ?, ?, ?)
+      ON CONFLICT(local_comic_id, target_type, target_id) DO UPDATE SET
+        match_confidence = excluded.match_confidence,
+        match_source = excluded.match_source,
+        linked_at = excluded.linked_at''',
+      variables: [
+        Variable.withString(id),
+        Variable.withString(localComicId),
+        Variable.withString(issueId),
+        Variable.withReal(confidence),
+        Variable.withString(source),
+        Variable.withInt(DateTime.now().millisecondsSinceEpoch),
+      ],
+    );
+  }
+
+  Future<List<ComicSeries>> searchCatalogueSeries(String query) async {
+    final normalized = query.trim();
+    final rows = await customSelect(
+      '''SELECT * FROM series
+      WHERE ? = '' OR instr(lower(title), lower(?)) > 0
+      ORDER BY title COLLATE NOCASE LIMIT 100''',
+      variables: [
+        Variable.withString(normalized),
+        Variable.withString(normalized),
+      ],
+    ).get();
+    return rows.map((row) {
+      final data = row.data;
+      return ComicSeries(
+        id: data['id'] as String,
+        title: data['title'] as String,
+        sortTitle: data['sort_title'] as String,
+        publisherId: data['publisher_id'] as String?,
+        imprintId: data['imprint_id'] as String?,
+        volume: data['volume'] as String?,
+        startYear: data['start_year'] as int?,
+        endYear: data['end_year'] as int?,
+        seriesType: data['series_type'] as String,
+        publicationStatus: data['publication_status'] as String,
+        description: data['description'] as String?,
+      );
+    }).toList(growable: false);
   }
 
   Future<List<LocalComic>> getLibrary({
