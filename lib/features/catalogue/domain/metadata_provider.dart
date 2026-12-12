@@ -74,6 +74,16 @@ abstract interface class ExternalMetadataProvider {
   Future<List<ExternalMetadataCandidate>> search(String query);
 }
 
+class MetadataSearchBatch {
+  const MetadataSearchBatch({
+    required this.candidates,
+    required this.errors,
+  });
+
+  final List<ExternalMetadataCandidate> candidates;
+  final Map<String, String> errors;
+}
+
 class MetadataProviderRegistry {
   MetadataProviderRegistry(Iterable<ExternalMetadataProvider> providers)
     : _providers = {for (final provider in providers) provider.id: provider};
@@ -86,12 +96,40 @@ class MetadataProviderRegistry {
   ExternalMetadataProvider? operator [](String id) => _providers[id];
 
   Future<List<ExternalMetadataCandidate>> searchEnabled(String query) async {
-    final normalized = query.trim();
-    if (normalized.isEmpty) return const [];
-    final enabled = _providers.values.where((provider) => provider.isEnabled);
-    final results = await Future.wait(
-      enabled.map((provider) => provider.search(normalized)),
-    );
-    return results.expand((items) => items).toList(growable: false);
+    final batch = await searchEnabledWithErrors(query);
+    return batch.candidates;
   }
-}
+
+  Future<MetadataSearchBatch> searchEnabledWithErrors(String query) async {
+    final normalized = query.trim();
+    if (normalized.isEmpty) {
+      return const MetadataSearchBatch(candidates: [], errors: {});
+    }
+    final enabled = _providers.values.where((provider) => provider.isEnabled);
+    final outcomes = await Future.wait(
+      enabled.map((provider) async {
+        try {
+          return (
+            providerId: provider.id,
+            candidates: await provider.search(normalized),
+            error: null as String?,
+          );
+        } catch (error) {
+          return (
+            providerId: provider.id,
+            candidates: const <ExternalMetadataCandidate>[],
+            error: error.toString(),
+          );
+        }
+      }),
+    );
+    return MetadataSearchBatch(
+      candidates: outcomes
+          .expand((outcome) => outcome.candidates)
+          .toList(growable: false),
+      errors: {
+        for (final outcome in outcomes)
+          if (outcome.error != null) outcome.providerId: outcome.error!,
+      },
+    );
+  }}
