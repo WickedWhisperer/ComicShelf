@@ -110,6 +110,10 @@ void main() {
       expect(issue.data['owned_format'], 'physicalSingleIssue');
       expect(issue.data['rating'], 8.5);
       expect(issue.data['notes'], 'First printing');
+      final loaded = await database.getIssueTrackingState('issue-1');
+      expect(loaded.readStatus, IssueReadingStatus.unread);
+      expect(loaded.ownershipStatus, IssueOwnershipStatus.owned);
+      expect(loaded.rating, 8.5);
     },
   );
 
