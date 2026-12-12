@@ -10,7 +10,7 @@ void main() {
 
     expect(find.text('Library'), findsWidgets);
 
-    await tester.tap(find.byKey(const ValueKey('nav-browse')));
+    await tester.tap(find.text('Browse'));
     await tester.pumpAndSettle();
 
     expect(find.text('Browse'), findsWidgets);
