@@ -135,6 +135,7 @@ The current branch keeps implementation changes separated by concern. The logica
 - [x] Show recoverable page errors for corrupt/unsupported page content.
 - [x] Support LTR default, optional RTL, fit modes, pinch zoom, tap zones and page seeking.
 - [x] Verify the original archive checksum and provide checksum-gated source relinking.
+- [ ] Add an on-disk schema v2-to-v3 migration fixture test.
 - [ ] Verify SAF relinking, real CBZ files and reader gestures on physical Android devices.
 
 ## PR 5 — Reader modes and polish
