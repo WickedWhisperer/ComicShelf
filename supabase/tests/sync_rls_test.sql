@@ -35,7 +35,7 @@ insert into auth.users (
     now()
   );
 
-insert into public.sync_devices (user_id, id, label, platform) values
+insert into public.devices (user_id, id, label, platform) values
   (
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     '11111111-1111-4111-8111-111111111111',
@@ -83,7 +83,7 @@ select set_config(
 select set_config('request.jwt.claim.role', 'authenticated', true);
 
 select is(
-  (select count(*)::integer from public.sync_devices),
+  (select count(*)::integer from public.devices),
   1,
   'owner A sees only owner A device'
 );
