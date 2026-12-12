@@ -1,7 +1,6 @@
 import 'package:comic_shelf/app/comic_shelf_app.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('starts in Library and switches to Browse', (tester) async {
