@@ -19,8 +19,9 @@ class ReaderSessionController {
   bool get canGoPrevious => currentPageIndex > 0;
   bool get canGoNext => currentPageIndex < pageCount - 1;
 
-  void goTo(int index) =>
-      currentPageIndex = pageCount <= 0 ? 0 : index.clamp(0, pageCount - 1).toInt();
+  void goTo(int index) => currentPageIndex = pageCount <= 0
+      ? 0
+      : index.clamp(0, pageCount - 1).toInt();
   void next() {
     if (canGoNext) currentPageIndex++;
   }
