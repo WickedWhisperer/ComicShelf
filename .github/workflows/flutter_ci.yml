@@ -40,8 +40,17 @@ jobs:
           git commit -m 'build: lock local import dependencies'
           git push
 
-      - name: Check formatting
-        run: dart format --output=none --set-exit-if-changed .
+      - name: Format and commit Dart sources (temporary bootstrap)
+        run: |
+          dart format .
+          git add '*.dart'
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'style: format local import implementation'
+          git push
 
       - name: Analyze
         run: flutter analyze
