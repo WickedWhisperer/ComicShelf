@@ -174,9 +174,13 @@ class SupabaseAuthClient {
     final separator = path.indexOf('?');
     final endpointPath = separator < 0 ? path : path.substring(0, separator);
     final query = separator < 0 ? null : path.substring(separator + 1);
+    final basePath = config.baseUrl.path.replaceFirst(RegExp(r'/+$'), '');
     return config.baseUrl.replace(
-      path: '${config.baseUrl.path.replaceFirst(RegExp(r'/+
-
+      path: '${basePath}/auth/v1/${endpointPath}',
+      query: query,
+      fragment: null,
+    );
+  }
   Future<SupabaseAuthSession?> signUp({
     required String email,
     required String password,
