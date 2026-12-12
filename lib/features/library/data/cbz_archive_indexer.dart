@@ -57,7 +57,7 @@ class ComicArchiveIndexer {
 
     final input = InputFileStream(archivePath);
     try {
-      final archive = ZipDecoder().decodeStream(input, verify: true);
+      final archive = ZipDecoder().decodeStream(input);
       if (archive.files.isEmpty) {
       throw const FormatException('The ZIP archive contains no entries.');
     }
@@ -114,8 +114,7 @@ class ComicArchiveIndexer {
         ? const ComicInfoParseResult()
         : _parseComicInfo(comicInfoEntry);
 
-    final sortedImages = imageEntries.toList()..sort(_compareArchiveNames);
-    final pageOrder = _resolvePageOrder(sortedImages, parseResult.metadata);
+    final pageOrder = _resolvePageOrder(imageEntries, parseResult.metadata);
     final pageEntries = <ComicPageIndexEntry>[];
 
     for (var index = 0; index < pageOrder.length; index++) {
@@ -338,9 +337,7 @@ class ComicArchiveIndexer {
     ComicInfoMetadata? metadata,
   ) {
     if (metadata == null || metadata.pages.isEmpty) {
-      return sortedImages
-          .map((entry) => _OrderedArchivePage(entry: entry))
-          .toList(growable: false);
+      return _naturalPageOrder(sortedImages);
     }
 
     final uniqueIndexes = metadata.pages.map((page) => page.imageIndex).toSet();
@@ -348,23 +345,23 @@ class ComicArchiveIndexer {
         metadata.pages.length == sortedImages.length &&
         metadata.pages.every((page) => page.imageIndex < sortedImages.length);
     if (!valid) {
-      return sortedImages
-          .map((entry) => _OrderedArchivePage(entry: entry))
-          .toList(growable: false);
+      return _naturalPageOrder(sortedImages);
     }
 
     final ordered = <_OrderedArchivePage>[];
     for (final page in metadata.pages) {
       final entry = sortedImages[page.imageIndex];
-      if (page.type?.toLowerCase() == 'delete') continue;
       ordered.add(_OrderedArchivePage(entry: entry, pageInfo: page));
     }
-    if (ordered.isEmpty) {
-      return sortedImages
-          .map((entry) => _OrderedArchivePage(entry: entry))
-          .toList(growable: false);
-    }
+    if (ordered.isEmpty) return _naturalPageOrder(sortedImages);
     return ordered;
+  }
+
+  List<_OrderedArchivePage> _naturalPageOrder(List<ArchiveFile> entries) {
+    final sorted = entries.toList()..sort(_compareArchiveNames);
+    return sorted
+        .map((entry) => _OrderedArchivePage(entry: entry))
+        .toList(growable: false);
   }
 
   _OrderedArchivePage _selectCover(List<_OrderedArchivePage> pages) {
