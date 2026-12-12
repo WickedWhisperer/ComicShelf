@@ -158,7 +158,7 @@ class ComicVaultBackupCodec {
     late Archive archive;
     try {
       archive = ZipDecoder().decodeBytes(bytes);
-    } on ArchiveException {
+    } catch (_) {
       throw const FormatException('The ComicVault archive is corrupt.');
     }
     if (archive.files.isEmpty || archive.files.length > maximumSections + 1) {
