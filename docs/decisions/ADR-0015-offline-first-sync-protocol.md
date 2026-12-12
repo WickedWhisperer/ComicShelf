@@ -20,6 +20,9 @@ A naive direct-to-cloud write path would make user actions dependent on network 
 7. Never sync comic bytes, absolute local paths, SAF permissions, source credentials or extension APKs by default.
 8. Use Supabase Auth + Postgres RLS as an optional transport. The client uses only a publishable key and the authenticated user's JWT.
 
+
+9. Define explicit versioned payload codecs per supported personal-data entity. Reject unknown fields and entities; bookmarks use content fingerprints, never local file identity or paths. Remote application must be transactional, idempotent and dependency-aware before transport is enabled.
+
 ## Consequences
 
 - Local-only behavior remains unchanged when sync is unconfigured or unavailable.
