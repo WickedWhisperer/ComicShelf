@@ -156,6 +156,16 @@ Acceptance:
 - PDF is implemented only after package/platform validation.
 - CBR/CB7 remains gated on native library license, platform, memory and fixture tests.
 
+### Implementation record (in progress)
+
+- Added a presentation grouping model that preserves original page indexes and covers single-page, continuous-vertical and double-page presentation, including cover-first and ComicInfo-declared double pages.
+- Integrated lazy continuous scrolling and grouped spread rendering into the existing reader. Mode changes map the active original page into the new presentation instead of rewriting progress.
+- Added reader controls for page fit, crop-to-fill, quarter-turn rotation, background, reading direction and cover-first behavior.
+- Added schema v4 bookmarks keyed to comic and original page index, with add/list/remove operations and reader UI. The existing page slider remains the page picker.
+- Added reader layout tests. Full format/analyze/test/build validation and Android physical-device checks remain outstanding.
+- Evaluated `pdfx 2.11.1` (MIT, Android PdfRenderer) and the `rar` package (native libarchive/FFI). The package/adapter gate and required fixture checks are recorded in [ADR-0010](decisions/ADR-0010-pdf-and-rar-feasibility.md). No PDF or CBR dependency is added until the full import-to-reader path and lockfile can be validated.
+- PR 4's on-disk schema v2-to-v3 migration fixture remains a carried-forward test requirement.
+
 ## PR 6 — Western comic catalogue and tracker
 
 **Branch:** `feat/comic-catalogue`  
