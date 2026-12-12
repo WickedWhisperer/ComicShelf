@@ -58,7 +58,9 @@ void main() {
     expect(decoded!.width, 32);
     expect(identical(first, second), isTrue);
     await document.close();
-    expect(() => document.loadPageImage(0, targetWidth: 640, targetHeight: 900),
-        throwsStateError);
+    await expectLater(
+      document.loadPageImage(0, targetWidth: 640, targetHeight: 900),
+      throwsStateError,
+    );
   });
 }

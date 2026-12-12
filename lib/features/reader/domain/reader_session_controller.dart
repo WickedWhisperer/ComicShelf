@@ -6,7 +6,7 @@ class ReaderSessionController {
     int initialPageIndex = 0,
     this.direction = PageDirection.leftToRight,
     this.fitMode = PageFitMode.fitScreen,
-  }) : currentPageIndex = pageCount <= 0 ? 0 : initialPageIndex.clamp(0, pageCount - 1);
+  }) : currentPageIndex = pageCount <= 0 ? 0 : initialPageIndex.clamp(0, pageCount - 1).toInt();
 
   final int pageCount;
   int currentPageIndex;

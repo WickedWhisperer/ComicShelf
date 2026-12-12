@@ -544,7 +544,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
     required int currentPageIndex,
     required int pageCount,
   }) async {
-    final safeIndex = pageCount <= 0 ? 0 : currentPageIndex.clamp(0, pageCount - 1);
+    final safeIndex = pageCount <= 0 ? 0 : currentPageIndex.clamp(0, pageCount - 1).toInt();
     await customInsert(
       '''
         INSERT INTO comic_reader_progress (comic_id, current_page_index, updated_at)

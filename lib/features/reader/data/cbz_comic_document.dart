@@ -46,8 +46,8 @@ class CbzComicDocument implements ComicDocument {
     if (pageIndex < 0 || pageIndex >= pages.length) {
       throw RangeError.index(pageIndex, pages, 'pageIndex');
     }
-    final width = targetWidth.clamp(320, 4096);
-    final height = targetHeight.clamp(320, 4096);
+    final width = targetWidth.clamp(320, 4096).toInt();
+    final height = targetHeight.clamp(320, 4096).toInt();
     final page = pages[pageIndex];
     final key = '${page.stableId}:$width:$height';
     final cached = _cache.get(key);
