@@ -206,8 +206,8 @@ void main() {
     final transport = FakeAuthTransport([
       SupabaseHttpResponse(
         200,
-        '[{"server_revision":1}]',
-        headers: const {'content-range': '0-0/23'},
+        '{"access_token":"access-token","refresh_token":"refresh-token",'
+        '"expires_in":3600,"user":{"id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}}',
       ),
     ]);
     final client = SupabaseAuthClient(
