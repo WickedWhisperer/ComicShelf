@@ -48,14 +48,29 @@ void main() {
 
     expect(result.pages, hasLength(3));
     expect(result.pages.map((page) => page.archivePath), [
-      '10.png',
-      '1.png',
       '2.png',
+      '1.png',
+      '10.png',
     ]);
     expect(result.pages.first.role, 'FrontCover');
     expect(result.metadata?.series, 'Example Series');
     expect(result.metadata?.issueNumber, '7');
     expect(await File(result.coverPath).exists(), isTrue);
+  });
+
+  test('uses natural numeric filename order when ComicInfo order is absent', () async {
+    final archive = Archive()
+      ..addFile(ArchiveFile.bytes('1.png', _tinyPng()))
+      ..addFile(ArchiveFile.bytes('10.png', _tinyPng()))
+      ..addFile(ArchiveFile.bytes('2.png', _tinyPng()));
+
+    final result = await _index(archive);
+
+    expect(result.pages.map((page) => page.archivePath), [
+      '1.png',
+      '2.png',
+      '10.png',
+    ]);
   });
 
   test('rejects path traversal entries before any extraction', () async {
