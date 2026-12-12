@@ -171,7 +171,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
             Variable.withInt(page.uncompressedSize),
             Variable.withInt(page.compressedSize),
             Variable.withInt(page.crc32),
-            Variable.withString(page.role),
+            Variable<String>(page.role),
             Variable.withInt(page.doublePage ? 1 : 0),
           ],
         );
