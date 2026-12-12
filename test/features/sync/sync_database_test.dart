@@ -1,7 +1,7 @@
 import 'package:comic_shelf/features/library/data/comic_shelf_database.dart';
 import 'package:comic_shelf/features/sync/data/sync_database_extension.dart';
 import 'package:comic_shelf/features/sync/domain/sync_event.dart';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
