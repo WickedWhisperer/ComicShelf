@@ -162,8 +162,7 @@ class MainActivity : FlutterActivity() {
                 uri,
                 arrayOf(
                     OpenableColumns.DISPLAY_NAME,
-                    OpenableColumns.SIZE,
-                    DocumentsContract.Document.COLUMN_LAST_MODIFIED
+                    OpenableColumns.SIZE
                 ),
                 null,
                 null,
@@ -172,9 +171,6 @@ class MainActivity : FlutterActivity() {
             if (cursor == null || !cursor.moveToFirst()) return null
             val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
             val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
-            val modifiedIndex = cursor.getColumnIndex(
-                DocumentsContract.Document.COLUMN_LAST_MODIFIED
-            )
             val name = if (nameIndex >= 0) cursor.getString(nameIndex) else null
             if (name.isNullOrBlank()) return null
             mapOf(
@@ -183,9 +179,7 @@ class MainActivity : FlutterActivity() {
                 "size" to if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) {
                     cursor.getLong(sizeIndex)
                 } else null,
-                "lastModified" to if (modifiedIndex >= 0 && !cursor.isNull(modifiedIndex)) {
-                    cursor.getLong(modifiedIndex)
-                } else null,
+                "lastModified" to null,
                 "persisted" to persisted
             )
         } catch (_: Exception) {
@@ -221,8 +215,7 @@ class MainActivity : FlutterActivity() {
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
             DocumentsContract.Document.COLUMN_MIME_TYPE,
-            DocumentsContract.Document.COLUMN_SIZE,
-            DocumentsContract.Document.COLUMN_LAST_MODIFIED
+            DocumentsContract.Document.COLUMN_SIZE
         )
         contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
             val idColumn = cursor.getColumnIndex(
@@ -236,9 +229,6 @@ class MainActivity : FlutterActivity() {
             )
             val sizeColumn = cursor.getColumnIndex(
                 DocumentsContract.Document.COLUMN_SIZE
-            )
-            val modifiedColumn = cursor.getColumnIndex(
-                DocumentsContract.Document.COLUMN_LAST_MODIFIED
             )
 
             while (cursor.moveToNext() && results.size < MAX_FOLDER_RESULTS) {
@@ -260,11 +250,7 @@ class MainActivity : FlutterActivity() {
                             "size" to if (sizeColumn >= 0 && !cursor.isNull(sizeColumn)) {
                                 cursor.getLong(sizeColumn)
                             } else null,
-                            "lastModified" to if (
-                                modifiedColumn >= 0 && !cursor.isNull(modifiedColumn)
-                            ) {
-                                cursor.getLong(modifiedColumn)
-                            } else null,
+                            "lastModified" to null,
                             "persisted" to persisted
                         )
                     )
@@ -291,12 +277,13 @@ class MainActivity : FlutterActivity() {
             try {
                 val uri = Uri.parse(uriString)
                 val name = queryDisplayName(uri) ?: "comic-import.cbz"
-                outputFile = File(cacheDir, "comic-import-${UUID.randomUUID()}.tmp")
+                val temporaryFile = File(cacheDir, "comic-import-${UUID.randomUUID()}.tmp")
+                outputFile = temporaryFile
                 val input = contentResolver.openInputStream(uri)
                     ?: throw IOException("The selected document is no longer available.")
                 var total = 0L
                 input.use { source ->
-                    FileOutputStream(outputFile).use { destination ->
+                    FileOutputStream(temporaryFile).use { destination ->
                         val buffer = ByteArray(64 * 1024)
                         while (true) {
                             val count = source.read(buffer)
@@ -311,7 +298,7 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 val response = mapOf(
-                    "path" to outputFile.absolutePath,
+                    "path" to temporaryFile.absolutePath,
                     "name" to name,
                     "size" to total
                 )
