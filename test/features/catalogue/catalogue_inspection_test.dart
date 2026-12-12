@@ -44,6 +44,11 @@ void main() {
       creatorId: 'creator-1',
       role: CreatorCreditRole.writer,
     );
+    await database.addIssueCredit(
+      issueId: 'issue-1',
+      creatorId: 'creator-1',
+      role: CreatorCreditRole.writer,
+    );
 
     final creators = await database.searchCreators('chip');
     expect(creators, hasLength(1));
