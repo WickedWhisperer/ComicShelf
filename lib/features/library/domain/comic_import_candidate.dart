@@ -70,8 +70,10 @@ class ComicImportScanResult {
   const ComicImportScanResult({
     required this.candidates,
     required this.failures,
+    this.cancelled = false,
   });
 
   final List<ComicImportCandidate> candidates;
   final List<ComicImportFailure> failures;
+  final bool cancelled;
 }
