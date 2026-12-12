@@ -1,5 +1,363 @@
 package com.example.comic_shelf
 
+import android.content.Intent
+import android.database.Cursor
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.Executors
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    private companion object {
+        const val CHANNEL = "com.comicshelf/storage"
+        const val PICK_FILES_REQUEST = 7410
+        const val PICK_FOLDER_REQUEST = 7411
+        const val MAX_FOLDER_RESULTS = 2000
+        const val MAX_FOLDER_DEPTH = 16
+    }
+
+    private val ioExecutor = Executors.newSingleThreadExecutor()
+    private var pendingPickerResult: MethodChannel.Result? = null
+    private var pendingPickerRequest = 0
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "pickComicFiles" -> launchPicker(
+                        Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                            putExtra(
+                                Intent.EXTRA_MIME_TYPES,
+                                arrayOf(
+                                    "application/zip",
+                                    "application/x-cbz",
+                                    "application/octet-stream"
+                                )
+                            )
+                            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                            addFlags(
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                            )
+                        },
+                        PICK_FILES_REQUEST,
+                        result
+                    )
+                    "pickComicFolder" -> launchPicker(
+                        Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                            addFlags(
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                            )
+                        },
+                        PICK_FOLDER_REQUEST,
+                        result
+                    )
+                    "copyUriToCache" -> copyUriToCache(call.arguments, result)
+                    "deleteCachedFile" -> deleteCachedFile(call.arguments, result)
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun launchPicker(
+        intent: Intent,
+        requestCode: Int,
+        result: MethodChannel.Result
+    ) {
+        if (pendingPickerResult != null) {
+            result.error("picker_busy", "A document picker is already open.", null)
+            return
+        }
+        pendingPickerResult = result
+        pendingPickerRequest = requestCode
+        try {
+            startActivityForResult(intent, requestCode)
+        } catch (error: Exception) {
+            pendingPickerResult = null
+            pendingPickerRequest = 0
+            result.error("picker_unavailable", error.message, null)
+        }
+    }
+
+    @Deprecated("The FlutterActivity result callback is used for the SAF picker.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != PICK_FILES_REQUEST && requestCode != PICK_FOLDER_REQUEST) {
+            return
+        }
+
+        val callback = pendingPickerResult ?: return
+        pendingPickerResult = null
+        pendingPickerRequest = 0
+
+        if (resultCode != RESULT_OK || data == null) {
+            callback.success(emptyList<Map<String, Any?>>())
+            return
+        }
+
+        if (requestCode == PICK_FILES_REQUEST) {
+            val uris = mutableListOf<Uri>()
+            data.clipData?.let { clip ->
+                for (index in 0 until clip.itemCount) {
+                    clip.getItemAt(index).uri?.let(uris::add)
+                }
+            }
+            if (uris.isEmpty()) data.data?.let(uris::add)
+
+            val readFlags = data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
+            val documents = uris.distinct().mapNotNull { uri ->
+                val persisted = persistReadPermission(uri, readFlags)
+                documentMetadata(uri, persisted)
+            }
+            callback.success(documents)
+            return
+        }
+
+        val treeUri = data.data
+        if (treeUri == null) {
+            callback.success(emptyList<Map<String, Any?>>())
+            return
+        }
+
+        persistReadPermission(
+            treeUri,
+            data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
+        )
+        ioExecutor.execute {
+            try {
+                val documents = scanTree(treeUri)
+                runOnUiThread { callback.success(documents) }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    callback.error("folder_scan_failed", error.message, null)
+                }
+            }
+        }
+    }
+
+    private fun persistReadPermission(uri: Uri, resultFlags: Int): Boolean {
+        val readFlag = Intent.FLAG_GRANT_READ_URI_PERMISSION
+        if (resultFlags and readFlag == 0) return false
+        return try {
+            contentResolver.takePersistableUriPermission(uri, readFlag)
+            true
+        } catch (_: SecurityException) {
+            false
+        } catch (_: IllegalArgumentException) {
+            false
+        }
+    }
+
+    private fun documentMetadata(uri: Uri, persisted: Boolean): Map<String, Any?>? {
+        var cursor: Cursor? = null
+        return try {
+            cursor = contentResolver.query(
+                uri,
+                arrayOf(
+                    OpenableColumns.DISPLAY_NAME,
+                    OpenableColumns.SIZE,
+                    DocumentsContract.Document.COLUMN_LAST_MODIFIED
+                ),
+                null,
+                null,
+                null
+            )
+            if (cursor == null || !cursor.moveToFirst()) return null
+            val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+            val modifiedIndex = cursor.getColumnIndex(
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED
+            )
+            val name = if (nameIndex >= 0) cursor.getString(nameIndex) else null
+            if (name.isNullOrBlank()) return null
+            mapOf(
+                "uri" to uri.toString(),
+                "name" to name,
+                "size" to if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) {
+                    cursor.getLong(sizeIndex)
+                } else null,
+                "lastModified" to if (modifiedIndex >= 0 && !cursor.isNull(modifiedIndex)) {
+                    cursor.getLong(modifiedIndex)
+                } else null,
+                "persisted" to persisted
+            )
+        } catch (_: Exception) {
+            null
+        } finally {
+            cursor?.close()
+        }
+    }
+
+    private fun scanTree(treeUri: Uri): List<Map<String, Any?>> {
+        val rootId = DocumentsContract.getTreeDocumentId(treeUri)
+        val results = mutableListOf<Map<String, Any?>>()
+        scanChildren(treeUri, rootId, 0, results)
+        return results
+    }
+
+    private fun scanChildren(
+        treeUri: Uri,
+        parentDocumentId: String,
+        depth: Int,
+        results: MutableList<Map<String, Any?>>
+    ) {
+        if (depth > MAX_FOLDER_DEPTH || results.size >= MAX_FOLDER_RESULTS) return
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+            treeUri,
+            parentDocumentId
+        )
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED
+        )
+        contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+            val idColumn = cursor.getColumnIndex(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID
+            )
+            val nameColumn = cursor.getColumnIndex(
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME
+            )
+            val mimeColumn = cursor.getColumnIndex(
+                DocumentsContract.Document.COLUMN_MIME_TYPE
+            )
+            val sizeColumn = cursor.getColumnIndex(
+                DocumentsContract.Document.COLUMN_SIZE
+            )
+            val modifiedColumn = cursor.getColumnIndex(
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED
+            )
+
+            while (cursor.moveToNext() && results.size < MAX_FOLDER_RESULTS) {
+                if (idColumn < 0 || nameColumn < 0 || mimeColumn < 0) continue
+                val documentId = cursor.getString(idColumn) ?: continue
+                val name = cursor.getString(nameColumn) ?: continue
+                val mime = cursor.getString(mimeColumn) ?: ""
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    scanChildren(treeUri, documentId, depth + 1, results)
+                } else if (name.endsWith(".cbz", true) || name.endsWith(".zip", true)) {
+                    val uri = DocumentsContract.buildDocumentUriUsingTree(
+                        treeUri,
+                        documentId
+                    )
+                    results.add(
+                        mapOf(
+                            "uri" to uri.toString(),
+                            "name" to name,
+                            "size" to if (sizeColumn >= 0 && !cursor.isNull(sizeColumn)) {
+                                cursor.getLong(sizeColumn)
+                            } else null,
+                            "lastModified" to if (
+                                modifiedColumn >= 0 && !cursor.isNull(modifiedColumn)
+                            ) {
+                                cursor.getLong(modifiedColumn)
+                            } else null,
+                            "persisted" to true
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun copyUriToCache(
+        arguments: Any?,
+        result: MethodChannel.Result
+    ) {
+        val values = arguments as? Map<*, *>
+        val uriString = values?.get("uri") as? String
+        val maximumBytes = (values?.get("maximumBytes") as? Number)?.toLong()
+            ?: 512L * 1024L * 1024L
+        if (uriString.isNullOrBlank() || maximumBytes <= 0) {
+            result.error("invalid_arguments", "A document URI is required.", null)
+            return
+        }
+
+        ioExecutor.execute {
+            var outputFile: File? = null
+            try {
+                val uri = Uri.parse(uriString)
+                val name = queryDisplayName(uri) ?: "comic-import.cbz"
+                outputFile = File(cacheDir, "comic-import-${UUID.randomUUID()}.tmp")
+                val input = contentResolver.openInputStream(uri)
+                    ?: throw IOException("The selected document is no longer available.")
+                var total = 0L
+                input.use { source ->
+                    FileOutputStream(outputFile).use { destination ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = source.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > maximumBytes) {
+                                throw IOException("The comic exceeds the import size limit.")
+                            }
+                            destination.write(buffer, 0, count)
+                        }
+                        destination.fd.sync()
+                    }
+                }
+                val response = mapOf(
+                    "path" to outputFile.absolutePath,
+                    "name" to name,
+                    "size" to total
+                )
+                runOnUiThread { result.success(response) }
+            } catch (error: Exception) {
+                outputFile?.delete()
+                runOnUiThread {
+                    result.error("copy_failed", error.message, null)
+                }
+            }
+        }
+    }
+
+    private fun queryDisplayName(uri: Uri): String? {
+        contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) return cursor.getString(index)
+            }
+        }
+        return null
+    }
+
+    private fun deleteCachedFile(arguments: Any?, result: MethodChannel.Result) {
+        val path = (arguments as? Map<*, *>)?.get("path") as? String
+        if (path.isNullOrBlank()) {
+            result.error("invalid_arguments", "A cache path is required.", null)
+            return
+        }
+        val file = File(path).canonicalFile
+        val cacheRoot = cacheDir.canonicalFile
+        if (file.parentFile != cacheRoot || !file.name.startsWith("comic-import-")) {
+            result.error("invalid_path", "The requested file is not an import cache file.", null)
+            return
+        }
+        result.success(file.delete() || !file.exists())
+    }
+
+    override fun onDestroy() {
+        ioExecutor.shutdown()
+        super.onDestroy()
+    }
+}
