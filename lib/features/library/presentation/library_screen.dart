@@ -52,8 +52,21 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       try {
         final db = await ref.read(comicShelfDatabaseProvider.future);
         final saved = await db.getLibraryPreference('displayMode');
-        if (mounted && saved != null && ['compactGrid', 'comfortableGrid', 'coverOnly', 'list'].contains(saved)) {
-          setState(() => _displayMode = saved);
+        final savedSort = await db.getLibraryPreference('sort');
+        final savedDescending = await db.getLibraryPreference('sortDescending');
+        final savedCategory = await db.getLibraryPreference('selectedCategoryId');
+        final categories = await db.getCategories();
+        final selected = categories.where((item) => item.id == savedCategory && !item.hidden);
+        if (mounted) {
+          setState(() {
+            if (saved != null && ['compactGrid', 'comfortableGrid', 'coverOnly', 'list'].contains(saved)) {
+              _displayMode = saved;
+            }
+            final sorts = LibrarySort.values.where((item) => item.name == savedSort);
+            if (sorts.isNotEmpty) _sort = sorts.first;
+            _descending = savedDescending != 'false';
+            _categoryId = selected.isEmpty ? null : selected.first.id;
+          });
         }
       } catch (_) {
         // The default display mode remains usable if a platform preference read fails.
@@ -92,6 +105,23 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                               if (_categoryId == category.id && !category.hidden) {
                                 setState(() => _categoryId = null);
                               }
+                            } else if (action == 'rename') {
+                              final controller = TextEditingController(text: category.name);
+                              final name = await showDialog<String>(
+                                context: context,
+                                builder: (dialogContext) => AlertDialog(
+                                  title: const Text('Rename category'),
+                                  content: TextField(controller: controller, autofocus: true),
+                                  actions: [
+                                    TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+                                    FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Save')),
+                                  ],
+                                ),
+                              );
+                              controller.dispose();
+                              if (name != null && name.trim().isNotEmpty) {
+                                await db.renameCategory(category.id, name);
+                              }
                             } else if (action == 'delete') {
                               await db.deleteCategory(category.id);
                               if (_categoryId == category.id) { setState(() => _categoryId = null); }
@@ -101,6 +131,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                           },
                           itemBuilder: (context) => [
                             PopupMenuItem(value: 'visibility', child: Text(category.hidden ? 'Show category' : 'Hide category')),
+                            const PopupMenuItem(value: 'rename', child: Text('Rename')),
                             const PopupMenuItem(value: 'delete', child: Text('Delete category')),
                           ],
                         ),
@@ -118,6 +149,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _selectCategory(String? categoryId) async {
+    setState(() => _categoryId = categoryId);
+    final db = await ref.read(comicShelfDatabaseProvider.future);
+    await db.saveLibraryPreference('selectedCategoryId', categoryId ?? '');
   }
 
   Future<void> _bulkRemoveFromCategory() async {
@@ -445,7 +482,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         ),
       ),
     );
-    if (result != null) { setState(() { _sort = result.$1; _descending = result.$2; }); }
+    if (result != null) {
+      setState(() { _sort = result.$1; _descending = result.$2; });
+      final db = await ref.read(comicShelfDatabaseProvider.future);
+      await db.saveLibraryPreference('sort', _sort.name);
+      await db.saveLibraryPreference('sortDescending', _descending.toString());
+    }
   }
 
   Future<void> _filterLibrary() async {
@@ -483,6 +525,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final categoriesAsync = ref.watch(libraryCategoriesProvider);
     final categories = categoriesAsync.asData?.value ?? const <LibraryCategory>[];
     final visibleCategories = categories.where((item) => !item.hidden).toList();
+    final selectedCategory = visibleCategories.where((item) => item.id == _categoryId);
+    final pageTitle = selectedCategory.isEmpty ? 'Library' : selectedCategory.first.name;
     return Scaffold(
       appBar: AppBar(
         title: _selectionMode
@@ -493,7 +537,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     decoration: const InputDecoration(hintText: 'Search library', border: InputBorder.none),
                     onChanged: (value) => setState(() => _search = value),
                   )
-                : const Text('Library'),
+                : Text(pageTitle),
         leading: _selectionMode
             ? IconButton(
                 onPressed: () => setState(() { _selectionMode = false; _selectedIds.clear(); }),
@@ -552,14 +596,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               children: [
-                ChoiceChip(label: const Text('All'), selected: _categoryId == null, onSelected: (_) => setState(() => _categoryId = null)),
+                ChoiceChip(label: const Text('All'), selected: _categoryId == null, onSelected: (_) => _selectCategory(null)),
                 for (final category in visibleCategories)
                   Padding(
                     padding: const EdgeInsets.only(left: 8),
                     child: ChoiceChip(
                       label: Text('${category.name} · ${category.itemCount}'),
                       selected: _categoryId == category.id,
-                      onSelected: (_) => setState(() => _categoryId = category.id),
+                      onSelected: (_) => _selectCategory(category.id),
                     ),
                   ),
                 IconButton(onPressed: _createCategory, icon: const Icon(Icons.add), tooltip: 'Add category'),
@@ -574,8 +618,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             error: (_, _) => _LibraryError(onRetry: _refreshLibrary),
             data: (comics) {
               if (comics.isEmpty) {
-                final noFilter = _search.isEmpty && _publisher == null && _year == null && _categoryId == null;
+                final noFilter = _search.isEmpty && _publisher == null && _year == null && _hasMetadata == null && _categoryId == null;
                 if (noFilter) { return _EmptyLibrary(isImporting: _isImporting, onImport: _showImportOptions); }
+                if (_categoryId != null && _search.isEmpty && _publisher == null && _year == null && _hasMetadata == null) {
+                  return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const Text('This category is empty'),
+                    TextButton(onPressed: () => _selectCategory(null), child: const Text('Show all comics')),
+                  ]));
+                }
                 return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                   const Text('No matching comics'),
                   TextButton(onPressed: () => setState(() {
