@@ -8,7 +8,7 @@ import '../domain/comic_import_candidate.dart';
 import '../domain/local_comic.dart';
 
 class ComicShelfDatabase extends GeneratedDatabase {
-  ComicShelfDatabase(QueryExecutor executor) : super(executor);
+  ComicShelfDatabase(super.executor);
 
   static Future<ComicShelfDatabase> open() async {
     final directory = await getApplicationSupportDirectory();
