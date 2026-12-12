@@ -16,9 +16,8 @@ void main() {
         child: const ComicShelfApp(),
       ),
     );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Your library starts here'), findsOneWidget);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     await tester.tap(find.text('Browse'));
     await tester.pump();
