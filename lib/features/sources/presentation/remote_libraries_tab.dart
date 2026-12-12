@@ -80,7 +80,7 @@ class _RemoteLibrariesTabState extends ConsumerState<RemoteLibrariesTab> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 DropdownButtonFormField<String>(
-                  value: kind,
+                  initialValue: kind,
                   decoration: const InputDecoration(labelText: 'Server type'),
                   items: const [
                     DropdownMenuItem(value: 'komga', child: Text('Komga')),
