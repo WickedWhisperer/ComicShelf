@@ -21,6 +21,9 @@ Metadata providers can disagree or change their response formats. A refresh must
 8. Treat GCD API v1 as an unstable external contract behind a versioned mapper. Do not assume API field names or cover-image rights are permanent. Record CC BY-SA 4.0 attribution and source provenance for imported data.
 9. Keep Metron optional and user-authenticated; do not write to remote accounts in this milestone. Do not integrate Comic Vine by default.
 
+10. Persist competing provider field values in a dedicated candidate table. Users must be able to compare the current value and provider candidates and explicitly accept a candidate or retain the current value; resolving one candidate supersedes competing pending values for that field.
+11. Keep live GCD HTTP transport out of the local-first catalogue milestone. The API is experimental and its response schema is explicitly unstable; validate a captured live response when the external-catalogue connector is implemented, and never label synthetic test data as a captured response.
+
 ## Consequences
 
 - Schema v5 introduces catalogue and user-state tables while retaining the existing local CBZ database.
