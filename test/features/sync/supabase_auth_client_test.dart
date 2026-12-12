@@ -63,7 +63,9 @@ void main() {
     publishableKey: 'sb_publishable_test_key',
   );
 
-  test('sign-in sends credentials to the password grant and stores refresh token', () async {
+  test(
+    'sign-in sends credentials to the password grant and stores refresh token',
+    () async {
     final store = FakeTokenStore();
     final transport = FakeAuthTransport([
       SupabaseHttpResponse(200, '{"access_token":"access-token",'
@@ -83,21 +85,33 @@ void main() {
     );
 
     expect(transport.requests.single.uri.path, '/auth/v1/token');
-    expect(transport.requests.single.uri.queryParameters['grant_type'], 'password');
+    expect(
+      transport.requests.single.uri.queryParameters['grant_type'],
+      'password',
+    );
     expect(transport.requests.single.headers['apikey'], config.publishableKey);
-    expect(transport.requests.single.body, contains('"email":"reader@example.test"'));
+    expect(
+      transport.requests.single.body,
+      contains('"email":"reader@example.test"'),
+    );
     expect(session.userId, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
     expect(session.email, 'reader@example.test');
     expect(store.value, 'refresh-token');
     expect(await client.validAccessToken(), 'access-token');
     client.dispose();
     expect(transport.closed, isTrue);
-  });
+    },
+  );
 
-  test('signup confirmation response does not create an authenticated session', () async {
+  test(
+    'signup confirmation response does not create an authenticated session',
+    () async {
     final store = FakeTokenStore();
     final transport = FakeAuthTransport([
-      const SupabaseHttpResponse(200, '{"id":"pending-user","email":"reader@example.test"}'),
+      const SupabaseHttpResponse(
+        200,
+        '{"id":"pending-user","email":"reader@example.test"}',
+      ),
     ]);
     final client = SupabaseAuthClient(
       config: config,
@@ -114,14 +128,19 @@ void main() {
     expect(client.currentSession, isNull);
     expect(store.value, isNull);
     client.dispose();
-  });
+    },
+  );
 
-  test('restores an existing session using the saved refresh token', () async {
+  test(
+    'restores an existing session using the saved refresh token',
+    () async {
     final store = FakeTokenStore()..value = 'old-refresh-token';
     final transport = FakeAuthTransport([
-      SupabaseHttpResponse(200,
-          '{"access_token":"new-access","refresh_token":"rotated-refresh",'
-          '"expires_in":3600,"user":{"id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}}'),
+      SupabaseHttpResponse(
+        200,
+        '{"access_token":"new-access","refresh_token":"rotated-refresh",'
+            '"expires_in":3600,"user":{"id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}}',
+      ),
     ]);
     final client = SupabaseAuthClient(
       config: config,
@@ -131,14 +150,23 @@ void main() {
 
     final session = await client.restoreSession();
 
-    expect(transport.requests.single.uri.queryParameters['grant_type'], 'refresh_token');
-    expect(transport.requests.single.body, contains('"refresh_token":"old-refresh-token"'));
+    expect(
+      transport.requests.single.uri.queryParameters['grant_type'],
+      'refresh_token',
+    );
+    expect(
+      transport.requests.single.body,
+      contains('"refresh_token":"old-refresh-token"'),
+    );
     expect(session?.accessToken, 'new-access');
     expect(store.value, 'rotated-refresh');
     client.dispose();
-  });
+    },
+  );
 
-  test('clears a rejected refresh token but keeps network failures retryable', () async {
+  test(
+    'clears a rejected refresh token but keeps network failures retryable',
+    () async {
     final invalidStore = FakeTokenStore()..value = 'revoked-refresh-token';
     final invalidTransport = FakeAuthTransport([
       const SupabaseHttpResponse(400, '{"error_code":"refresh_token_not_found"}'),
@@ -163,9 +191,12 @@ void main() {
     expect(offlineClient.restoreSession(), throwsStateError);
     expect(offlineStore.value, 'still-valid-refresh-token');
     offlineClient.dispose();
-  });
+    },
+  );
 
-  test('does not expose raw Supabase error response bodies', () async {
+  test(
+    'does not expose raw Supabase error response bodies',
+    () async {
     final store = FakeTokenStore();
     final transport = FakeAuthTransport([
       const SupabaseHttpResponse(
@@ -191,5 +222,6 @@ void main() {
       expect(error.toString(), isNot(contains('incorrect')));
     }
     client.dispose();
-  });
+    },
+  );
 }
