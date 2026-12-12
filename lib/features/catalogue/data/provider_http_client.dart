@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 class ProviderHttpException implements Exception {
   const ProviderHttpException(this.message, {this.statusCode});
