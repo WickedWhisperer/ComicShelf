@@ -65,6 +65,24 @@ void main() {
       ]);
     });
 
+    test('mode changes keep the active original page in its new group', () {
+      const activePage = 4;
+      for (final mode in ReaderPresentationMode.values) {
+        final groups = buildReaderPageGroups(
+          pageCount: 7,
+          mode: mode,
+          coverFirst: true,
+        );
+        final groupIndex = readerPageGroupIndexForPage(groups, activePage);
+        expect(groupIndex, greaterThanOrEqualTo(0));
+        expect(groups[groupIndex].pageIndices, contains(activePage));
+      }
+    });
+
+    test('missing page has no presentation group', () {
+      expect(readerPageGroupIndexForPage(const [], 0), -1);
+    });
+
     test('rejects negative page counts', () {
       expect(
         () => buildReaderPageGroups(
