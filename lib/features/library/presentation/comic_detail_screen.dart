@@ -111,6 +111,110 @@ class ComicDetailScreen extends ConsumerWidget {
     summary.dispose();
   }
 
+
+  Future<void> _matchToCatalogue(
+    BuildContext context,
+    WidgetRef ref,
+    LocalComic comic,
+  ) async {
+    final database = await ref.read(comicShelfDatabaseProvider.future);
+    final series = await database.searchCatalogueSeries('');
+    if (series.isEmpty) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Add a catalogue series first.')),
+        );
+      }
+      return;
+    }
+
+    final seriesId = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Choose a series'),
+        content: SizedBox(
+          width: 420,
+          height: 360,
+          child: ListView.builder(
+            itemCount: series.length,
+            itemBuilder: (context, index) {
+              final item = series[index];
+              final run = [
+                if (item.volume != null) 'Vol. ${item.volume}',
+                if (item.startYear != null) item.startYear.toString(),
+              ].join(' • ');
+              return ListTile(
+                title: Text(item.title),
+                subtitle: run.isEmpty ? null : Text(run),
+                onTap: () => Navigator.pop(dialogContext, item.id),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (seriesId == null) return;
+
+    final issues = await database.getIssuesForSeries(seriesId);
+    if (issues.isEmpty) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('This series has no issues yet.')),
+        );
+      }
+      return;
+    }
+
+    final issueId = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Choose an issue'),
+        content: SizedBox(
+          width: 420,
+          height: 360,
+          child: ListView.builder(
+            itemCount: issues.length,
+            itemBuilder: (context, index) {
+              final issue = issues[index];
+              return ListTile(
+                title: Text('#${issue.displayNumber}'),
+                subtitle: issue.title == null ? null : Text(issue.title!),
+                onTap: () => Navigator.pop(dialogContext, issue.id),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (issueId == null) return;
+
+    await database.linkLocalComicToIssue(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      localComicId: comic.id,
+      issueId: issueId,
+      confidence: 1,
+      source: 'manual',
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Local file linked to catalogue issue.')),
+      );
+    }
+  }
+
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final comic = ref.watch(localComicProvider(comicId));
@@ -168,6 +272,11 @@ class ComicDetailScreen extends ConsumerWidget {
                 onPressed: () => context.push('/reader/${item.id}'),
                 icon: const Icon(Icons.menu_book_outlined),
                 label: const Text('Read comic'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _matchToCatalogue(context, ref, item),
+                icon: const Icon(Icons.link),
+                label: const Text('Match to catalogue issue'),
               ),
               const Divider(height: 32),
               Text('Comic metadata', style: theme.textTheme.titleMedium),
