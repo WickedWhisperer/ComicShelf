@@ -137,9 +137,9 @@ Page descriptors are read from the existing comic_pages index; the original page
 Schema v3 adds comic_reader_progress, keyed by local comic ID, and stores the zero-based original page index plus its update timestamp. Writes are debounced during navigation and flushed when the app is backgrounded or the reader route closes. Read/completed state remains separate and is not inferred merely from opening a document.
 
 
-## Catalogue and tracker schema (PR 6, schema v5)
+## Catalogue and tracker schema (PR 6, schema v6)
 
-The catalogue is a separate local domain from imported files. Schema v5 adds normalized publisher, imprint, creator, series/run, issue, variant, collected-edition, issue-credit, external-identifier and field-level metadata-provenance records. The issue display_number is text and deliberately has no uniqueness constraint: 1, 1A, 1/2, Annual 2, 0, -1 and reprints can coexist in one run when source data says they are distinct.
+The catalogue is a separate local domain from imported files. Schema v5 adds normalized publisher, imprint, creator, series/run, issue, variant, collected-edition, issue-credit, external-identifier and field-level metadata-provenance records. Schema v6 adds persisted provider metadata candidates and explicit conflict resolution; selecting a candidate updates the reviewed field and supersedes competing pending values. The issue display_number is text and deliberately has no uniqueness constraint: 1, 1A, 1/2, Annual 2, 0, -1 and reprints can coexist in one run when source data says they are distinct.
 
 local_file_link connects an imported archive to a catalogue issue only after explicit or sufficiently confident matching. An imported local comic remains valid with zero links. Provider IDs are stored as external identifiers, never as internal primary keys.
 
