@@ -308,27 +308,59 @@ class ComicArchiveIndexer {
   }
 
   (int, int)? _webpDimensions(Uint8List bytes) {
-    if (bytes.length < 30) return null;
-    final chunk = ascii.decode(bytes.sublist(12, 16), allowInvalid: true);
-    if (chunk == 'VP8X') {
-      final width = 1 + bytes[24] + (bytes[25] << 8) + (bytes[26] << 16);
-      final height = 1 + bytes[27] + (bytes[28] << 8) + (bytes[29] << 16);
-      return (width, height);
-    }
-    if (chunk == 'VP8 ' && bytes.length >= 30) {
-      if (bytes[23] != 0x9d || bytes[24] != 0x01 || bytes[25] != 0x2a) {
-        return null;
+    var offset = 12;
+    while (offset + 8 <= bytes.length) {
+      final chunkType = ascii.decode(
+        bytes.sublist(offset, offset + 4),
+        allowInvalid: true,
+      );
+      final chunkSize = bytes[offset + 4] |
+          (bytes[offset + 5] << 8) |
+          (bytes[offset + 6] << 16) |
+          (bytes[offset + 7] << 24);
+      final dataStart = offset + 8;
+      if (chunkSize < 0 || dataStart + chunkSize > bytes.length) return null;
+
+      if (chunkType == 'VP8X' && chunkSize >= 10) {
+        final width = 1 +
+            bytes[dataStart + 4] +
+            (bytes[dataStart + 5] << 8) +
+            (bytes[dataStart + 6] << 16);
+        final height = 1 +
+            bytes[dataStart + 7] +
+            (bytes[dataStart + 8] << 8) +
+            (bytes[dataStart + 9] << 16);
+        return (width, height);
       }
-      final width = (bytes[26] | (bytes[27] << 8)) & 0x3fff;
-      final height = (bytes[28] | (bytes[29] << 8)) & 0x3fff;
-      return (width, height);
-    }
-    if (chunk == 'VP8L' && bytes.length >= 25 && bytes[20] == 0x2f) {
-      final width = 1 + bytes[21] + ((bytes[22] & 0x3f) << 8);
-      final height = 1 + ((bytes[22] >> 6) |
-          (bytes[23] << 2) |
-          ((bytes[24] & 0x0f) << 10));
-      return (width, height);
+
+      if (chunkType == 'VP8 ' && chunkSize >= 10) {
+        final frameStart = dataStart + 3;
+        if (bytes[frameStart] != 0x9d ||
+            bytes[frameStart + 1] != 0x01 ||
+            bytes[frameStart + 2] != 0x2a) {
+          return null;
+        }
+        final width = (bytes[frameStart + 3] |
+                (bytes[frameStart + 4] << 8)) &
+            0x3fff;
+        final height = (bytes[frameStart + 5] |
+                (bytes[frameStart + 6] << 8)) &
+            0x3fff;
+        return (width, height);
+      }
+
+      if (chunkType == 'VP8L' && chunkSize >= 5 && bytes[dataStart] == 0x2f) {
+        final width = 1 +
+            bytes[dataStart + 1] +
+            ((bytes[dataStart + 2] & 0x3f) << 8);
+        final height = 1 +
+            ((bytes[dataStart + 2] >> 6) |
+                (bytes[dataStart + 3] << 2) |
+                ((bytes[dataStart + 4] & 0x0f) << 10));
+        return (width, height);
+      }
+
+      offset = dataStart + chunkSize + (chunkSize.isOdd ? 1 : 0);
     }
     return null;
   }
