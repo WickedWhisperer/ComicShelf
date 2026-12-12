@@ -167,9 +167,9 @@ Acceptance:
 
 ## PR 6 — Western comic catalogue and tracker
 
-**Branch:** feat/comic-catalogue  
+**Branch:** `feat/comic-catalogue`  
 **Milestone:** 3  
-**Status:** In progress; local schema/domain/tracker/matching vertical slice implemented. UI and CI validation underway.
+**Status:** In progress; catalogue/tracker vertical slice and creator/provenance inspection are implemented. CI is validating the latest head.
 
 ### Implementation record
 
@@ -181,18 +181,19 @@ Acceptance:
 - Added a scored manual local-file-to-issue matching sheet from comic detail. Candidates expose score, run identity, publisher, matched fields and mismatches; a high-confidence unique candidate is highlighted but the user confirms the link.
 - Added explainable match scoring with matched fields/mismatches and a conservative auto-match threshold/lead rule.
 - Added field-level metadata merge precedence: user override > ComicInfo > primary provider > secondary provider.
-- Added a versioned GCD v1 payload mapper. It does not make live requests or import cover artwork; GCD's own documentation says API fields/data format are unstable, and cover-image rights are reserved separately.
-- Added schema v4→v5 migration, catalogue/tracker persistence, issue-matching, metadata precedence and GCD mapping tests.
+- Added a versioned GCD v1 payload mapper. It does not make live requests or import cover artwork; GCD's API schema is unstable and cover-art rights are separate from metadata licensing.
+- Added creator directory search, creator detail with issue-credit history, manual issue-credit entry, and a metadata provenance browser showing provider, field, retrieval time, license, confidence and source URL.
+- Added schema v4→v5 migration, catalogue/tracker persistence, issue-matching, metadata precedence, GCD mapping, creator-credit and provenance-query tests.
 
 ### Remaining acceptance
 
-- [ ] Verify schema v1→v5 upgrade on a full historical database fixture (the current migration test exercises v4→v5; PR 5 covers v2→v4).
+- [ ] Verify schema v1→v5 upgrade on a full historical database fixture (PR 5 covers v2→v4; PR 6 tests v4→v5 and the v2→v5 upgrade path).
 - [ ] Add and validate a real GCD response fixture captured from an allowed endpoint; no assumptions about unstable fields should ship without this.
-- [ ] Add a conflict-review UI for provider refreshes and field provenance inspection.
+- [ ] Add a true field-conflict review/selection workflow once provider candidate values are persisted. Current UI is provenance inspection, not a fabricated conflict resolver.
 - [x] Add issue-level ratings, notes, grade/condition and purchase-detail editing UI.
-- [ ] Add catalogue creator detail/navigation and issue credits UI.
+- [x] Add catalogue creator detail/navigation and issue credits UI.
 - [ ] Run formatter, analyzer, all tests and Android debug build on the final PR head.
-- [ ] Verify Browse, matching and tracker interactions on physical Android.
+- [ ] Verify Browse, matching, creator credits and tracker interactions on physical Android.
 
 ### Provider constraints
 
