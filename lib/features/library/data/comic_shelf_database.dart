@@ -1029,6 +1029,65 @@ class ComicShelfDatabase extends GeneratedDatabase {
     return candidates;
   }
 
+  Future<IssueTrackingState> getIssueTrackingState(String issueId) async {
+    final rows = await customSelect(
+      'SELECT * FROM user_issue_state WHERE issue_id = ?',
+      variables: [Variable.withString(issueId)],
+    ).get();
+    if (rows.isEmpty) {
+      return IssueTrackingState(
+        issueId: issueId,
+        readStatus: IssueReadingStatus.unread,
+      );
+    }
+
+    final data = rows.single.data;
+    T enumValue<T extends Enum>(List<T> values, Object? value, T fallback) {
+      return values.firstWhere(
+        (item) => item.name == value,
+        orElse: () => fallback,
+      );
+    }
+
+    final readAt = data['read_at'] as int?;
+    final purchaseDate = data['purchase_date'] as String?;
+    return IssueTrackingState(
+      issueId: issueId,
+      readStatus: enumValue(
+        IssueReadingStatus.values,
+        data['read_status'],
+        IssueReadingStatus.unread,
+      ),
+      currentPage: data['current_page'] as int? ?? 0,
+      progress: (data['progress'] as num?)?.toDouble() ?? 0,
+      readAt: readAt == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(readAt),
+      rating: (data['rating'] as num?)?.toDouble(),
+      notes: data['notes'] as String?,
+      ownershipStatus: enumValue(
+        IssueOwnershipStatus.values,
+        data['ownership_status'],
+        IssueOwnershipStatus.notOwned,
+      ),
+      ownedFormat: data['owned_format'] == null
+          ? null
+          : enumValue(
+              OwnedIssueFormat.values,
+              data['owned_format'],
+              OwnedIssueFormat.custom,
+            ),
+      condition: data['condition'] as String?,
+      grade: data['grade'] as String?,
+      purchasePriceMinor: data['purchase_price_minor'] as int?,
+      purchaseCurrency: data['purchase_currency'] as String?,
+      purchaseStore: data['purchase_store'] as String?,
+      purchaseDate: purchaseDate == null
+          ? null
+          : DateTime.tryParse(purchaseDate),
+    );
+  }
+
   Future<List<LocalComic>> getLibrary({
     LibraryQuery query = const LibraryQuery(),
   }) async {
