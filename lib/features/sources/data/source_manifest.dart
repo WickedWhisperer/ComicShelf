@@ -73,7 +73,7 @@ class DeclarativeSourceManifest {
       if (value.keys.any((key) => key != 'path' && key != 'query')) throw const FormatException('Source endpoint contains unknown fields.');
       final path = value['path'], query = value['query'] ?? const <String, dynamic>{};
       if (path is! String || path.isEmpty || path.length > 256 || path.startsWith('/') ||
-          path.contains(r'\') || Uri.decodeComponent(path).split('/').any((part) => part == '..') || Uri.decodeComponent(path).contains(r'\\') || path.contains('?') || path.contains('#') ||
+          path.contains(r'\') || Uri.decodeComponent(path).split('/').any((part) => part == '..') || Uri.decodeComponent(path).contains(String.fromCharCode(92)) || path.contains('?') || path.contains('#') ||
           query is! Map<String, dynamic>) {
         throw const FormatException('Source endpoint path or query is invalid.');
       }

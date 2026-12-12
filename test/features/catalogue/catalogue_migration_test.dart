@@ -51,14 +51,19 @@ void main() {
           "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('comic_sources', 'source_saved_searches')",
         ).get();
         expect(sourceTables, hasLength(2));
-        await database.addSourceRecord(
+        final savedSourceId = await database.addSourceRecord(
           id: 'source-1', name: 'Example OPDS', kind: 'opds',
           baseUri: 'https://catalog.example/opds',
         );
-        await database.saveSourceSearch(id: 'search-1', sourceId: 'source-1', query: 'Batman');
+        final duplicateSourceId = await database.addSourceRecord(
+          id: 'source-2', name: 'Example OPDS Updated', kind: 'opds',
+          baseUri: 'https://catalog.example/opds',
+        );
+        expect(duplicateSourceId, savedSourceId);
+        await database.saveSourceSearch(id: 'search-1', sourceId: savedSourceId, query: 'Batman');
         expect(await database.getSourceRecords(), hasLength(1));
         expect(await database.getSavedSourceSearches(), hasLength(1));
-        await database.deleteSourceRecord('source-1');
+        await database.deleteSourceRecord(savedSourceId);
         expect(await database.getSavedSourceSearches(), isEmpty);
 
         final local = await database

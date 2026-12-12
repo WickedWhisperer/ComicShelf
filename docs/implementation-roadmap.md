@@ -250,6 +250,10 @@ Acceptance:
 - Manifest validation is strict; no arbitrary downloaded code.
 - Per-source credentials are isolated and user-controlled.
 
+### PR 8 implementation notes
+
+The source engine keeps OPDS/manifest providers portable and separate from local content. SQLite schema v8 stores source definitions and saved searches. Android Keystore-backed AES-GCM storage isolates per-source bearer credentials. The source bridge reports API version 1 and exposes credential operations only; it does not execute extension APKs. Production APK execution remains gated by PR 9.
+
 ## PR 9 — Android APK source runtime (gated)
 
 **Branch:** `feat/android-source-runtime`  
