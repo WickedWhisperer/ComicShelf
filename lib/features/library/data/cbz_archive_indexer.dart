@@ -348,12 +348,8 @@ class ComicArchiveIndexer {
       return _naturalPageOrder(archiveImages);
     }
 
-    final uniqueIndexes = metadata.pages.map((page) => page.imageIndex).toSet();
-    final valid = uniqueIndexes.length == metadata.pages.length &&
-        metadata.pages.length == sortedImages.length &&
-        metadata.pages.every((page) => page.imageIndex < sortedImages.length);
-    if (!valid) {
-      return _naturalPageOrder(sortedImages);
+    if (!_hasValidPageOrder(metadata, archiveImages.length)) {
+      return _naturalPageOrder(archiveImages);
     }
 
     final ordered = <_OrderedArchivePage>[];
