@@ -22,7 +22,7 @@ class _CatalogueInspectionScreenState
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
+    _tabs = TabController(length: 3, vsync: this);
   }
 
   @override
@@ -182,12 +182,16 @@ class _CatalogueInspectionScreenState
               text: 'Metadata sources',
               icon: Icon(Icons.fact_check_outlined),
             ),
+            Tab(
+              text: 'Conflicts',
+              icon: Icon(Icons.compare_arrows),
+            ),
           ],
         ),
       ),
       body: TabBarView(
         controller: _tabs,
-        children: [_buildCreators(), _buildProvenance()],
+        children: [_buildCreators(), _buildProvenance(), _buildConflicts()],
       ),
     );
   }
@@ -257,6 +261,116 @@ class _CatalogueInspectionScreenState
               ),
             ),
           ],
+        );
+      },
+    );
+  }
+
+
+  Widget _buildConflicts() {
+    return FutureBuilder<List<Map<String, Object?>>>(
+      future: ref
+          .watch(comicShelfDatabaseProvider.future)
+          .then((database) => database.getPendingMetadataCandidates()),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return const Center(child: Text('Could not load metadata conflicts.'));
+        }
+        final candidates = snapshot.data ?? const <Map<String, Object?>>[];
+        if (candidates.isEmpty) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'No metadata conflicts need review. When multiple providers '
+                'supply competing values, compare them here and choose which '
+                'value should be kept.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: candidates.length,
+          itemBuilder: (context, index) {
+            final candidate = candidates[index];
+            final retrievedAt = DateTime.fromMillisecondsSinceEpoch(
+              candidate['retrieved_at']! as int,
+            ).toLocal();
+            final current = candidate['current_value']?.toString() ?? '—';
+            final proposed = candidate['candidate_value'] as String;
+            return Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${candidate['entity_type']} · ${candidate['field_name']}',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    Text('Current value: $current'),
+                    const SizedBox(height: 4),
+                    Text('Provider value: $proposed'),
+                    const SizedBox(height: 8),
+                    Text(
+                      [
+                        candidate['provider'],
+                        if (candidate['license_id'] != null)
+                          candidate['license_id'],
+                        if (candidate['confidence'] != null)
+                          'Confidence ${(candidate['confidence']! as num).toStringAsFixed(2)}',
+                        retrievedAt.toString(),
+                      ].join(' · '),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    if (candidate['source_url'] != null) ...[
+                      const SizedBox(height: 4),
+                      SelectableText(candidate['source_url'] as String),
+                    ],
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        FilledButton(
+                          onPressed: () async {
+                            final database = await ref.read(
+                              comicShelfDatabaseProvider.future,
+                            );
+                            await database.resolveMetadataCandidate(
+                              candidate['id']! as String,
+                              useCandidate: true,
+                            );
+                            if (mounted) setState(() {});
+                          },
+                          child: const Text('Use provider value'),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            final database = await ref.read(
+                              comicShelfDatabaseProvider.future,
+                            );
+                            await database.resolveMetadataCandidate(
+                              candidate['id']! as String,
+                              useCandidate: false,
+                            );
+                            if (mounted) setState(() {});
+                          },
+                          child: const Text('Keep current value'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         );
       },
     );
