@@ -1,0 +1,33 @@
+name: Supabase RLS Tests
+
+on:
+  push:
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase_ci.yml"
+  pull_request:
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase_ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  database-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start local Supabase stack
+        run: supabase start
+      - name: Apply migrations
+        run: supabase db reset
+      - name: Run database and RLS tests
+        run: supabase test db
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup

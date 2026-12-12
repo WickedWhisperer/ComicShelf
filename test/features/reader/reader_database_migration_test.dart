@@ -79,7 +79,7 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.data['user_version'], 10);
+        expect(version.data['user_version'], 11);
 
         final comic = await database
             .customSelect(
@@ -162,7 +162,7 @@ void main() {
           final version = await database
               .customSelect('PRAGMA user_version')
               .getSingle();
-          expect(version.data['user_version'], 10);
+          expect(version.data['user_version'], 11);
 
           await database.addReaderBookmark(
             id: 'bookmark-1',
