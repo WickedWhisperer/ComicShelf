@@ -673,7 +673,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
 
   Future<void> addSeriesToLibrary(String id, String seriesId) async {
     await customInsert(
-      'INSERT INTO library_series (id, series_id, added_at) VALUES (?, ?, ?)',
+      'INSERT INTO library_series (id, series_id, added_at) VALUES (?, ?, ?) ON CONFLICT(series_id) DO NOTHING',
       variables: [
         Variable.withString(id),
         Variable.withString(seriesId),
