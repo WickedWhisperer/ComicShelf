@@ -164,14 +164,14 @@ void main() {
   test(
     'explicit local read actions persist the manual-state marker',
     () async {
-    await database.customStatement(
-      "INSERT INTO series (id, title, sort_title, created_at, updated_at) VALUES ('series-1', 'Series', 'Series', 1, 1)",
-    );
-    await database.customStatement(
-      "INSERT INTO issue (id, series_id, display_number, created_at, updated_at) VALUES ('issue-1', 'series-1', '1', 1, 1)",
-    );
+      await database.customStatement(
+        "INSERT INTO series (id, title, sort_title, created_at, updated_at) VALUES ('series-1', 'Series', 'Series', 1, 1)",
+      );
+      await database.customStatement(
+        "INSERT INTO issue (id, series_id, display_number, created_at, updated_at) VALUES ('issue-1', 'series-1', '1', 1, 1)",
+      );
 
-    await database.setIssueReadStatus('issue-1', IssueReadingStatus.read);
+      await database.setIssueReadStatus('issue-1', IssueReadingStatus.read);
       final state = await database
           .customSelect(
             'SELECT read_state_is_manual FROM user_issue_state WHERE issue_id = ?',
