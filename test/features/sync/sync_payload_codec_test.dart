@@ -196,8 +196,8 @@ void main() {
     final encoded = registry.encode(bookmark);
 
     expect(encoded, contains('contentSha256'));
-    expect(encoded, isNot(contains('comicId')));
-    expect(encoded, isNot(contains('path')));
+    expect(encoded.containsKey('comicId'), isFalse);
+    expect(encoded.containsKey('path'), isFalse);
     expect(
       () => registry.decodeEvent(
         eventFor(
