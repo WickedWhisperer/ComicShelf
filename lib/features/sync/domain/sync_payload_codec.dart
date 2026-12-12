@@ -580,8 +580,7 @@ class SyncPayloadCodecRegistry {
       throw FormatException('Unsupported sync entity: ${payload.entityType}');
     }
     final json = payload.toJson();
-    _requirePayloadIsJsonSafe(json);
-    return json;
+    return _decodePayload(payload.entityType, json).toJson();
   }
 
   SyncEntityPayload decodeEvent(SyncEvent event) {
@@ -596,19 +595,7 @@ class SyncPayloadCodecRegistry {
       return SyncDeletePayload(event.entityType);
     }
 
-    final payload = event.payload;
-    return switch (event.entityType) {
-      'library_category' => LibraryCategoryPayload.fromJson(payload),
-      'library_series' => LibrarySeriesPayload.fromJson(payload),
-      'library_issue' => LibraryIssuePayload.fromJson(payload),
-      'user_series_state' => UserSeriesStatePayload.fromJson(payload),
-      'user_issue_state' => UserIssueStatePayload.fromJson(payload),
-      'read_session' => ReadSessionPayload.fromJson(payload),
-      'reading_list' => ReadingListPayload.fromJson(payload),
-      'reading_list_item' => ReadingListItemPayload.fromJson(payload),
-      'comic_bookmark' => ComicBookmarkPayload.fromJson(payload),
-      _ => throw FormatException('Unsupported sync entity: ${event.entityType}'),
-    };
+    return _decodePayload(event.entityType, event.payload);
   }
 
   void _requireVersion(int version) {
@@ -618,16 +605,22 @@ class SyncPayloadCodecRegistry {
   }
 }
 
-void _requirePayloadIsJsonSafe(Map<String, Object?> payload) {
-  for (final value in payload.values) {
-    if (value != null &&
-        value is! String &&
-        value is! bool &&
-        value is! int &&
-        value is! double) {
-      throw const FormatException('Sync payload contains a non-JSON value.');
-    }
-  }
+SyncEntityPayload _decodePayload(
+  String entityType,
+  Map<String, Object?> payload,
+) {
+  return switch (entityType) {
+    'library_category' => LibraryCategoryPayload.fromJson(payload),
+    'library_series' => LibrarySeriesPayload.fromJson(payload),
+    'library_issue' => LibraryIssuePayload.fromJson(payload),
+    'user_series_state' => UserSeriesStatePayload.fromJson(payload),
+    'user_issue_state' => UserIssueStatePayload.fromJson(payload),
+    'read_session' => ReadSessionPayload.fromJson(payload),
+    'reading_list' => ReadingListPayload.fromJson(payload),
+    'reading_list_item' => ReadingListItemPayload.fromJson(payload),
+    'comic_bookmark' => ComicBookmarkPayload.fromJson(payload),
+    _ => throw FormatException('Unsupported sync entity: $entityType'),
+  };
 }
 
 void _requireKeys(Map<String, Object?> json, Set<String> expected) {
