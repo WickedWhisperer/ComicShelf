@@ -371,6 +371,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     setState(() {
       _presentationMode = mode;
       _pageController?.dispose();
+      _pageController = null;
       if (mode != ReaderPresentationMode.continuousVertical) {
         final groups = buildReaderPageGroups(
           pageCount: session.pageCount,
