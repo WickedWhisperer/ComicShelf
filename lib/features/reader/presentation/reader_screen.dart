@@ -245,16 +245,32 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
   void _nextPage() {
     final session = _session;
-    if (session != null && session.canGoNext) {
-      _goToPage(session.currentPageIndex + 1);
+    if (session == null || !session.canGoNext) return;
+    if (_presentationMode == ReaderPresentationMode.doublePage) {
+      final groupIndex = _pageGroups.indexWhere(
+        (group) => group.pageIndices.contains(session.currentPageIndex),
+      );
+      if (groupIndex >= 0 && groupIndex + 1 < _pageGroups.length) {
+        _goToPage(_pageGroups[groupIndex + 1].pageIndices.first);
+        return;
+      }
     }
+    _goToPage(session.currentPageIndex + 1);
   }
 
   void _previousPage() {
     final session = _session;
-    if (session != null && session.canGoPrevious) {
-      _goToPage(session.currentPageIndex - 1);
+    if (session == null || !session.canGoPrevious) return;
+    if (_presentationMode == ReaderPresentationMode.doublePage) {
+      final groupIndex = _pageGroups.indexWhere(
+        (group) => group.pageIndices.contains(session.currentPageIndex),
+      );
+      if (groupIndex > 0) {
+        _goToPage(_pageGroups[groupIndex - 1].pageIndices.first);
+        return;
+      }
     }
+    _goToPage(session.currentPageIndex - 1);
   }
 
   void _onVerticalScroll() {
@@ -303,10 +319,17 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   void _toggleDirection() {
     final session = _session;
     if (session == null) return;
-    final index = session.currentPageIndex;
     session.toggleDirection();
-    _pageController?.dispose();
-    _pageController = PageController(initialPage: index, keepPage: false);
+    if (_presentationMode != ReaderPresentationMode.continuousVertical) {
+      final groupIndex = _pageGroups.indexWhere(
+        (group) => group.pageIndices.contains(session.currentPageIndex),
+      );
+      _pageController?.dispose();
+      _pageController = PageController(
+        initialPage: groupIndex < 0 ? 0 : groupIndex,
+        keepPage: false,
+      );
+    }
     setState(() {});
   }
 
