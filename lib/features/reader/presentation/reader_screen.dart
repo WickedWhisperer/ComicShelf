@@ -85,11 +85,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       await ref.read(comicDocumentRepositoryProvider).relink(widget.comicId);
       if (mounted) await _openDocument();
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _openError = error;
           _opening = false;
         });
+      }
     } finally {
       if (mounted) setState(() => _relinking = false);
     }
