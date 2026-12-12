@@ -1,0 +1,32 @@
+name: Temporary Dart formatter
+
+on:
+  push:
+    branches: [feat/android-source-runtime]
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/android-source-runtime
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+      - name: Format changed Dart files
+        run: dart format lib/features/sources/data/android_extension_bridge.dart lib/features/sources/presentation/extension_manager_tab.dart test/features/sources/android_extension_bridge_test.dart
+      - name: Commit formatting
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet; then
+            git add lib/features/sources/data/android_extension_bridge.dart lib/features/sources/presentation/extension_manager_tab.dart test/features/sources/android_extension_bridge_test.dart
+            git commit -m "style: format Android extension bridge"
+            git push origin HEAD:feat/android-source-runtime
+          fi
