@@ -26,7 +26,7 @@ final sourceLatestProvider =
     ) async {
       final records = await ref.watch(sourceRecordsProvider.future);
       final record = records.where((item) => item.id == sourceId).firstOrNull;
-      if (record == null || !record.isEnabled) {
+      if (record == null || !record.isEnabled || record.kind != 'opds') {
         throw StateError('This source is disabled or no longer installed.');
       }
       final uri = Uri.parse(record.baseUri);
@@ -71,7 +71,7 @@ final sourceSearchProvider =
       final record = records
           .where((item) => item.id == key.sourceId)
           .firstOrNull;
-      if (record == null || !record.isEnabled) {
+      if (record == null || !record.isEnabled || record.kind != 'opds') {
         throw StateError('Source is unavailable.');
       }
       final uri = Uri.parse(record.baseUri);

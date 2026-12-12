@@ -2,26 +2,31 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../catalogue/presentation/catalogue_screen.dart';
+import '../../catalogue/presentation/metadata_providers_tab.dart';
 import '../../library/presentation/library_providers.dart';
 import '../data/source_credential_store.dart';
 import '../domain/source_record.dart';
 import 'source_providers.dart';
 import 'extension_manager_tab.dart';
+import 'remote_libraries_tab.dart';
 
 class BrowseScreen extends StatelessWidget {
   const BrowseScreen({super.key});
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-    length: 4,
+    length: 6,
     child: Scaffold(
       appBar: AppBar(
         title: const Text('Browse'),
         bottom: const TabBar(
+          isScrollable: true,
           tabs: [
             Tab(text: 'Catalogue'),
+            Tab(text: 'Metadata'),
             Tab(text: 'Sources'),
             Tab(text: 'Feed'),
+            Tab(text: 'Remote'),
             Tab(text: 'Extensions'),
           ],
         ),
@@ -29,8 +34,10 @@ class BrowseScreen extends StatelessWidget {
       body: const TabBarView(
         children: [
           CatalogueScreen(showAppBar: false),
+          MetadataProvidersTab(),
           SourcesTab(),
           SourceFeedTab(),
+          RemoteLibrariesTab(),
           ExtensionManagerTab(),
         ],
       ),
@@ -201,104 +208,114 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (error, stack) =>
                 Center(child: Text('Could not load sources: $error')),
-            data: (items) => items.isEmpty
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(28),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.travel_explore, size: 48),
-                          SizedBox(height: 12),
-                          Text('No sources configured'),
-                          SizedBox(height: 8),
-                          Text(
-                            'Add an OPDS catalogue. Your local library and reader work without any remote source.',
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : ListView(
-                    children: [
-                      for (final source in items)
-                        ExpansionTile(
-                          key: ValueKey(source.id),
-                          leading: const Icon(Icons.rss_feed),
-                          title: Text(source.name),
-                          subtitle: Text(
-                            source.baseUri,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: IconButton(
-                            tooltip: 'Remove source',
-                            onPressed: () => _deleteSource(source),
-                            icon: const Icon(Icons.delete_outline),
-                          ),
+            data: (items) {
+              final opdsSources = items
+                  .where((item) => item.kind == 'opds')
+                  .toList();
+              return opdsSources.isEmpty
+                  ? const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(28),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            SwitchListTile(
-                              title: const Text('Enabled'),
-                              value: source.isEnabled,
-                              onChanged: (enabled) async {
-                                final db = await ref.read(
-                                  comicShelfDatabaseProvider.future,
-                                );
-                                await db.setSourceEnabled(source.id, enabled);
-                                ref.invalidate(sourceRecordsProvider);
-                              },
+                            Icon(Icons.travel_explore, size: 48),
+                            SizedBox(height: 12),
+                            Text('No sources configured'),
+                            SizedBox(height: 8),
+                            Text(
+                              'Add an OPDS catalogue. Your local library and reader work without any remote source.',
+                              textAlign: TextAlign.center,
                             ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _controllers.putIfAbsent(
-                                        source.id,
-                                        TextEditingController.new,
-                                      ),
-                                      decoration: const InputDecoration(
-                                        labelText: 'Search this source',
-                                      ),
-                                      onChanged: (value) =>
-                                          _queries[source.id] = value,
-                                      onSubmitted: (_) => setState(() {}),
-                                    ),
-                                  ),
-                                  IconButton(
-                                    onPressed: () async {
-                                      final query =
-                                          _queries[source.id]?.trim() ?? '';
-                                      if (query.isEmpty) return;
-                                      final db = await ref.read(
-                                        comicShelfDatabaseProvider.future,
-                                      );
-                                      await db.saveSourceSearch(
-                                        id: 'saved-\${DateTime.now().microsecondsSinceEpoch}',
-                                        sourceId: source.id,
-                                        query: query,
-                                      );
-                                      ref.invalidate(
-                                        savedSourceSearchesProvider,
-                                      );
-                                      setState(() {});
-                                    },
-                                    icon: const Icon(Icons.search),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if ((_queries[source.id] ?? '').trim().isNotEmpty)
-                              _SourceSearchResults(
-                                sourceId: source.id,
-                                query: _queries[source.id]!.trim(),
-                              ),
                           ],
                         ),
-                    ],
-                  ),
+                      ),
+                    )
+                  : ListView(
+                      children: [
+                        for (final source in opdsSources)
+                          ExpansionTile(
+                            key: ValueKey(source.id),
+                            leading: const Icon(Icons.rss_feed),
+                            title: Text(source.name),
+                            subtitle: Text(
+                              source.baseUri,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: IconButton(
+                              tooltip: 'Remove source',
+                              onPressed: () => _deleteSource(source),
+                              icon: const Icon(Icons.delete_outline),
+                            ),
+                            children: [
+                              SwitchListTile(
+                                title: const Text('Enabled'),
+                                value: source.isEnabled,
+                                onChanged: (enabled) async {
+                                  final db = await ref.read(
+                                    comicShelfDatabaseProvider.future,
+                                  );
+                                  await db.setSourceEnabled(source.id, enabled);
+                                  ref.invalidate(sourceRecordsProvider);
+                                },
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  0,
+                                  16,
+                                  12,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        controller: _controllers.putIfAbsent(
+                                          source.id,
+                                          TextEditingController.new,
+                                        ),
+                                        decoration: const InputDecoration(
+                                          labelText: 'Search this source',
+                                        ),
+                                        onChanged: (value) =>
+                                            _queries[source.id] = value,
+                                        onSubmitted: (_) => setState(() {}),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      onPressed: () async {
+                                        final query =
+                                            _queries[source.id]?.trim() ?? '';
+                                        if (query.isEmpty) return;
+                                        final db = await ref.read(
+                                          comicShelfDatabaseProvider.future,
+                                        );
+                                        await db.saveSourceSearch(
+                                          id: 'saved-\${DateTime.now().microsecondsSinceEpoch}',
+                                          sourceId: source.id,
+                                          query: query,
+                                        );
+                                        ref.invalidate(
+                                          savedSourceSearchesProvider,
+                                        );
+                                        setState(() {});
+                                      },
+                                      icon: const Icon(Icons.search),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if ((_queries[source.id] ?? '').trim().isNotEmpty)
+                                _SourceSearchResults(
+                                  sourceId: source.id,
+                                  query: _queries[source.id]!.trim(),
+                                ),
+                            ],
+                          ),
+                      ],
+                    );
+            },
           ),
         ),
       ],
@@ -386,9 +403,11 @@ class SourceFeedTab extends ConsumerWidget {
               ),
           ],
           const ListTile(title: Text('Latest from sources')),
-          for (final source in items.where((item) => item.isEnabled))
+          for (final source in items.where(
+            (item) => item.isEnabled && item.kind == 'opds',
+          ))
             _LatestSourceSection(sourceId: source.id, sourceName: source.name),
-          if (items.isEmpty)
+          if (items.where((item) => item.kind == 'opds').isEmpty)
             const Padding(
               padding: EdgeInsets.all(24),
               child: Text(

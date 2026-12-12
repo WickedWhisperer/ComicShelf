@@ -287,21 +287,50 @@ The source engine keeps OPDS/manifest providers portable and separate from local
 
 ## PR 10 — External catalogue and remote libraries
 
-**Branch:** `feat/metadata-connectors`  
+**Branch:** feat/metadata-connectors  
+**Base:** feat/android-source-runtime (stacked on PR 9)  
 **Milestone:** 6  
-**Commits:**
-1. `feat(metadata): add provider interface and provenance records`
-2. `feat(metadata): harden GCD adapter and attribution handling`
-3. `feat(metadata): harden optional user-token Metron adapter`
-4. `feat(metadata): add optional Open Library collected-edition lookup`
-5. `feat(server): add Komga and Kavita connectors`
-6. `test(metadata): add fixtures, attribution and rate-limit tests`
+**Status:** Implementation slice complete; push-triggered CI passed (format, analyze, 87 tests and Android debug APK). A duplicate PR-event run is being retried after transient Maven Central HTTP 429. Live-provider/device validation remains outstanding. PR 9 remains open and must be merged before this stack.
 
-Acceptance:
-- Each adapter is optional, independently disableable and replaceable.
-- Provider-specific IDs never become internal primary keys.
-- GCD's evolving API is version-isolated; Metron tokens are user-supplied and securely stored.
-- Comic Vine is not integrated by default because its published API terms are non-commercial and restrict redistribution.
+### Implementation record
+
+- Added a provider-neutral ExternalMetadataProvider contract and registry with independent provider enablement persisted in Drift schema v9.
+- Added a bounded HTTPS JSON client with same-origin endpoint enforcement, redirects blocked, connection/response timeouts, 2 MiB response ceiling and explicit 429/Retry-After errors.
+- Added optional GCD series search through the existing versioned GcdMetadataAdapter, bounded three-page pagination, ten-minute in-memory cache and one bounded 429 backoff retry. The provider is disabled by default; the mapper version, CC-BY-SA-4.0 identifier, attribution, canonical source URL and retrieval time travel with each candidate.
+- Added optional read-only Metron series search using a user-generated Bearer token stored in Android Keystore-backed storage, bounded three-page pagination, up to ten detail hydrations, in-memory search/detail caches, Last-Modified conditional detail requests and X-RateLimit header reporting on 429. No shared token or write operation is included.
+- Added Open Library work search followed by actual edition-detail requests for returned OLIDs. The adapter is rate-spaced at one request per second, caps detail resolution at five editions per search, and captures ISBN, publisher, publication date and page count. Edition IDs are linked through external_identifier; Work IDs are never treated as Edition IDs.
+- Added explicit Metadata settings/search UI, provider toggles, secure credential configuration, result provenance details and artwork-rights notice.
+- Added a user-confirmed local-series picker. GCD/Metron candidates add supported field values to the existing conflict-review queue and link the provider ID separately from the local ID.
+- Added Open Library collected-edition creation with ISBN and external identifier. Edition fields receive provenance records.
+- Added optional Komga and Kavita server connection UI, HTTPS-only URL validation, Android Keystore-backed API key storage, connection checks and read-only series search. Remote servers remain separate from OPDS source definitions and metadata provider configuration.
+- Added schema v9 metadata provider configuration plus schema v10 API/mapping-version and attribution columns on metadata candidates/provenance; v4→v10 migration coverage verifies accepted candidate provenance.
+- Added provider registry/security tests and documented API, licensing, attribution and artwork boundaries in docs/research/external-catalogue-and-remote-library-providers.md and ADR-0014.
+
+### Acceptance status
+
+- [x] Each metadata adapter is optional, independently disableable and replaceable.
+- [x] Provider failures are isolated so one unavailable API does not hide results from other enabled providers.
+- [x] Provider-specific IDs remain external identifiers and never become local primary keys.
+- [x] GCD mapping is version-isolated and imported fields carry CC BY-SA 4.0 attribution/provenance.
+- [x] Metron is optional, user-token-only, securely stored and read-only.
+- [x] Open Library resolves real edition IDs and enriches collected editions/ISBNs.
+- [x] Artwork rights are shown separately; no GCD, Metron or Open Library cover images are fetched or cached.
+- [x] Initial Komga/Kavita connection and series-search vertical slice is available.
+- [x] Schema v4→v9 migration and provider registry/security tests are included.
+- [ ] Capture and verify a real GCD API response fixture. No live response is claimed or fabricated.
+- [ ] Implement complete Komga/Kavita library → collection → series → book browsing, book streaming/page loading, reader integration and compatible read-progress sync.
+- [x] Add bounded Metron pagination, detail hydration, rate-limit backoff/header reporting and conditional detail caching.
+- [ ] Add provider HTTP integration tests using recorded GCD/Metron/Open Library fixtures and local mock servers; CI must not depend on live APIs.
+- [ ] Test real Komga and Kavita servers and Android Keystore/connection flows on physical devices.
+
+### Scope and safety notes
+
+The current Komga/Kavita code is a browse/search connector foundation, not a complete remote reader. It does not yet stream a remote book or synchronize reading progress. Do not describe those features as implemented. GCD live-response validation remains pending; synthetic fixtures must not be labelled as captured. Open Library edition records do not automatically imply which periodical issues they contain, so no EditionIssue links are guessed. Comic Vine remains excluded by the project's restrictive API terms.
+
+### Reference alignment
+
+The UI keeps Mihon/Komikku's separation between local library, browse/search and source management, while adding a comic-specific Metadata destination. The implementation does not copy manga source assumptions into the comic catalogue: GCD/Metron series candidates, Open Library collected editions and Komga/Kavita remote content remain distinct types. Provider failure does not block local reading.
+
 
 ## PR 11 — Optional accounts, sync and backup
 

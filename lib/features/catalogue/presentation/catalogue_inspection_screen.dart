@@ -320,6 +320,12 @@ class _CatalogueInspectionScreenState
                     Text(
                       [
                         candidate['provider'],
+                        if (candidate['attribution'] != null)
+                          candidate['attribution'],
+                        if (candidate['api_version'] != null)
+                          'API ${candidate['api_version']}',
+                        if (candidate['mapping_version'] != null)
+                          'Map ${candidate['mapping_version']}',
                         if (candidate['license_id'] != null)
                           candidate['license_id'],
                         if (candidate['confidence'] != null)
@@ -413,6 +419,11 @@ class _CatalogueInspectionScreenState
               subtitle: Text(
                 [
                   '${entry['provider']}',
+                  if (entry['attribution'] != null) entry['attribution'],
+                  if (entry['api_version'] != null)
+                    'API ${entry['api_version']}',
+                  if (entry['mapping_version'] != null)
+                    'Map ${entry['mapping_version']}',
                   if (entry['license_id'] != null) entry['license_id'],
                   if (entry['confidence'] != null)
                     'Confidence ${(entry['confidence']! as num).toStringAsFixed(2)}',

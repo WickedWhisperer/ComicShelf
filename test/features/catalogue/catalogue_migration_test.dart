@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
-    'upgrades schema v4 to v8 without replacing local comic records',
+    'upgrades schema v4 to v10 without replacing local comic records',
     () async {
       final directory = await Directory.systemTemp.createTemp(
         'comic-shelf-v4-',
@@ -31,7 +31,7 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.data['user_version'], 8);
+        expect(version.data['user_version'], 10);
 
         final candidates = await database
             .customSelect(
@@ -75,6 +75,75 @@ void main() {
         expect(await database.getSavedSourceSearches(), hasLength(1));
         await database.deleteSourceRecord(savedSourceId);
         expect(await database.getSavedSourceSearches(), isEmpty);
+
+        final metadataProviderTable = await database
+            .customSelect(
+              "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'metadata_provider_config'",
+            )
+            .get();
+        expect(metadataProviderTable, hasLength(1));
+        await database.ensureMetadataProviderConfig(
+          id: 'metron',
+          displayName: 'Metron',
+        );
+        expect(await database.getMetadataProviderConfigs(), hasLength(1));
+        await database.setMetadataProviderEnabled('metron', true);
+        final providerConfig = await database.getMetadataProviderConfigs();
+        expect(providerConfig.single['is_enabled'], 1);
+
+        final provenanceColumns = await database
+            .customSelect('PRAGMA table_info(metadata_field_provenance)')
+            .get();
+        final candidateColumns = await database
+            .customSelect('PRAGMA table_info(metadata_field_candidate)')
+            .get();
+        for (final column in [
+          'api_version',
+          'mapping_version',
+          'attribution',
+        ]) {
+          expect(
+            provenanceColumns.map((row) => row.data['name']),
+            contains(column),
+          );
+          expect(
+            candidateColumns.map((row) => row.data['name']),
+            contains(column),
+          );
+        }
+        await database.insertSeries(
+          const ComicSeries(
+            id: 'series-local-1',
+            title: 'Local Series',
+            sortTitle: 'Local Series',
+          ),
+        );
+        await database.saveMetadataCandidate(
+          id: 'candidate-gcd-1',
+          entityType: 'series',
+          entityId: 'series-local-1',
+          fieldName: 'title',
+          provider: 'gcd',
+          candidateValue: 'Provider Series',
+          retrievedAt: DateTime.utc(2026, 12, 12),
+          licenseId: 'CC-BY-SA-4.0',
+          sourceUrl: 'https://www.comics.org/series/1/',
+          apiVersion: 'unversioned-public-api',
+          mappingVersion: 'gcd-series-v1',
+          attribution: 'Grand Comics Database',
+        );
+        await database.resolveMetadataCandidate(
+          'candidate-gcd-1',
+          useCandidate: true,
+        );
+        final provenance = await database.getMetadataProvenance(
+          entityType: 'series',
+          entityId: 'series-local-1',
+        );
+        expect(provenance.single['provider'], 'gcd');
+        expect(provenance.single['api_version'], 'unversioned-public-api');
+        expect(provenance.single['mapping_version'], 'gcd-series-v1');
+        expect(provenance.single['attribution'], 'Grand Comics Database');
 
         final local = await database
             .customSelect(
