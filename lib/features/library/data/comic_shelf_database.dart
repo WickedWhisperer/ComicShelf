@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import '../domain/comic_import_candidate.dart';
 import '../../catalogue/domain/catalogue_models.dart';
 import '../../catalogue/domain/issue_number_sort.dart';
+import '../../catalogue/domain/issue_matcher.dart';
 import '../domain/library_category.dart';
 import '../domain/library_query.dart';
 import '../domain/local_comic.dart';
@@ -938,6 +939,94 @@ class ComicShelfDatabase extends GeneratedDatabase {
       variables: [Variable.withString(comicId)],
     ).get();
     return rows.map((row) => row.data['target_id'] as String).toList();
+  }
+
+  Future<List<CatalogueIssueCandidate>> getCatalogueIssueCandidates() async {
+    final rows = await customSelect('''
+      SELECT
+        i.*,
+        s.title AS series_title,
+        s.sort_title AS series_sort_title,
+        s.publisher_id AS series_publisher_id,
+        s.imprint_id AS series_imprint_id,
+        s.volume AS series_volume,
+        s.start_year AS series_start_year,
+        s.end_year AS series_end_year,
+        s.series_type AS series_type,
+        s.publication_status AS series_publication_status,
+        s.description AS series_description,
+        p.name AS publisher_name,
+        im.name AS imprint_name
+      FROM issue i
+      INNER JOIN series s ON s.id = i.series_id
+      LEFT JOIN publisher p ON p.id = s.publisher_id
+      LEFT JOIN imprint im ON im.id = s.imprint_id
+      ORDER BY s.title COLLATE NOCASE, i.number_sort, i.display_number COLLATE NOCASE
+    ''').get();
+
+    final candidates = <CatalogueIssueCandidate>[];
+    for (final row in rows) {
+      final data = row.data;
+      final issueId = data['id'] as String;
+      final seriesId = data['series_id'] as String;
+      final identifiers = await customSelect(
+        "SELECT provider, external_id FROM external_identifier WHERE entity_type = 'issue' AND entity_id = ?",
+        variables: [Variable.withString(issueId)],
+      ).get();
+      final credits = await customSelect(
+        '''SELECT c.sort_name FROM issue_credit ic
+        INNER JOIN creator c ON c.id = ic.creator_id
+        WHERE ic.issue_id = ?''',
+        variables: [Variable.withString(issueId)],
+      ).get();
+
+      final issue = ComicIssue(
+        id: issueId,
+        seriesId: seriesId,
+        displayNumber: data['display_number'] as String,
+        numberSort: (data['number_sort'] as num?)?.toDouble(),
+        title: data['title'] as String?,
+        coverDate: data['cover_date'] as String?,
+        storeDate: data['store_date'] as String?,
+        releaseDate: data['release_date'] as String?,
+        volume: data['volume'] as String?,
+        barcode: data['barcode'] as String?,
+        description: data['description'] as String?,
+        pageCount: data['page_count'] as int?,
+        publicationStatus: data['publication_status'] as String,
+      );
+      final series = ComicSeries(
+        id: seriesId,
+        title: data['series_title'] as String,
+        sortTitle: data['series_sort_title'] as String,
+        publisherId: data['series_publisher_id'] as String?,
+        imprintId: data['series_imprint_id'] as String?,
+        volume: data['series_volume'] as String?,
+        startYear: data['series_start_year'] as int?,
+        endYear: data['series_end_year'] as int?,
+        seriesType: data['series_type'] as String,
+        publicationStatus: data['series_publication_status'] as String,
+        description: data['series_description'] as String?,
+      );
+      candidates.add(
+        CatalogueIssueCandidate(
+          issue: issue,
+          series: series,
+          barcode: issue.barcode,
+          publisher: data['publisher_name'] as String?,
+          imprint: data['imprint_name'] as String?,
+          creators: credits
+              .map((credit) => (credit.data['sort_name'] as String).toLowerCase())
+              .toSet(),
+          providerIds: {
+            for (final identifier in identifiers)
+              identifier.data['provider'] as String:
+                  identifier.data['external_id'] as String,
+          },
+        ),
+      );
+    }
+    return candidates;
   }
 
   Future<List<LocalComic>> getLibrary({
