@@ -1687,12 +1687,14 @@ class ComicShelfDatabase extends GeneratedDatabase {
   ) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     await customInsert(
-      '''INSERT INTO user_issue_state (issue_id, read_status, read_at, updated_at)
-      VALUES (?, ?, ?, ?)
+      '''INSERT INTO user_issue_state (
+        issue_id, read_status, read_at, updated_at, read_state_is_manual
+      ) VALUES (?, ?, ?, ?, 1)
       ON CONFLICT(issue_id) DO UPDATE SET
         read_status = excluded.read_status,
         read_at = excluded.read_at,
-        updated_at = excluded.updated_at''',
+        updated_at = excluded.updated_at,
+        read_state_is_manual = 1''',
       variables: [
         Variable.withString(issueId),
         Variable.withString(status.name),
