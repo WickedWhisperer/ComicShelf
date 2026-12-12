@@ -26,7 +26,7 @@ Acceptance:
 ## PR 2 — Local import and archive indexing
 
 **Branch:** `feat/local-comic-import`  
-**Status:** Implementation in progress; stacked on PR #1.  
+**Status:** Open PR #2 — https://github.com/WickedWhisperer/ComicShelf/pull/2 (stacked on PR #1); CI validation pending.  
 **Milestone:** 1 — local import/indexing foundation (the reader remains PR 4).  
 **Scope boundary:** CBZ/ZIP files selected individually or discovered under a selected folder. Raw image-folder reading, PDF, CBR/RAR and page rendering are not claimed here.
 
@@ -70,7 +70,7 @@ The current branch keeps implementation changes separated by concern. The logica
 - [x] Generate a local cover thumbnail and persist local comic/page records.
 - [x] Detect duplicate source URIs and identical file hashes.
 - [x] Keep batch processing sequential, move archive/XML/cover work to a worker on native platforms, and allow cancellation between files.
-- [ ] Regenerate and commit `pubspec.lock`; restore `flutter pub get --enforce-lockfile`.
+- [ ] Commit the lockfile resolved by CI and restore `flutter pub get --enforce-lockfile` (tracked before merge).
 - [ ] Pass formatter, analyzer, parser/archive/database/widget tests and Android debug APK CI.
 - [ ] Complete Android device verification for local file providers, cloud providers, folder grants and revoked permissions.
 
