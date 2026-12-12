@@ -113,6 +113,70 @@ void main() {
     },
   );
 
+
+  test('keeps duplicate issue numbers and collected-edition contents distinct', () async {
+    await database.insertPublisher(
+      const Publisher(id: 'publisher-1', name: 'Example Press', slug: 'example'),
+    );
+    await database.insertSeries(
+      const ComicSeries(
+        id: 'series-1',
+        title: 'Example',
+        sortTitle: 'Example',
+      ),
+    );
+    await database.insertIssue(
+      const ComicIssue(
+        id: 'issue-a',
+        seriesId: 'series-1',
+        displayNumber: '1',
+      ),
+    );
+    await database.insertIssue(
+      const ComicIssue(
+        id: 'issue-b',
+        seriesId: 'series-1',
+        displayNumber: '1',
+      ),
+    );
+    await database.insertIssueVariant(
+      const IssueVariant(
+        id: 'variant-1',
+        baseIssueId: 'issue-a',
+        variantIssueId: 'issue-b',
+        variantCode: 'B',
+        coverDescription: 'Variant cover',
+      ),
+    );
+    await database.insertEdition(
+      const ComicEdition(
+        id: 'edition-1',
+        title: 'Example: Volume One',
+        format: 'tradePaperback',
+        publisherId: 'publisher-1',
+      ),
+    );
+    await database.addIssueToEdition(
+      editionId: 'edition-1',
+      issueId: 'issue-a',
+      sequenceNumber: 1,
+    );
+
+    final issueCount = await database
+        .customSelect("SELECT COUNT(*) AS count FROM issue WHERE series_id = 'series-1'")
+        .getSingle();
+    final editionCount = await database
+        .customSelect("SELECT COUNT(*) AS count FROM edition_issue WHERE edition_id = 'edition-1'")
+        .getSingle();
+    final variantCount = await database
+        .customSelect("SELECT COUNT(*) AS count FROM issue_variant WHERE id = 'variant-1'")
+        .getSingle();
+
+    expect(issueCount.data['count'], 2);
+    expect(editionCount.data['count'], 1);
+    expect(variantCount.data['count'], 1);
+  });
+
   test('links local files without requiring a catalogue match', () async {
     await database.customInsert(
       '''INSERT INTO local_comics (
