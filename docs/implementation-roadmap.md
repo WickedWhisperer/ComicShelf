@@ -296,8 +296,8 @@ The source engine keeps OPDS/manifest providers portable and separate from local
 
 - Added a provider-neutral ExternalMetadataProvider contract and registry with independent provider enablement persisted in Drift schema v9.
 - Added a bounded HTTPS JSON client with same-origin endpoint enforcement, redirects blocked, connection/response timeouts, 2 MiB response ceiling and explicit 429/Retry-After errors.
-- Added optional GCD series search through the existing versioned GcdMetadataAdapter. The provider is disabled by default; the mapper version, CC-BY-SA-4.0 identifier, attribution, canonical source URL and retrieval time travel with each candidate.
-- Added optional read-only Metron series search using a user-generated Bearer token stored in Android Keystore-backed storage. No shared token or write operation is included.
+- Added optional GCD series search through the existing versioned GcdMetadataAdapter, bounded three-page pagination, ten-minute in-memory cache and one bounded 429 backoff retry. The provider is disabled by default; the mapper version, CC-BY-SA-4.0 identifier, attribution, canonical source URL and retrieval time travel with each candidate.
+- Added optional read-only Metron series search using a user-generated Bearer token stored in Android Keystore-backed storage, bounded three-page pagination, up to ten detail hydrations, in-memory search/detail caches, Last-Modified conditional detail requests and X-RateLimit header reporting on 429. No shared token or write operation is included.
 - Added Open Library work search followed by actual edition-detail requests for returned OLIDs. The adapter is rate-spaced at one request per second, caps detail resolution at five editions per search, and captures ISBN, publisher, publication date and page count. Edition IDs are linked through external_identifier; Work IDs are never treated as Edition IDs.
 - Added explicit Metadata settings/search UI, provider toggles, secure credential configuration, result provenance details and artwork-rights notice.
 - Added a user-confirmed local-series picker. GCD/Metron candidates add supported field values to the existing conflict-review queue and link the provider ID separately from the local ID.
@@ -318,7 +318,7 @@ The source engine keeps OPDS/manifest providers portable and separate from local
 - [x] Schema v4→v9 migration and provider registry/security tests are included.
 - [ ] Capture and verify a real GCD API response fixture. No live response is claimed or fabricated.
 - [ ] Implement complete Komga/Kavita library → collection → series → book browsing, book streaming/page loading, reader integration and compatible read-progress sync.
-- [ ] Add Metron multi-page pagination, rate-header display/backoff and conditional detail caching.
+- [x] Add bounded Metron pagination, detail hydration, rate-limit backoff/header reporting and conditional detail caching.
 - [ ] Add provider HTTP integration tests using recorded GCD/Metron/Open Library fixtures and local mock servers; CI must not depend on live APIs.
 - [ ] Test real Komga and Kavita servers and Android Keystore/connection flows on physical devices.
 
