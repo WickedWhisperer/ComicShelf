@@ -5,20 +5,18 @@ class _Destination {
   const _Destination({
     required this.label,
     required this.icon,
-    required this.path,
   });
 
   final String label;
   final IconData icon;
-  final String path;
 }
 
 const _destinations = [
-  _Destination(label: 'Library', icon: Icons.collections_bookmark_outlined, path: '/library'),
-  _Destination(label: 'Updates', icon: Icons.update_outlined, path: '/updates'),
-  _Destination(label: 'History', icon: Icons.history, path: '/history'),
-  _Destination(label: 'Browse', icon: Icons.explore_outlined, path: '/browse'),
-  _Destination(label: 'More', icon: Icons.more_horiz, path: '/more'),
+  _Destination(label: 'Library', icon: Icons.collections_bookmark_outlined),
+  _Destination(label: 'Updates', icon: Icons.update_outlined),
+  _Destination(label: 'History', icon: Icons.history),
+  _Destination(label: 'Browse', icon: Icons.explore_outlined),
+  _Destination(label: 'More', icon: Icons.more_horiz),
 ];
 
 class AppShell extends StatelessWidget {
