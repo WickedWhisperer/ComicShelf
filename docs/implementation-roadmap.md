@@ -169,7 +169,7 @@ Acceptance:
 
 **Branch:** `feat/comic-catalogue`  
 **Milestone:** 3  
-**Status:** In progress; catalogue/tracker vertical slice and creator/provenance inspection are implemented. CI is validating the latest head.
+**Status:** In progress; catalogue/tracker vertical slice, creator/provenance inspection and historical v1→v5 migration coverage are implemented. Provider and physical-device acceptance gates remain.
 
 ### Implementation record
 
@@ -183,11 +183,11 @@ Acceptance:
 - Added field-level metadata merge precedence: user override > ComicInfo > primary provider > secondary provider.
 - Added a versioned GCD v1 payload mapper. It does not make live requests or import cover artwork; GCD's API schema is unstable and cover-art rights are separate from metadata licensing.
 - Added creator directory search, creator detail with issue-credit history, manual issue-credit entry, and a metadata provenance browser showing provider, field, retrieval time, license, confidence and source URL.
-- Added schema v4→v5 migration, catalogue/tracker persistence, issue-matching, metadata precedence, GCD mapping, creator-credit and provenance-query tests.
+- Added schema v1→v5, v2→v5 and v4→v5 migration coverage, including preservation of historical local comic metadata and page-index records; catalogue/tracker persistence, issue-matching, metadata precedence, GCD mapping, creator-credit and provenance-query tests.
 
 ### Remaining acceptance
 
-- [ ] Verify schema v1→v5 upgrade on a full historical database fixture (PR 5 covers v2→v4; PR 6 tests v4→v5 and the v2→v5 upgrade path).
+- [x] Verify schema v1→v5 upgrade on a full historical local-comic/page fixture, preserving existing metadata and page records.
 - [ ] Add and validate a real GCD response fixture captured from an allowed endpoint; no assumptions about unstable fields should ship without this.
 - [ ] Add a true field-conflict review/selection workflow once provider candidate values are persisted. Current UI is provenance inspection, not a fabricated conflict resolver.
 - [x] Add issue-level ratings, notes, grade/condition and purchase-detail editing UI.
