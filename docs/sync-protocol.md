@@ -18,6 +18,9 @@ The local schema stores:
 - `sync_device`: one persistent UUIDv4 identity per installation.
 - `sync_outbox`: immutable mutation events, retry count, next-attempt timestamp and acknowledgement time.
 - `sync_checkpoint`: last committed pull cursor for a user/device pair.
+- `sync_applied_event`: durable receipt for each successfully applied remote event, committed atomically with its entity mutation.
+- `sync_entity_clock`: per-entity timestamp/device/event ordering metadata used to ignore stale events deterministically.
+- `user_issue_state.read_state_is_manual`: records whether read/unread state came from an explicit user action; the local Mark Read/Unread operation sets it.
 
 The worker should upload at most 50 events per batch, accept server acknowledgements by event ID, then pull pages after the saved cursor. Apply a pull page and its new cursor in one local transaction. A failed page must not advance the cursor. Duplicate events are ignored by the server's `(user_id, event_id)` uniqueness constraint.
 
@@ -50,7 +53,7 @@ The codec registry rejects unknown entity types, unknown or missing fields, unsu
 
 Bookmark payloads identify a local comic by its content fingerprint, never by a database ID, filesystem path or SAF URI. The registry never accepts arbitrary Drift row maps. Source definitions, source credentials, provider tokens, extension APKs, comic archives and page bytes are not supported entities.
 
-These are serialization contracts only. They do not apply remote data. The applier must check every foreign-key dependency and defer/fail explicitly when a referenced series, issue, category, story arc, reading list or local comic fingerprint is not present. It must not silently drop a record or advance a pull cursor. Do not enable transport until the transactional, idempotent appliers and their dependency/conflict tests are complete.
+Remote application is implemented locally for categories, library memberships, series/issue state, read sessions, reading-list metadata and bookmarks. Each application and its receipt/clock are committed in one SQLite transaction; duplicate event IDs are ignored, stale events are recorded without mutating state, and remote application does not write to the local outbox. Missing series, issue, category, story-arc or local-comic-fingerprint dependencies throw a retryable dependency exception without recording a receipt. Bookmarks resolve against a local comic SHA-256 fingerprint. Manual read-state actions are persisted as explicit metadata and outrank automatic progress. `reading_list_item` upserts are deliberately deferred: the v1 payload has no list-revision token, and independent item LWW would violate the list-revision-scoped reorder rule. Its delete operation is supported. This is not end-to-end sync: there is no authenticated upload/pull worker or atomic page cursor integration yet. Do not enable transport until the remaining revisioned list applier, transactional/conflict tests and bounded transport are complete.
 
 ## Supabase event store
 
@@ -66,8 +69,8 @@ The version-1 `.comicvault` container follows the `comicvault-backup` manifest c
 
 1. **Account linking:** before first sync, preview local and cloud record counts and let the user upload local, download cloud, or keep the accounts separate. Never merge automatically.
 
-The first-link preview currently reports syncable local table counts and the authenticated account's exact append-only event count. The cloud value is explicitly an event count, not a distinct entity count: the event store does not yet expose a materialized current-state projection. The user's selected action is persisted locally per account, but saving it does not upload, download, overwrite or merge any records. Do not enable transfer until typed event codecs/appliers and the bounded transport are complete.
-2. **Typed event codecs:** add explicit, versioned serializers and appliers for each supported entity; do not serialize arbitrary database rows.
+The first-link preview currently reports syncable local table counts and the authenticated account's exact append-only event count. The cloud value is explicitly an event count, not a distinct entity count: the event store does not yet expose a materialized current-state projection. The user's selected action is persisted locally per account, but saving it does not upload, download, overwrite or merge any records. Do not enable transfer until all typed event appliers and the bounded transport are complete.
+2. **Typed event application:** finish list-revision-aware item upserts, then validate every entity's conflict policy and migration behavior; do not serialize arbitrary database rows.
 3. **Authenticated transport:** upload at most 50 events per batch, acknowledge by event ID, pull bounded pages after the saved server revision, and apply each page plus its cursor in one SQLite transaction.
 4. **RLS verification:** keep the two-user isolation tests in `supabase/tests/sync_rls_test.sql` and run them against the local Supabase stack in CI. Do not push migrations to a hosted project without its owner's review.
 5. **Backup export/restore:** extract an allowlisted database snapshot, export through Android's user-selected document picker, validate the full archive before showing a preview, and require an explicit merge/replace decision before a transaction.

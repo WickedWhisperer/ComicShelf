@@ -25,7 +25,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
@@ -138,6 +138,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
       await _createSourceTables();
       await _createMetadataProviderConfigTable();
       await _createSyncTables();
+      await _createRemoteApplyTables();
     },
     onUpgrade: (migrator, from, to) async {
       if (from < 2) {
@@ -232,6 +233,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
       }
       if (from < 11) {
         await _createSyncTables();
+      }
+      if (from < 12) {
+        await _createRemoteApplyTables();
       }
     },
     beforeOpen: (details) async {
@@ -1683,12 +1687,14 @@ class ComicShelfDatabase extends GeneratedDatabase {
   ) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     await customInsert(
-      '''INSERT INTO user_issue_state (issue_id, read_status, read_at, updated_at)
-      VALUES (?, ?, ?, ?)
+      '''INSERT INTO user_issue_state (
+        issue_id, read_status, read_at, updated_at, read_state_is_manual
+      ) VALUES (?, ?, ?, ?, 1)
       ON CONFLICT(issue_id) DO UPDATE SET
         read_status = excluded.read_status,
         read_at = excluded.read_at,
-        updated_at = excluded.updated_at''',
+        updated_at = excluded.updated_at,
+        read_state_is_manual = 1''',
       variables: [
         Variable.withString(issueId),
         Variable.withString(status.name),
@@ -2470,6 +2476,34 @@ class ComicShelfDatabase extends GeneratedDatabase {
         PRIMARY KEY(user_id, device_id)
       )
     ''');
+  }
+
+  Future<void> _createRemoteApplyTables() async {
+    await customStatement('''
+      CREATE TABLE sync_applied_event (
+        event_id TEXT PRIMARY KEY NOT NULL,
+        entity_type TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        applied_at INTEGER NOT NULL
+      )
+    ''');
+    await customStatement('''
+      CREATE TABLE sync_entity_clock (
+        entity_type TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        device_id TEXT NOT NULL,
+        event_id TEXT NOT NULL,
+        PRIMARY KEY(entity_type, entity_id)
+      )
+    ''');
+    final columns = await customSelect('PRAGMA table_info(user_issue_state)')
+        .get();
+    if (!columns.any((row) => row.data['name'] == 'read_state_is_manual')) {
+      await customStatement(
+        'ALTER TABLE user_issue_state ADD COLUMN read_state_is_manual INTEGER NOT NULL DEFAULT 0',
+      );
+    }
   }
 
   Future<void> _createMetadataProviderConfigTable() async {

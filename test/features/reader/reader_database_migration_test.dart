@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('reader bookmark schema migrations', () {
-    test('upgrades a full historical schema v1 fixture through v10', () async {
+    test('upgrades a full historical schema v1 fixture through v12', () async {
       final directory = await Directory.systemTemp.createTemp(
         'comic-shelf-schema-v1-',
       );
@@ -79,7 +79,7 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.data['user_version'], 11);
+        expect(version.data['user_version'], 12);
 
         final comic = await database
             .customSelect(
@@ -162,7 +162,7 @@ void main() {
           final version = await database
               .customSelect('PRAGMA user_version')
               .getSingle();
-          expect(version.data['user_version'], 11);
+          expect(version.data['user_version'], 12);
 
           await database.addReaderBookmark(
             id: 'bookmark-1',
