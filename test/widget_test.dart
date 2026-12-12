@@ -14,9 +14,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Browse'), findsWidgets);
-    expect(
-      find.textContaining('Discover catalogue entries'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Discover catalogue entries'), findsOneWidget);
   });
 }
