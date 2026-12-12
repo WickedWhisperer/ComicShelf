@@ -207,43 +207,43 @@ void main() {
   test(
     'reads an exact cloud event count using the user session',
     () async {
-    final store = FakeTokenStore();
-    final transport = FakeAuthTransport([
-      SupabaseHttpResponse(
-        200,
-        '[{"server_revision":1}]',
-        headers: const {'content-range': '0-0/23'},
-      ),
-    ]);
-    final client = SupabaseAuthClient(
-      config: config,
-      tokenStore: store,
-      transport: transport,
-    );
-    await client.signIn(
-      email: 'reader@example.test',
-      password: 'correct horse battery staple',
-    );
-    transport.responses.add(
-      const SupabaseHttpResponse(
-        206,
-        '[{"server_revision":1}]',
-        headers: {'content-range': '0-0/23'},
-      ),
-    );
+      final store = FakeTokenStore();
+      final transport = FakeAuthTransport([
+        SupabaseHttpResponse(
+          200,
+          '[{"server_revision":1}]',
+          headers: const {'content-range': '0-0/23'},
+        ),
+      ]);
+      final client = SupabaseAuthClient(
+        config: config,
+        tokenStore: store,
+        transport: transport,
+      );
+      await client.signIn(
+        email: 'reader@example.test',
+        password: 'correct horse battery staple',
+      );
+      transport.responses.add(
+        const SupabaseHttpResponse(
+          206,
+          '[{"server_revision":1}]',
+          headers: {'content-range': '0-0/23'},
+        ),
+      );
 
-    final count = await client.fetchCloudEventCount();
+      final count = await client.fetchCloudEventCount();
 
-    expect(count, 23);
-    expect(transport.getRequests.single.uri.path, '/rest/v1/sync_events');
-    expect(
-      transport.getRequests.single.headers['Authorization'],
-      'Bearer access-token',
-    );
-    expect(
-      transport.getRequests.single.headers['Prefer'],
-      'count=exact',
-    );
+      expect(count, 23);
+      expect(transport.getRequests.single.uri.path, '/rest/v1/sync_events');
+      expect(
+        transport.getRequests.single.headers['Authorization'],
+        'Bearer access-token',
+      );
+      expect(
+        transport.getRequests.single.headers['Prefer'],
+        'count=exact',
+      );
       client.dispose();
     },
   );
