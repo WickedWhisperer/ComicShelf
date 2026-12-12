@@ -1,3 +1,4 @@
+import 'package:comic_shelf/features/catalogue/domain/catalogue_models.dart';
 import 'package:comic_shelf/features/library/data/comic_shelf_database.dart';
 import 'package:comic_shelf/features/sync/data/sync_event_applier.dart';
 import 'package:comic_shelf/features/sync/domain/sync_event.dart';
@@ -159,6 +160,23 @@ void main() {
       expect(receipt, isNull);
     },
   );
+
+  test('explicit local read actions persist the manual-state marker', () async {
+    await database.customStatement(
+      "INSERT INTO series (id, title, sort_title, created_at, updated_at) VALUES ('series-1', 'Series', 'Series', 1, 1)",
+    );
+    await database.customStatement(
+      "INSERT INTO issue (id, series_id, display_number, created_at, updated_at) VALUES ('issue-1', 'series-1', '1', 1, 1)",
+    );
+
+    await database.setIssueReadStatus('issue-1', IssueReadingStatus.read);
+    final state = await database.customSelect(
+      'SELECT read_state_is_manual FROM user_issue_state WHERE issue_id = ?',
+      variables: [Variable.withString('issue-1')],
+    ).getSingle();
+
+    expect(state.data['read_state_is_manual'], 1);
+  });
 
   test(
     'manual read state is not overwritten by later automatic progress',
