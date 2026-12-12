@@ -127,53 +127,58 @@ void main() {
       }
     });
 
-    test('upgrades a schema v2 database through v3, v4 and v5 to v10', () async {
-      final directory = await Directory.systemTemp.createTemp(
-        'comic-shelf-schema-v2-',
-      );
-      final database = ComicShelfDatabase(
-        NativeDatabase(
-          File('${directory.path}/comic-shelf.sqlite'),
-          setup: (database) {
-            database.execute(
-              'CREATE TABLE local_comics (id TEXT PRIMARY KEY NOT NULL)',
-            );
-            database.execute(
-              "INSERT INTO local_comics (id) VALUES ('comic-1')",
-            );
-            database.execute('PRAGMA user_version = 2');
-          },
-        ),
-      );
-
-      try {
-        final tables = await database
-            .customSelect("SELECT name FROM sqlite_master WHERE type = 'table'")
-            .get();
-        final names = tables.map((row) => row.data['name']).toSet();
-
-        expect(names, contains('comic_reader_progress'));
-        expect(names, contains('comic_reader_bookmarks'));
-
-        final version = await database
-            .customSelect('PRAGMA user_version')
-            .getSingle();
-        expect(version.data['user_version'], 10);
-
-        await database.addReaderBookmark(
-          id: 'bookmark-1',
-          comicId: 'comic-1',
-          pageIndex: 3,
-          label: 'Page 4',
+    test(
+      'upgrades a schema v2 database through v3, v4 and v5 to v10',
+      () async {
+        final directory = await Directory.systemTemp.createTemp(
+          'comic-shelf-schema-v2-',
         );
-        final bookmarks = await database.getReaderBookmarks('comic-1');
-        expect(bookmarks, hasLength(1));
-        expect(bookmarks.single.pageIndex, 3);
-      } finally {
-        await database.close();
-        await directory.delete(recursive: true);
-      }
-    });
+        final database = ComicShelfDatabase(
+          NativeDatabase(
+            File('${directory.path}/comic-shelf.sqlite'),
+            setup: (database) {
+              database.execute(
+                'CREATE TABLE local_comics (id TEXT PRIMARY KEY NOT NULL)',
+              );
+              database.execute(
+                "INSERT INTO local_comics (id) VALUES ('comic-1')",
+              );
+              database.execute('PRAGMA user_version = 2');
+            },
+          ),
+        );
+
+        try {
+          final tables = await database
+              .customSelect(
+                "SELECT name FROM sqlite_master WHERE type = 'table'",
+              )
+              .get();
+          final names = tables.map((row) => row.data['name']).toSet();
+
+          expect(names, contains('comic_reader_progress'));
+          expect(names, contains('comic_reader_bookmarks'));
+
+          final version = await database
+              .customSelect('PRAGMA user_version')
+              .getSingle();
+          expect(version.data['user_version'], 10);
+
+          await database.addReaderBookmark(
+            id: 'bookmark-1',
+            comicId: 'comic-1',
+            pageIndex: 3,
+            label: 'Page 4',
+          );
+          final bookmarks = await database.getReaderBookmarks('comic-1');
+          expect(bookmarks, hasLength(1));
+          expect(bookmarks.single.pageIndex, 3);
+        } finally {
+          await database.close();
+          await directory.delete(recursive: true);
+        }
+      },
+    );
 
     test('upgrades schema v3 without losing reader progress', () async {
       final directory = await Directory.systemTemp.createTemp(
