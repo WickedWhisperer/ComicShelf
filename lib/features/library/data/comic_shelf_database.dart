@@ -584,12 +584,13 @@ class ComicShelfDatabase extends GeneratedDatabase {
       'SELECT current_page_index, updated_at FROM comic_reader_progress WHERE comic_id = ? LIMIT 1',
       variables: [Variable.withString(comicId)],
     ).get();
-    if (rows.isEmpty)
+    if (rows.isEmpty) {
       return ReaderProgress(
         comicId: comicId,
         currentPageIndex: 0,
         updatedAt: DateTime.fromMillisecondsSinceEpoch(0),
       );
+    }
     return ReaderProgress(
       comicId: comicId,
       currentPageIndex: rows.single.data['current_page_index'] as int,
