@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:comic_shelf/features/library/data/comic_shelf_database.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,8 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('reader bookmark schema migrations', () {
     test('upgrades a schema v2 database through v3 to v4', () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'comic-shelf-schema-v2-',
+      );
       final database = ComicShelfDatabase(
-        NativeDatabase.memory(
+        NativeDatabase(File('${directory.path}/comic-shelf.sqlite'),
           setup: (database) {
             database.execute(
               'CREATE TABLE local_comics (id TEXT PRIMARY KEY NOT NULL)',
@@ -46,12 +51,16 @@ void main() {
         expect(bookmarks.single.pageIndex, 3);
       } finally {
         await database.close();
+        await directory.delete(recursive: true);
       }
     });
 
     test('upgrades schema v3 without losing reader progress', () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'comic-shelf-schema-v3-',
+      );
       final database = ComicShelfDatabase(
-        NativeDatabase.memory(
+        NativeDatabase(File('${directory.path}/comic-shelf.sqlite'),
           setup: (database) {
             database.execute(
               'CREATE TABLE local_comics (id TEXT PRIMARY KEY NOT NULL)',
@@ -104,6 +113,7 @@ void main() {
         expect(await database.getReaderBookmarks('comic-1'), hasLength(1));
       } finally {
         await database.close();
+        await directory.delete(recursive: true);
       }
     });
   });
