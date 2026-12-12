@@ -43,6 +43,10 @@ extension SyncEventApplier on ComicShelfDatabase {
       }
 
       final payload = _codec.decodeEvent(event);
+      if (event.entityType != 'user_issue_state' && await _isStale(event)) {
+        await _recordAppliedEvent(event);
+        return const SyncApplyResult(SyncApplyStatus.applied, reason: 'stale_event_ignored');
+      }
       // Item order is list-revision scoped. The v1 item payload has no list
       // revision, so applying concurrent reorder events as independent LWW
       // rows could create duplicate sequence indexes or silently reorder a
@@ -60,15 +64,7 @@ extension SyncEventApplier on ComicShelfDatabase {
         await _upsertRemoteEntity(event, payload.toJson());
       }
 
-      await customInsert(
-        'INSERT INTO sync_applied_event (event_id, entity_type, entity_id, applied_at) VALUES (?, ?, ?, ?)',
-        variables: [
-          Variable.withString(event.eventId),
-          Variable.withString(event.entityType),
-          Variable.withString(event.entityId),
-          Variable.withInt(DateTime.now().toUtc().millisecondsSinceEpoch),
-        ],
-      );
+      await _recordAppliedEvent(event);
       await customInsert(
         '''
         INSERT INTO sync_entity_clock (
@@ -89,6 +85,56 @@ extension SyncEventApplier on ComicShelfDatabase {
       );
       return const SyncApplyResult(SyncApplyStatus.applied);
     });
+  }
+
+  Future<void> _recordAppliedEvent(SyncEvent event) async {
+    await customInsert(
+      'INSERT INTO sync_applied_event (event_id, entity_type, entity_id, applied_at) VALUES (?, ?, ?, ?)',
+      variables: [
+        Variable.withString(event.eventId),
+        Variable.withString(event.entityType),
+        Variable.withString(event.entityId),
+        Variable.withInt(DateTime.now().toUtc().millisecondsSinceEpoch),
+      ],
+    );
+    await customInsert(
+      '''
+      INSERT INTO sync_entity_clock (
+        entity_type, entity_id, created_at, device_id, event_id
+      ) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(entity_type, entity_id) DO UPDATE SET
+        created_at = excluded.created_at,
+        device_id = excluded.device_id,
+        event_id = excluded.event_id
+      ''',
+      variables: [
+        Variable.withString(event.entityType),
+        Variable.withString(event.entityId),
+        Variable.withInt(event.createdAt.toUtc().millisecondsSinceEpoch),
+        Variable.withString(event.deviceId),
+        Variable.withString(event.eventId),
+      ],
+    );
+  }
+
+  Future<bool> _isStale(SyncEvent event) async {
+    final row = await customSelect(
+      '''
+      SELECT created_at, device_id, event_id FROM sync_entity_clock
+      WHERE entity_type = ? AND entity_id = ?
+      ''',
+      variables: [
+        Variable.withString(event.entityType),
+        Variable.withString(event.entityId),
+      ],
+    ).getSingleOrNull();
+    if (row == null) return false;
+    final incomingTime = event.createdAt.toUtc().millisecondsSinceEpoch;
+    final currentTime = row.data['created_at'] as int;
+    if (incomingTime != currentTime) return incomingTime < currentTime;
+    final incomingDevice = event.deviceId.compareTo(row.data['device_id'] as String);
+    if (incomingDevice != 0) return incomingDevice < 0;
+    return event.eventId.compareTo(row.data['event_id'] as String) <= 0;
   }
 
   Future<void> _ensureRemoteApplySchema() async {
@@ -135,6 +181,7 @@ extension SyncEventApplier on ComicShelfDatabase {
           'created_at': json['createdAt'],
         });
         await _upsert('library_categories', values, 'id');
+        break;
       case 'library_series':
         final seriesId = json['seriesId']! as String;
         await _requireRow('series', 'id', seriesId);
@@ -151,6 +198,7 @@ extension SyncEventApplier on ComicShelfDatabase {
           'pinned': _boolInt(json['pinned']),
         });
         await _upsert('library_series', values, 'series_id');
+        break;
       case 'library_issue':
         final issueId = json['issueId']! as String;
         await _requireRow('issue', 'id', issueId);
@@ -161,6 +209,7 @@ extension SyncEventApplier on ComicShelfDatabase {
           'personal_tags': json['personalTags'],
         });
         await _upsert('library_issue', values, 'issue_id');
+        break;
       case 'user_series_state':
         final seriesId = event.entityId;
         await _requireRow('series', 'id', seriesId);
@@ -174,6 +223,7 @@ extension SyncEventApplier on ComicShelfDatabase {
           'updated_at': json['updatedAt'],
         });
         await _upsert('user_series_state', values, 'series_id');
+        break;
       case 'user_issue_state':
         final issueId = event.entityId;
         await _requireRow('issue', 'id', issueId);
@@ -213,6 +263,7 @@ extension SyncEventApplier on ComicShelfDatabase {
           values['read_at'] = old.data['read_at'];
         }
         await _upsert('user_issue_state', values, 'issue_id');
+        break;
       case 'read_session':
         final issueId = json['issueId']! as String;
         await _requireRow('issue', 'id', issueId);
@@ -226,6 +277,7 @@ extension SyncEventApplier on ComicShelfDatabase {
           'duration_seconds': json['durationSeconds'],
         });
         await _upsert('read_session', values, 'id');
+        break;
       case 'reading_list':
         final storyArcId = json['storyArcId'] as String?;
         if (storyArcId != null) {
@@ -241,6 +293,7 @@ extension SyncEventApplier on ComicShelfDatabase {
           'updated_at': json['updatedAt'],
         });
         await _upsert('reading_list', values, 'id');
+        break;
       case 'comic_bookmark':
         final fingerprint = json['contentSha256']! as String;
         final comic = await customSelect(
@@ -258,6 +311,7 @@ extension SyncEventApplier on ComicShelfDatabase {
           'created_at': json['createdAt'],
         });
         await _upsert('comic_reader_bookmarks', values, 'id');
+        break;
       default:
         throw FormatException('Unsupported sync entity: ${event.entityType}');
     }
