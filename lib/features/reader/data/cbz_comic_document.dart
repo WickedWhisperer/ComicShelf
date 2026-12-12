@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:archive/archive_io.dart';
@@ -63,8 +62,9 @@ class CbzComicDocument implements ComicDocument {
       'maximumPageBytes': maximumPageBytes,
       'maximumDecodedPixels': maximumDecodedPixels,
     }, debugLabel: 'ComicShelf CBZ page decoder');
-    if (_closed)
+    if (_closed) {
       throw StateError('The document closed while a page was loading.');
+    }
     _cache.put(key, decoded);
     return decoded;
   }
@@ -93,8 +93,9 @@ Uint8List _decodeArchivePage(Map<String, Object> request) {
         break;
       }
     }
-    if (selected == null)
+    if (selected == null) {
       throw FormatException('Page "$entryName" is missing from the archive.');
+    }
     final maximumPageBytes = request['maximumPageBytes']! as int;
     if (selected.size <= 0 || selected.size > maximumPageBytes) {
       throw const FormatException(
@@ -111,10 +112,11 @@ Uint8List _decodeArchivePage(Map<String, Object> request) {
     }
     image.Decoder.defaultMaxPixels = request['maximumDecodedPixels']! as int;
     final decoded = image.decodeImage(bytes, frame: 0);
-    if (decoded == null)
+    if (decoded == null) {
       throw const FormatException(
         'This page is not a supported or valid image.',
       );
+    }
     final width = request['targetWidth']! as int;
     final height = request['targetHeight']! as int;
     final output = decoded.width > width || decoded.height > height
