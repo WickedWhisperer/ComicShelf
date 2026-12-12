@@ -329,6 +329,27 @@ class ComicShelfDatabase extends GeneratedDatabase {
     });
   }
 
+
+  Future<void> addCategoryToComics(List<String> comicIds, String categoryId) async {
+    await transaction(() async {
+      for (final comicId in comicIds) {
+        await customInsert(
+          'INSERT INTO comic_category_assignments (comic_id, category_id) VALUES (?, ?) ON CONFLICT(comic_id, category_id) DO NOTHING',
+          variables: [Variable.withString(comicId), Variable.withString(categoryId)],
+        );
+      }
+    });
+  }
+
+  Future<void> removeCategoryFromComics(List<String> comicIds, String categoryId) async {
+    if (comicIds.isEmpty) return;
+    final placeholders = List.filled(comicIds.length, '?').join(', ');
+    await customStatement(
+      'DELETE FROM comic_category_assignments WHERE category_id = ? AND comic_id IN ($placeholders)',
+      [categoryId, ...comicIds],
+    );
+  }
+
   Future<void> updateMetadataOverrides({
     required String comicId,
     required String? title,
