@@ -90,9 +90,9 @@ class _MetadataProvidersTabState extends ConsumerState<MetadataProvidersTab> {
     final isMetron = providerId == 'metron';
     final key = isMetron ? 'api_token' : 'contact_email';
     final storeId = 'metadata-' + providerId;
-    final controller = TextEditingController(
-      text: await credentialStore.read(storeId, key) ?? '',
-    );
+    final storedCredential = await credentialStore.read(storeId, key);
+    if (!mounted) return;
+    final controller = TextEditingController(text: storedCredential ?? '');
     final saved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -121,6 +121,10 @@ class _MetadataProvidersTabState extends ConsumerState<MetadataProvidersTab> {
         ],
       ),
     );
+    if (!mounted) {
+      controller.dispose();
+      return;
+    }
     if (saved == true) {
       if (controller.text.trim().isEmpty) {
         await credentialStore.delete(storeId, key);
@@ -363,6 +367,7 @@ Future<void> _queueMetadataCandidate(
   ExternalMetadataCandidate candidate,
 ) async {
   final database = await ref.read(comicShelfDatabaseProvider.future);
+  if (!context.mounted) return;
   final selectedSeries = await showDialog<ComicSeries>(
     context: context,
     builder: (context) => const _MetadataSeriesPickerDialog(),
