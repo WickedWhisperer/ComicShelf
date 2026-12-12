@@ -307,7 +307,7 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<CreatorCreditRole>(
-                value: role,
+                initialValue: role,
                 decoration: const InputDecoration(labelText: 'Credit role'),
                 items: CreatorCreditRole.values
                     .map(
