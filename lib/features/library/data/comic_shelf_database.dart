@@ -671,7 +671,6 @@ class ComicShelfDatabase extends GeneratedDatabase {
     );
   }
 
-
   Future<List<Creator>> searchCreators(String query) async {
     final normalized = query.trim();
     final rows = await customSelect(
@@ -684,17 +683,19 @@ class ComicShelfDatabase extends GeneratedDatabase {
         Variable.withString(normalized),
       ],
     ).get();
-    return rows.map((row) {
-      final data = row.data;
-      return Creator(
-        id: data['id'] as String,
-        displayName: data['display_name'] as String,
-        sortName: data['sort_name'] as String,
-        biography: data['biography'] as String?,
-        birthDate: data['birth_date'] as String?,
-        deathDate: data['death_date'] as String?,
-      );
-    }).toList(growable: false);
+    return rows
+        .map((row) {
+          final data = row.data;
+          return Creator(
+            id: data['id'] as String,
+            displayName: data['display_name'] as String,
+            sortName: data['sort_name'] as String,
+            biography: data['biography'] as String?,
+            birthDate: data['birth_date'] as String?,
+            deathDate: data['death_date'] as String?,
+          );
+        })
+        .toList(growable: false);
   }
 
   Future<List<Map<String, Object?>>> getCreatorCredits(String creatorId) async {
@@ -710,9 +711,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
         ic.display_order''',
       variables: [Variable.withString(creatorId)],
     ).get();
-    return rows.map((row) => Map<String, Object?>.from(row.data)).toList(
-      growable: false,
-    );
+    return rows
+        .map((row) => Map<String, Object?>.from(row.data))
+        .toList(growable: false);
   }
 
   Future<List<Map<String, Object?>>> getIssueCredits(String issueId) async {
