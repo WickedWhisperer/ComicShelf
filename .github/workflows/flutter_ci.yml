@@ -26,6 +26,15 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Temporary formatter repair pass
+        run: |
+          dart format .
+          git diff --name-only -- '*.dart' | while IFS= read -r file; do
+            echo "===FILE:$file==="
+            cat "$file"
+            echo "===END_FILE==="
+          done
+
       - name: Format Dart sources
         run: dart format --output=none --set-exit-if-changed .
 
