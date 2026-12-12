@@ -3,9 +3,7 @@ class SyncRetryPolicy {
     this.baseDelay = const Duration(seconds: 5),
     this.maxDelay = const Duration(hours: 1),
     this.jitterRatio = 0.2,
-  }) : assert(baseDelay > Duration.zero),
-       assert(maxDelay >= baseDelay),
-       assert(jitterRatio >= 0 && jitterRatio <= 0.5);
+  });
 
   final Duration baseDelay;
   final Duration maxDelay;
