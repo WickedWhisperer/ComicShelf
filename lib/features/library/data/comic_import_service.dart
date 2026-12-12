@@ -31,7 +31,6 @@ class ComicImportService {
     final failures = <ComicImportFailure>[];
     final supportDirectory = await getApplicationSupportDirectory();
     final coverDirectory = Directory('${supportDirectory.path}/comic_covers');
-    final indexer = ComicArchiveIndexer(coverDirectory: coverDirectory);
 
     // Scan sequentially. A large import batch must not create an unbounded
     // number of archive decoders or decompression tasks.
