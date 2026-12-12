@@ -5,7 +5,7 @@ The master project specification's milestone order is binding. Each PR should de
 ## PR 1 — Foundation and app shell
 
 **Branch:** `feat/milestone-0-foundation`  
-**Status:** Opened as PR #1  
+**Status:** Merged into `main` (PR #1).  
 **Scope:** repository agent contract, architecture decisions, Riverpod/go_router/Drift selection, adaptive five-tab shell, light/dark theme, Android min SDK 26 and Flutter CI.
 
 Intended commit grouping:
@@ -26,7 +26,7 @@ Acceptance:
 ## PR 2 — Local import and archive indexing
 
 **Branch:** `feat/local-comic-import`  
-**Status:** Open PR #2 — https://github.com/WickedWhisperer/ComicShelf/pull/2 (stacked on PR #1); CI validation pending.  
+**Status:** Open PR #2 — https://github.com/WickedWhisperer/ComicShelf/pull/2 (based on `main`); Android Kotlin scanner compile error fixed and latest CI run green. Lockfile enforcement remains a pre-merge follow-up.  
 **Milestone:** 1 — local import/indexing foundation (the reader remains PR 4).  
 **Scope boundary:** CBZ/ZIP files selected individually or discovered under a selected folder. Raw image-folder reading, PDF, CBR/RAR and page rendering are not claimed here.
 
@@ -83,22 +83,27 @@ The current branch keeps implementation changes separated by concern. The logica
 - A provider may revoke or lose a grant; reauthorization UX must be implemented with the reader/open-document flow.
 
 ## PR 3 — Library management and comic detail
+ 
+**Implementation record**
+- Added schema v2 migration for manual categories, category membership, display preferences and user metadata override columns.
+- Added SQL-backed search, publisher/year filters and sort modes for the imported local records.
+- Added category create/rename/hide/delete data operations and bulk category assignment/removal.
+- Added compact/comfortable/cover-only grid and list display modes with adaptive columns, category tabs, selection overlays and contextual actions.
+- Added local comic detail and metadata editing. User edits are stored separately from ComicInfo metadata.
+- Added tests for category membership/counts, hidden state, search, filtering, sorting and metadata override precedence.
+- Added ADR-0008 explaining why tracker-derived system categories remain deferred until PR 6.
 
-**Branch:** `feat/library-management`  
-**Milestone:** 1  
-**Commits:**
-1. `feat(library): add grid and list presentation modes`
-2. `feat(library): add categories, sort and filter state`
-3. `feat(library): add search and continue-reading query`
-4. `feat(library): add multi-select and bulk actions`
-5. `feat(comic): add local item details and metadata editor`
-6. `test(library): cover filters, sorting, categories and bulk operations`
-
-Acceptance:
-- Grid/list density, category tabs, sorting, filters, search and bulk operations work on persisted data.
-- Hidden categories are respected.
-- Empty, loading and error states are real and accessible.
-- User overrides are not overwritten by imported metadata.
+**Current acceptance**
+- [x] Grid/list modes and cover-first library presentation.
+- [x] User-created categories, category counts, hidden-category data state and category assignment.
+- [x] SQL-backed title/file/issue/publisher search and publisher/year filters.
+- [x] Sort by title, date added, publisher, series, issue number, year and file size.
+- [x] Multi-select, category assignment/removal and safe remove-from-library behavior.
+- [x] Local comic detail and user metadata overrides separate from imported metadata.
+- [x] UI controls for hide/show/rename/delete categories; persist display mode, sort and selected category.
+- [x] CI: formatting, analysis, tests and Android debug APK build passed (run 48951265955).
+- [ ] Verify schema v1-to-v2 migration with an on-disk fixture.
+- [ ] Verify SAF, responsive layouts and category/detail interactions on physical Android devices.
 
 ## PR 4 — Reliable CBZ reader vertical slice
 

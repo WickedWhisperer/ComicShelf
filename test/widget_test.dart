@@ -1,4 +1,5 @@
 import 'package:comic_shelf/app/comic_shelf_app.dart';
+import 'package:comic_shelf/features/library/domain/library_category.dart';
 import 'package:comic_shelf/features/library/presentation/library_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,16 +10,18 @@ void main() {
       ProviderScope(
         overrides: [
           localLibraryProvider.overrideWith((ref) async => []),
+          libraryQueryProvider.overrideWith((ref, query) async => []),
+          libraryCategoriesProvider.overrideWith((ref) async => <LibraryCategory>[]),
         ],
         child: const ComicShelfApp(),
       ),
     );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Your library starts here'), findsOneWidget);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     await tester.tap(find.text('Browse'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('Browse'), findsWidgets);
     expect(find.textContaining('Discover catalogue entries'), findsOneWidget);

@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/home/presentation/destination_screen.dart';
 import '../../features/library/presentation/library_screen.dart';
+import '../../features/library/presentation/comic_detail_screen.dart';
 import '../shell/app_shell.dart';
 
 final GoRouter appRouter = GoRouter(
@@ -17,6 +18,14 @@ final GoRouter appRouter = GoRouter(
             GoRoute(
               path: '/library',
               builder: (context, state) => const LibraryScreen(),
+              routes: [
+                GoRoute(
+                  path: 'comic/:comicId',
+                  builder: (context, state) => ComicDetailScreen(
+                    comicId: state.pathParameters['comicId']!,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
