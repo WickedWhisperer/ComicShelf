@@ -1,3 +1,4 @@
+// Versioned event envelope shared by the local outbox and cloud transport.
 import 'dart:convert';
 
 enum SyncOperation {
