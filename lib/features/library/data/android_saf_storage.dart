@@ -81,7 +81,7 @@ class AndroidSafStorage {
       },
     );
     if (result == null) {
-      throw const PlatformException(
+      throw PlatformException(
         code: 'copy_failed',
         message: 'The selected document could not be opened.',
       );
