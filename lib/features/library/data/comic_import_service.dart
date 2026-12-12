@@ -30,6 +30,8 @@ class ComicImportService {
   }) async {
     final candidates = <ComicImportCandidate>[];
     final failures = <ComicImportFailure>[];
+    final seenUris = <String>{};
+    final seenHashes = <String>{};
     final supportDirectory = await getApplicationSupportDirectory();
     final coverDirectory = Directory('${supportDirectory.path}/comic_covers');
 
@@ -45,6 +47,12 @@ class ComicImportService {
       CachedSafDocument? cached;
       String? generatedCover;
       try {
+        if (!seenUris.add(document.uri)) {
+          candidates.add(
+            _duplicateCandidate(document, 'This document was selected more than once.'),
+          );
+          continue;
+        }
         final lowerName = document.name.toLowerCase();
         if (!lowerName.endsWith('.cbz') && !lowerName.endsWith('.zip')) {
           throw const FormatException('Only CBZ and ZIP archives are supported in this import step.');
@@ -68,7 +76,7 @@ class ComicImportService {
         final digest = await crypto.sha256.bind(archiveFile.openRead()).first;
         final hash = digest.toString();
 
-        if (await database.containsHash(hash)) {
+        if (seenHashes.contains(hash) || await database.containsHash(hash)) {
           candidates.add(
             ComicImportCandidate(
               id: _newId(),
@@ -97,6 +105,7 @@ class ComicImportService {
           debugLabel: 'ComicShelf CBZ archive indexing',
         );
         generatedCover = index.coverPath;
+        seenHashes.add(hash);
         var warning = index.warning;
         if (!document.persisted) {
           final grantWarning =
