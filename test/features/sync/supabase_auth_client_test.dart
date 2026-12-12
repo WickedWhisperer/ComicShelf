@@ -185,7 +185,7 @@ void main() {
         tokenStore: offlineStore,
         transport: offlineTransport,
       );
-      expect(offlineClient.restoreSession(), throwsStateError);
+      await expectLater(offlineClient.restoreSession(), throwsStateError);
       expect(offlineStore.value, 'still-valid-refresh-token');
       offlineClient.dispose();
     },
