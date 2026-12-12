@@ -607,13 +607,13 @@ class _ReadingListDetailScreenState
             child: Wrap(
               children: [
                 ListTile(
-                    leading: const Icon(Icons.search),
-                    title: const Text('Add catalogue issue'),
-                    onTap: () {
-                      Navigator.pop(context);
-                      _addCatalogueIssue();
-                    },
-                  ),
+                  leading: const Icon(Icons.search),
+                  title: const Text('Add catalogue issue'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _addCatalogueIssue();
+                  },
+                ),
                 ListTile(
                   leading: const Icon(Icons.playlist_add),
                   title: const Text('Add missing issue placeholder'),
