@@ -103,18 +103,4 @@ void main() {
     await expectLater(indexArchive(archive), throwsA(isA<FormatException>()));
   });
 
-  Future<ComicArchiveIndex> _index(Archive archive) async {
-    final encoded = ZipEncoder().encode(archive);
-    final archiveFile = File('${temporaryDirectory.path}/fixture.cbz');
-    await archiveFile.writeAsBytes(encoded);
-    return indexer.index(
-      archivePath: archiveFile.path,
-      comicId: 'test-comic',
-    );
-  }
-
-  List<int> tinyPng() {
-    final bitmap = image.Image(width: 2, height: 2);
-    return image.encodePng(bitmap);
-  }
 }
