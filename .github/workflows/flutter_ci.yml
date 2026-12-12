@@ -1,12 +1,10 @@
 name: Flutter CI
 
 on:
-  pull_request:
   push:
-    branches:
-      - main
-      - 'feat/**'
-      - 'fix/**'
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
@@ -21,36 +19,15 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.50.3'
+          flutter-version: "3.50.3"
           channel: stable
           cache: true
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Commit resolved lockfile (temporary bootstrap)
-        if: github.ref == 'refs/heads/feat/local-comic-import'
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add pubspec.lock
-          if git diff --cached --quiet; then
-            exit 0
-          fi
-          git commit -m 'build: lock local import dependencies'
-          git push
-
-      - name: Format and commit Dart sources (temporary bootstrap)
-        run: |
-          dart format .
-          git add '*.dart'
-          if git diff --cached --quiet; then
-            exit 0
-          fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'style: format local import implementation'
-          git push
+      - name: Format Dart sources (temporary bootstrap)
+        run: dart format .
 
       - name: Analyze
         run: flutter analyze
