@@ -35,7 +35,7 @@ void main() {
     expect(
       () => SyncEvent.fromJson(const {
         'eventId': '',
-        'deviceId': 'device',
+        'deviceId': '44444444-4444-4444-8444-444444444444',
         'entityType': 'bookmark',
         'entityId': 'bookmark',
         'operation': 'upsert',
@@ -49,7 +49,7 @@ void main() {
     expect(
       () => SyncEvent.fromJson(const {
         'eventId': 'event',
-        'deviceId': 'device',
+        'deviceId': '44444444-4444-4444-8444-444444444444',
         'entityType': 'bookmark',
         'entityId': 'bookmark',
         'operation': 'replace_everything',
