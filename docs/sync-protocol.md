@@ -35,6 +35,23 @@ Conflict handling is per entity, not generic last-write-wins:
 
 Client timestamps are useful conflict evidence but are not trusted as server authorization. The transport records a server revision and server timestamp for pull ordering.
 
+## Typed payload contracts
+
+The version-1 typed codec registry supports only these personal-data entities:
+
+- `library_category`: category name, ordering, visibility and creation time.
+- `library_series` and `library_issue`: library membership references and user tags.
+- `user_series_state` and `user_issue_state`: reading, rating, notes and ownership state.
+- `read_session`: issue reference and session timing/page bounds.
+- `reading_list` and `reading_list_item`: list metadata, ordered issue/series references and unresolved-entry snapshots.
+- `comic_bookmark`: content SHA-256 fingerprint, page index, label and creation time.
+
+The codec registry rejects unknown entity types, unknown or missing fields, unsupported schema versions, invalid enum values, invalid numeric ranges and malformed content fingerprints. Delete events must have an empty payload. The manual-read-state bit is event metadata; explicit Mark Read/Unread actions set it, while automatic page-progress events do not.
+
+Bookmark payloads identify a local comic by its content fingerprint, never by a database ID, filesystem path or SAF URI. The registry never accepts arbitrary Drift row maps. Source definitions, source credentials, provider tokens, extension APKs, comic archives and page bytes are not supported entities.
+
+These are serialization contracts only. They do not apply remote data. The applier must check every foreign-key dependency and defer/fail explicitly when a referenced series, issue, category, story arc, reading list or local comic fingerprint is not present. It must not silently drop a record or advance a pull cursor. Do not enable transport until the transactional, idempotent appliers and their dependency/conflict tests are complete.
+
 ## Supabase event store
 
 The first backend migration creates per-user device records and an append-only event table. RLS is enabled on both tables. Authenticated users can read only their own events and append events only for a device they own. Clients cannot update or delete accepted events. The Flutter app uses only the publishable key and the current user's JWT; service-role credentials never ship in the APK.
