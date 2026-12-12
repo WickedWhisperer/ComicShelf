@@ -394,6 +394,24 @@ Future<void> _queueMetadataCandidate(
     }
     return;
   }
+  for (final related in candidate.relatedExternalIds.entries) {
+    try {
+      await _linkProviderIdentifier(
+        database,
+        entityType: 'series',
+        entityId: selectedSeries.id,
+        provider: related.key,
+        externalId: related.value,
+        canonicalUrl: candidate.sourceUrl,
+      );
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+      return;
+    }
+  }
   for (final entry in fields.entries) {
     final recordId =
         'metadata-' +
