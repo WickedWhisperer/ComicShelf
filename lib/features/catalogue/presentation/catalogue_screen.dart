@@ -338,14 +338,23 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
     );
     if (saved == true && name.text.trim().isNotEmpty) {
       final database = await ref.read(comicShelfDatabaseProvider.future);
-      final creatorId = DateTime.now().microsecondsSinceEpoch.toString();
-      await database.insertCreator(
-        Creator(
-          id: creatorId,
-          displayName: name.text.trim(),
-          sortName: name.text.trim(),
-        ),
+      final existing = await database.searchCreators(name.text.trim());
+      final matched = existing.where(
+        (creator) =>
+            creator.displayName.toLowerCase() == name.text.trim().toLowerCase(),
       );
+      final creatorId = matched.isNotEmpty
+          ? matched.first.id
+          : DateTime.now().microsecondsSinceEpoch.toString();
+      if (matched.isEmpty) {
+        await database.insertCreator(
+          Creator(
+            id: creatorId,
+            displayName: name.text.trim(),
+            sortName: name.text.trim(),
+          ),
+        );
+      }
       await database.addIssueCredit(
         issueId: issue.id,
         creatorId: creatorId,
