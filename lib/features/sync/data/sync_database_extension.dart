@@ -66,8 +66,7 @@ extension SyncDatabaseExtension on ComicShelfDatabase {
     DateTime? now,
   }) async {
     final safeLimit = limit.clamp(1, 100).toInt();
-    final timestamp =
-        (now ?? DateTime.now()).toUtc().millisecondsSinceEpoch;
+    final timestamp = (now ?? DateTime.now()).toUtc().millisecondsSinceEpoch;
     final rows = await customSelect(
       '''
         SELECT event_id, device_id, entity_type, entity_id, operation,
@@ -78,38 +77,37 @@ extension SyncDatabaseExtension on ComicShelfDatabase {
         ORDER BY created_at ASC, event_id ASC
         LIMIT ?
       ''',
-      variables: [
-        Variable.withInt(timestamp),
-        Variable.withInt(safeLimit),
-      ],
+      variables: [Variable.withInt(timestamp), Variable.withInt(safeLimit)],
     ).get();
 
-    return rows.map((row) {
-      final data = row.data;
-      final event = SyncEvent(
-        eventId: data['event_id'] as String,
-        deviceId: data['device_id'] as String,
-        entityType: data['entity_type'] as String,
-        entityId: data['entity_id'] as String,
-        operation: SyncOperation.fromJsonValue(data['operation']),
-        payload: Map<String, Object?>.from(
-          jsonDecode(data['payload_json'] as String) as Map,
-        ),
-        createdAt: DateTime.fromMillisecondsSinceEpoch(
-          data['created_at'] as int,
-          isUtc: true,
-        ),
-        schemaVersion: data['schema_version'] as int,
-      );
-      return SyncOutboxItem(
-        event: event,
-        attemptCount: data['attempt_count'] as int,
-        nextAttemptAt: DateTime.fromMillisecondsSinceEpoch(
-          data['next_attempt_at'] as int,
-          isUtc: true,
-        ),
-      );
-    }).toList(growable: false);
+    return rows
+        .map((row) {
+          final data = row.data;
+          final event = SyncEvent(
+            eventId: data['event_id'] as String,
+            deviceId: data['device_id'] as String,
+            entityType: data['entity_type'] as String,
+            entityId: data['entity_id'] as String,
+            operation: SyncOperation.fromJsonValue(data['operation']),
+            payload: Map<String, Object?>.from(
+              jsonDecode(data['payload_json'] as String) as Map,
+            ),
+            createdAt: DateTime.fromMillisecondsSinceEpoch(
+              data['created_at'] as int,
+              isUtc: true,
+            ),
+            schemaVersion: data['schema_version'] as int,
+          );
+          return SyncOutboxItem(
+            event: event,
+            attemptCount: data['attempt_count'] as int,
+            nextAttemptAt: DateTime.fromMillisecondsSinceEpoch(
+              data['next_attempt_at'] as int,
+              isUtc: true,
+            ),
+          );
+        })
+        .toList(growable: false);
   }
 
   Future<void> acknowledgeSyncEvents(
@@ -179,10 +177,7 @@ extension SyncDatabaseExtension on ComicShelfDatabase {
         SELECT last_pulled_cursor, last_success_at
         FROM sync_checkpoint WHERE user_id = ? AND device_id = ?
       ''',
-      variables: [
-        Variable.withString(userId),
-        Variable.withString(deviceId),
-      ],
+      variables: [Variable.withString(userId), Variable.withString(deviceId)],
     ).getSingleOrNull();
     if (row == null) return null;
     return SyncCheckpoint(

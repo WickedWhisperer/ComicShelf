@@ -15,10 +15,7 @@ void main() {
     await database.close();
   });
 
-  SyncEvent event({
-    String id = 'event-1',
-    DateTime? createdAt,
-  }) => SyncEvent(
+  SyncEvent event({String id = 'event-1', DateTime? createdAt}) => SyncEvent(
     eventId: id,
     deviceId: 'device-1',
     entityType: 'bookmark',
@@ -33,28 +30,36 @@ void main() {
     final first = await database.getOrCreateSyncDeviceId();
     final second = await database.getOrCreateSyncDeviceId();
 
-    expect(first, matches(RegExp(
-      r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
-    )));
+    expect(
+      first,
+      matches(
+        RegExp(
+          r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+        ),
+      ),
+    );
     expect(second, first);
   });
 
-  test('outbox events are idempotent and acknowledged events leave the queue', () async {
-    await database.enqueueSyncEvent(event());
-    await database.enqueueSyncEvent(event());
+  test(
+    'outbox events are idempotent and acknowledged events leave the queue',
+    () async {
+      await database.enqueueSyncEvent(event());
+      await database.enqueueSyncEvent(event());
 
-    var pending = await database.getPendingSyncEvents(
-      now: DateTime.utc(2026, 12, 13),
-    );
-    expect(pending, hasLength(1));
-    expect(pending.single.event.payload['pageIndex'], 4);
+      var pending = await database.getPendingSyncEvents(
+        now: DateTime.utc(2026, 12, 13),
+      );
+      expect(pending, hasLength(1));
+      expect(pending.single.event.payload['pageIndex'], 4);
 
-    await database.acknowledgeSyncEvents(['event-1']);
-    pending = await database.getPendingSyncEvents(
-      now: DateTime.utc(2026, 12, 13),
-    );
-    expect(pending, isEmpty);
-  });
+      await database.acknowledgeSyncEvents(['event-1']);
+      pending = await database.getPendingSyncEvents(
+        now: DateTime.utc(2026, 12, 13),
+      );
+      expect(pending, isEmpty);
+    },
+  );
 
   test('failed event is deferred and stores only a safe failure code', () async {
     await database.enqueueSyncEvent(event());
@@ -74,44 +79,49 @@ void main() {
     );
     expect(pending.single.attemptCount, 2);
 
-    final row = await database.customSelect(
-      "SELECT last_error_code FROM sync_outbox WHERE event_id = 'event-1'",
-    ).getSingle();
+    final row = await database
+        .customSelect(
+          "SELECT last_error_code FROM sync_outbox WHERE event_id = 'event-1'",
+        )
+        .getSingle();
     expect(row.data['last_error_code'], 'network_unavailable');
   });
 
-  test('checkpoint cursor is scoped to user and device and can advance', () async {
-    await database.saveSyncCheckpoint(
-      SyncCheckpoint(
-        userId: 'user-1',
-        deviceId: 'device-1',
-        lastPulledCursor: 12,
-        lastSuccessAt: DateTime.utc(2026, 12, 12),
-      ),
-    );
-    await database.saveSyncCheckpoint(
-      SyncCheckpoint(
-        userId: 'user-1',
-        deviceId: 'device-1',
-        lastPulledCursor: 18,
-        lastSuccessAt: DateTime.utc(2026, 12, 13),
-      ),
-    );
+  test(
+    'checkpoint cursor is scoped to user and device and can advance',
+    () async {
+      await database.saveSyncCheckpoint(
+        SyncCheckpoint(
+          userId: 'user-1',
+          deviceId: 'device-1',
+          lastPulledCursor: 12,
+          lastSuccessAt: DateTime.utc(2026, 12, 12),
+        ),
+      );
+      await database.saveSyncCheckpoint(
+        SyncCheckpoint(
+          userId: 'user-1',
+          deviceId: 'device-1',
+          lastPulledCursor: 18,
+          lastSuccessAt: DateTime.utc(2026, 12, 13),
+        ),
+      );
 
-    final checkpoint = await database.getSyncCheckpoint(
-      userId: 'user-1',
-      deviceId: 'device-1',
-    );
-    expect(checkpoint?.lastPulledCursor, 18);
-    expect(checkpoint?.lastSuccessAt, DateTime.utc(2026, 12, 13));
-    expect(
-      await database.getSyncCheckpoint(
-        userId: 'another-user',
+      final checkpoint = await database.getSyncCheckpoint(
+        userId: 'user-1',
         deviceId: 'device-1',
-      ),
-      isNull,
-    );
-  });
+      );
+      expect(checkpoint?.lastPulledCursor, 18);
+      expect(checkpoint?.lastSuccessAt, DateTime.utc(2026, 12, 13));
+      expect(
+        await database.getSyncCheckpoint(
+          userId: 'another-user',
+          deviceId: 'device-1',
+        ),
+        isNull,
+      );
+    },
+  );
 
   test('mutation and outbox event roll back together on failure', () async {
     await expectLater(

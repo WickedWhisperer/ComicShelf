@@ -47,10 +47,7 @@ class FieldValueMutation<T> {
 }
 
 class FieldMergeResult<T> {
-  const FieldMergeResult({
-    required this.value,
-    this.conflictCopy,
-  });
+  const FieldMergeResult({required this.value, this.conflictCopy});
 
   final T value;
   final T? conflictCopy;
@@ -69,13 +66,13 @@ class SyncConflictResolver {
       return local.isManual ? local : remote;
     }
     return _isLater(
-      local.occurredAt,
-      local.deviceId,
-      local.eventId,
-      remote.occurredAt,
-      remote.deviceId,
-      remote.eventId,
-    )
+          local.occurredAt,
+          local.deviceId,
+          local.eventId,
+          remote.occurredAt,
+          remote.deviceId,
+          remote.eventId,
+        )
         ? local
         : remote;
   }
@@ -85,13 +82,13 @@ class SyncConflictResolver {
     PagePositionMutation remote,
   ) {
     return _isLater(
-      local.occurredAt,
-      local.deviceId,
-      local.eventId,
-      remote.occurredAt,
-      remote.deviceId,
-      remote.eventId,
-    )
+          local.occurredAt,
+          local.deviceId,
+          local.eventId,
+          remote.occurredAt,
+          remote.deviceId,
+          remote.eventId,
+        )
         ? local
         : remote;
   }
@@ -102,14 +99,15 @@ class SyncConflictResolver {
   ) {
     if (local.value == remote.value) {
       return FieldMergeResult(
-        value: _isLater(
-          local.occurredAt,
-          local.deviceId,
-          local.eventId,
-          remote.occurredAt,
-          remote.deviceId,
-          remote.eventId,
-        )
+        value:
+            _isLater(
+              local.occurredAt,
+              local.deviceId,
+              local.eventId,
+              remote.occurredAt,
+              remote.deviceId,
+              remote.eventId,
+            )
             ? local.value
             : remote.value,
       );

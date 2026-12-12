@@ -69,27 +69,30 @@ void main() {
     expect(resolver.resolvePagePosition(local, remote).pageIndex, 12);
   });
 
-  test('concurrent note edits preserve the losing value as a conflict copy', () {
-    final local = FieldValueMutation<String>(
-      baseValue: 'Original note',
-      value: 'Local edit',
-      occurredAt: later,
-      deviceId: 'device-a',
-      eventId: 'event-a',
-    );
-    final remote = FieldValueMutation<String>(
-      baseValue: 'Original note',
-      value: 'Remote edit',
-      occurredAt: earlier,
-      deviceId: 'device-b',
-      eventId: 'event-b',
-    );
+  test(
+    'concurrent note edits preserve the losing value as a conflict copy',
+    () {
+      final local = FieldValueMutation<String>(
+        baseValue: 'Original note',
+        value: 'Local edit',
+        occurredAt: later,
+        deviceId: 'device-a',
+        eventId: 'event-a',
+      );
+      final remote = FieldValueMutation<String>(
+        baseValue: 'Original note',
+        value: 'Remote edit',
+        occurredAt: earlier,
+        deviceId: 'device-b',
+        eventId: 'event-b',
+      );
 
-    final result = resolver.resolveField(local, remote);
-    expect(result.value, 'Local edit');
-    expect(result.conflictCopy, 'Remote edit');
-    expect(result.hasConflict, isTrue);
-  });
+      final result = resolver.resolveField(local, remote);
+      expect(result.value, 'Local edit');
+      expect(result.conflictCopy, 'Remote edit');
+      expect(result.hasConflict, isTrue);
+    },
+  );
 
   test('same field value does not create a conflict copy', () {
     final local = FieldValueMutation<String>(
