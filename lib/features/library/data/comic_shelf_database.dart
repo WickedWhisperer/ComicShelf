@@ -1059,6 +1059,16 @@ class ComicShelfDatabase extends GeneratedDatabase {
     return rows.isEmpty ? null : Map<String, Object?>.from(rows.single.data);
   }
 
+
+  Future<String?> getLocalComicIdForIssue(String issueId) async {
+    final rows = await customSelect('''
+      SELECT local_comic_id FROM local_file_link
+      WHERE target_type = 'issue' AND target_id = ?
+      ORDER BY linked_at DESC LIMIT 1
+    ''', variables: [Variable.withString(issueId)]).get();
+    return rows.isEmpty ? null : rows.single.data['local_comic_id'] as String;
+  }
+
   Future<void> saveMetadataCandidate({
     required String id,
     required String entityType,
