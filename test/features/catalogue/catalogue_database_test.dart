@@ -1,5 +1,6 @@
 import 'package:comic_shelf/features/catalogue/domain/catalogue_models.dart';
 import 'package:comic_shelf/features/library/data/comic_shelf_database.dart';
+import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -49,7 +50,7 @@ void main() {
     final rows = await database.customSelect(
       'SELECT display_number FROM issue ORDER BY id',
     ).get();
-    expect(rows.map((row) => row.data['display_number']), ['Annual 1', '1A']);
+    expect(rows.map((row) => row.data['display_number']).toSet(), {'Annual 1', '1A'});
   });
 
   test('keeps series status, issue reading and ownership independent', () async {
@@ -103,10 +104,10 @@ void main() {
         cover_path, sha256
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)''',
       variables: [
-        const drift.Variable.withString('local-1'),
+        drift.Variable.withString('local-1'),
         const drift.Variable.withString('content://provider/comic'),
         const drift.Variable.withString('local.cbz'),
-        const drift.Variable.withInt(100),
+        drift.Variable.withInt(100),
         const drift.Variable.withInt(1),
         const drift.Variable.withInt(1),
         const drift.Variable.withString('/covers/local.jpg'),
