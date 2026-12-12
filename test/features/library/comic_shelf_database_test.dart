@@ -1,6 +1,7 @@
 import 'package:comic_shelf/features/library/data/comic_shelf_database.dart';
 import 'package:comic_shelf/features/library/domain/comic_import_candidate.dart';
 import 'package:comic_shelf/features/library/domain/comic_info_metadata.dart';
+import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -60,7 +61,7 @@ void main() {
     final pages = await database.customSelect(
       'SELECT page_index, archive_path FROM comic_pages '
       'WHERE comic_id = ? ORDER BY page_index',
-      variables: const [],
+      variables: [Variable.withString('comic-1')],
     ).get();
 
     expect(count, 1);
