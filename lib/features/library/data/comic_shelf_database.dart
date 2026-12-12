@@ -754,9 +754,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
       ORDER BY retrieved_at DESC, entity_type, entity_id, field_name''',
       variables: variables,
     ).get();
-    return rows.map((row) => Map<String, Object?>.from(row.data)).toList(
-      growable: false,
-    );
+    return rows
+        .map((row) => Map<String, Object?>.from(row.data))
+        .toList(growable: false);
   }
 
   Future<void> removeIssueCredit({
