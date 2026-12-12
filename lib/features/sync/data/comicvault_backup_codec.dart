@@ -139,7 +139,7 @@ class ComicVaultBackupCodec {
     );
 
     final encoded = ZipEncoder().encode(archive);
-    if (encoded == null || encoded.length > maximumArchiveBytes) {
+    if (encoded.length > maximumArchiveBytes) {
       throw const FormatException(
         'The ComicVault backup exceeds the archive limit.',
       );
