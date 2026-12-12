@@ -1,3 +1,4 @@
+import 'package:comic_shelf/features/reader/domain/comic_document.dart';
 import 'package:comic_shelf/features/reader/domain/reader_layout.dart';
 import 'package:flutter_test/flutter_test.dart';
 
