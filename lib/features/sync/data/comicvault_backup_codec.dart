@@ -1,4 +1,5 @@
 // ComicVault files are metadata-only; comic archive bytes are never included.
+// The manifest stays compatible with the versioned project backup contract.
 import 'dart:convert';
 import 'dart:typed_data';
 
