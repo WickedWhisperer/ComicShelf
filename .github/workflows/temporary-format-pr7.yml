@@ -1,0 +1,26 @@
+name: Temporary PR 7 formatter
+on:
+  push:
+    branches:
+      - feat/reading-orders
+permissions:
+  contents: write
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/reading-orders
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+      - name: Format screen
+        run: dart format lib/features/reading_orders/presentation/reading_lists_screen.dart
+      - name: Commit formatter output
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lib/features/reading_orders/presentation/reading_lists_screen.dart
+          git diff --cached --quiet || (git commit -m "style(reading-orders): format list action menu" && git push)
