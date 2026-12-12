@@ -25,7 +25,6 @@ class MainActivity : FlutterActivity() {
 
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private var pendingPickerResult: MethodChannel.Result? = null
-    private var pendingPickerRequest = 0
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -80,12 +79,10 @@ class MainActivity : FlutterActivity() {
             return
         }
         pendingPickerResult = result
-        pendingPickerRequest = requestCode
         try {
             startActivityForResult(intent, requestCode)
         } catch (error: Exception) {
             pendingPickerResult = null
-            pendingPickerRequest = 0
             result.error("picker_unavailable", error.message, null)
         }
     }
@@ -99,7 +96,6 @@ class MainActivity : FlutterActivity() {
 
         val callback = pendingPickerResult ?: return
         pendingPickerResult = null
-        pendingPickerRequest = 0
 
         if (resultCode != RESULT_OK || data == null) {
             callback.success(emptyList<Map<String, Any?>>())
@@ -130,13 +126,13 @@ class MainActivity : FlutterActivity() {
             return
         }
 
-        persistReadPermission(
+        val treePermissionPersisted = persistReadPermission(
             treeUri,
             data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
         )
         ioExecutor.execute {
             try {
-                val documents = scanTree(treeUri)
+                val documents = scanTree(treeUri, treePermissionPersisted)
                 runOnUiThread { callback.success(documents) }
             } catch (error: Exception) {
                 runOnUiThread {
@@ -199,10 +195,13 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun scanTree(treeUri: Uri): List<Map<String, Any?>> {
+    private fun scanTree(
+        treeUri: Uri,
+        persisted: Boolean
+    ): List<Map<String, Any?>> {
         val rootId = DocumentsContract.getTreeDocumentId(treeUri)
         val results = mutableListOf<Map<String, Any?>>()
-        scanChildren(treeUri, rootId, 0, results)
+        scanChildren(treeUri, rootId, 0, persisted, results)
         return results
     }
 
@@ -210,6 +209,7 @@ class MainActivity : FlutterActivity() {
         treeUri: Uri,
         parentDocumentId: String,
         depth: Int,
+        persisted: Boolean,
         results: MutableList<Map<String, Any?>>
     ) {
         if (depth > MAX_FOLDER_DEPTH || results.size >= MAX_FOLDER_RESULTS) return
@@ -247,7 +247,7 @@ class MainActivity : FlutterActivity() {
                 val name = cursor.getString(nameColumn) ?: continue
                 val mime = cursor.getString(mimeColumn) ?: ""
                 if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                    scanChildren(treeUri, documentId, depth + 1, results)
+                    scanChildren(treeUri, documentId, depth + 1, persisted, results)
                 } else if (name.endsWith(".cbz", true) || name.endsWith(".zip", true)) {
                     val uri = DocumentsContract.buildDocumentUriUsingTree(
                         treeUri,
@@ -265,7 +265,7 @@ class MainActivity : FlutterActivity() {
                             ) {
                                 cursor.getLong(modifiedColumn)
                             } else null,
-                            "persisted" to true
+                            "persisted" to persisted
                         )
                     )
                 }
@@ -353,7 +353,8 @@ class MainActivity : FlutterActivity() {
             result.error("invalid_path", "The requested file is not an import cache file.", null)
             return
         }
-        result.success(file.delete() || !file.exists())
+        file.delete()
+        result.success(null)
     }
 
     override fun onDestroy() {
