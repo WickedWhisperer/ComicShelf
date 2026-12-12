@@ -25,7 +25,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
@@ -137,6 +137,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
       await _createReadingOrderTables();
       await _createSourceTables();
       await _createMetadataProviderConfigTable();
+      await _createSyncTables();
     },
     onUpgrade: (migrator, from, to) async {
       if (from < 2) {
@@ -228,6 +229,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
       }
       if (from < 10) {
         await _ensureMetadataProvenanceColumns();
+      }
+      if (from < 11) {
+        await _createSyncTables();
       }
     },
     beforeOpen: (details) async {
@@ -2428,6 +2432,44 @@ class ComicShelfDatabase extends GeneratedDatabase {
       await ensureColumn(table, 'mapping_version', 'TEXT');
       await ensureColumn(table, 'attribution', 'TEXT');
     }
+  }
+
+  Future<void> _createSyncTables() async {
+    await customStatement('''
+      CREATE TABLE sync_device (
+        singleton_id INTEGER PRIMARY KEY CHECK(singleton_id = 1),
+        device_id TEXT NOT NULL UNIQUE,
+        created_at INTEGER NOT NULL
+      )
+    ''');
+    await customStatement('''
+      CREATE TABLE sync_outbox (
+        event_id TEXT PRIMARY KEY NOT NULL,
+        device_id TEXT NOT NULL,
+        entity_type TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        operation TEXT NOT NULL CHECK(operation IN ('upsert', 'delete')),
+        payload_json TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        schema_version INTEGER NOT NULL CHECK(schema_version > 0),
+        attempt_count INTEGER NOT NULL DEFAULT 0,
+        next_attempt_at INTEGER NOT NULL,
+        last_error_code TEXT,
+        acknowledged_at INTEGER
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX sync_outbox_pending ON sync_outbox(acknowledged_at, next_attempt_at, created_at)',
+    );
+    await customStatement('''
+      CREATE TABLE sync_checkpoint (
+        user_id TEXT NOT NULL,
+        device_id TEXT NOT NULL,
+        last_pulled_cursor INTEGER NOT NULL DEFAULT 0,
+        last_success_at INTEGER,
+        PRIMARY KEY(user_id, device_id)
+      )
+    ''');
   }
 
   Future<void> _createMetadataProviderConfigTable() async {
