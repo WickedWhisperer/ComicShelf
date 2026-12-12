@@ -23,7 +23,7 @@ class BrowseScreen extends StatelessWidget {
         ]),
       ),
       body: const TabBarView(children: [
-        CatalogueScreen(),
+        CatalogueScreen(showAppBar: false),
         SourcesTab(),
         SourceFeedTab(),
       ]),
@@ -253,10 +253,11 @@ class SourceFeedTab extends ConsumerWidget {
           if (searches.valueOrNull?.isNotEmpty ?? false) ...[
             const ListTile(title: Text('Saved searches')),
             for (final search in searches.valueOrNull!)
-              ListTile(
+              ExpansionTile(
                 leading: const Icon(Icons.bookmark_outline),
                 title: Text(search.query),
                 subtitle: Text(search.sourceName),
+                children: [_SourceSearchResults(sourceId: search.sourceId, query: search.query)],
                 trailing: IconButton(
                   tooltip: 'Remove saved search',
                   icon: const Icon(Icons.close),

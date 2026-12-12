@@ -33,7 +33,7 @@ final sourceLatestProvider = FutureProvider.family<SourcePage<SourceSeries>, Str
         ComicSourceCapability.pagination},
     ),
     rootUri: uri,
-    client: SafeSourceHttpClient(allowedHosts: {uri.host.toLowerCase()}),
+    client: client,
     headers: token == null || token.isEmpty ? const {} : {'Authorization': 'Bearer $token'},
   );
   return source.latestSeries();
@@ -46,6 +46,9 @@ final sourceSearchProvider = FutureProvider.family<SourcePage<SourceSeries>, Sou
   final record = records.where((item) => item.id == key.sourceId).firstOrNull;
   if (record == null || !record.isEnabled) throw StateError('Source is unavailable.');
   final uri = Uri.parse(record.baseUri);
+  final token = await AndroidSourceCredentialStore().read(record.id, 'bearer');
+  final client = SafeSourceHttpClient(allowedHosts: {uri.host.toLowerCase()});
+  ref.onDispose(client.close);
   final source = OpdsComicSource(
     descriptor: ComicSourceDescriptor(
       id: record.id, name: record.name, baseUri: uri,

@@ -27,7 +27,7 @@ class OpdsComicSource implements ComicSource {
     final feed = _parser.parse(response.body, response.uri);
     return SourcePage(
       items: feed.entries.map((entry) => SourceSeries(
-        id: entry.id, sourceId: descriptor.id, title: entry.title,
+        id: target.toString(), sourceId: descriptor.id, title: entry.title,
         uri: entry.alternate?.href ?? entry.acquisition?.href ?? uri,
         description: entry.subtitle, coverUri: entry.cover?.href,
         language: descriptor.language,
@@ -65,7 +65,7 @@ class OpdsComicSource implements ComicSource {
     if (feed.entries.isNotEmpty) {
       final entry = feed.entries.first;
       return SourceSeries(
-        id: entry.id, sourceId: descriptor.id, title: entry.title,
+        id: uri.toString(), sourceId: descriptor.id, title: entry.title,
         uri: entry.alternate?.href ?? uri, description: entry.subtitle,
         coverUri: entry.cover?.href, language: descriptor.language,
       );
