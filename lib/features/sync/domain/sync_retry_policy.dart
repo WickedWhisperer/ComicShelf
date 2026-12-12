@@ -1,4 +1,5 @@
 // Retry scheduling is deterministic when the caller supplies its jitter sample.
+// Production workers should sample jitter independently for each retry.
 class SyncRetryPolicy {
   const SyncRetryPolicy({
     this.baseDelay = const Duration(seconds: 5),
