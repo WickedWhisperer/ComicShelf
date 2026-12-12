@@ -23,9 +23,11 @@ class ProviderRateLimitException extends ProviderHttpException {
   @override
   String toString() => rateLimitHeaders.isEmpty
       ? message
-      : message + ' Rate limits: ' + rateLimitHeaders.entries
-            .map((entry) => entry.key + '=' + entry.value)
-            .join(', ');
+      : message +
+            ' Rate limits: ' +
+            rateLimitHeaders.entries
+                .map((entry) => entry.key + '=' + entry.value)
+                .join(', ');
 }
 
 class ProviderHttpResponse {

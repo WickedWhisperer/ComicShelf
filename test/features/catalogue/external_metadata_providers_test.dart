@@ -30,10 +30,8 @@ void main() {
 
     test('one provider failure does not hide other provider results', () async {
       final healthy = _FakeMetadataProvider(id: 'healthy')..isEnabled = true;
-      final failing = _FakeMetadataProvider(
-        id: 'offline',
-        shouldFail: true,
-      )..isEnabled = true;
+      final failing = _FakeMetadataProvider(id: 'offline', shouldFail: true)
+        ..isEnabled = true;
       final registry = MetadataProviderRegistry([healthy, failing]);
 
       final batch = await registry.searchEnabledWithErrors('Batman');

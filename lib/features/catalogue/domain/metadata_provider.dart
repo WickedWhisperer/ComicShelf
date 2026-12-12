@@ -75,10 +75,7 @@ abstract interface class ExternalMetadataProvider {
 }
 
 class MetadataSearchBatch {
-  const MetadataSearchBatch({
-    required this.candidates,
-    required this.errors,
-  });
+  const MetadataSearchBatch({required this.candidates, required this.errors});
 
   final List<ExternalMetadataCandidate> candidates;
   final Map<String, String> errors;
@@ -132,4 +129,5 @@ class MetadataProviderRegistry {
           if (outcome.error != null) outcome.providerId: outcome.error!,
       },
     );
-  }}
+  }
+}

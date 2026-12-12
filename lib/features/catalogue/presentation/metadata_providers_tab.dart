@@ -28,10 +28,7 @@ final metadataProviderRecordsProvider =
     });
 
 final metadataLookupProvider =
-    FutureProvider.family<MetadataSearchBatch, String>((
-      ref,
-      query,
-    ) async {
+    FutureProvider.family<MetadataSearchBatch, String>((ref, query) async {
       final records = await ref.watch(metadataProviderRecordsProvider.future);
       final credentials = AndroidSourceCredentialStore();
       bool enabled(String id) {

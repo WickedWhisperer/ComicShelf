@@ -19,12 +19,11 @@ class _MetronDetailCacheEntry {
 }
 
 class GcdApiProvider implements ExternalMetadataProvider {
-  GcdApiProvider({
-    ProviderHttpClient? client,
-    bool enabled = false,
-  }) : _client = client ??
-           ProviderHttpClient(baseUri: Uri.parse('https://www.comics.org/api/')),
-       _isEnabled = enabled;
+  GcdApiProvider({ProviderHttpClient? client, bool enabled = false})
+    : _client =
+          client ??
+          ProviderHttpClient(baseUri: Uri.parse('https://www.comics.org/api/')),
+      _isEnabled = enabled;
 
   final ProviderHttpClient _client;
   final Map<String, _CandidateCacheEntry> _cache = {};
@@ -79,8 +78,8 @@ class GcdApiProvider implements ExternalMetadataProvider {
       for (final record in _records(response.body)) {
         final mapped = const GcdMetadataAdapter().mapSeries(
           record,
-          localId: 'candidate-' +
-              DateTime.now().microsecondsSinceEpoch.toString(),
+          localId:
+              'candidate-' + DateTime.now().microsecondsSinceEpoch.toString(),
         );
         final externalId = mapped.externalId;
         if (!seenIds.add(externalId)) continue;
@@ -153,7 +152,8 @@ class MetronApiProvider implements ExternalMetadataProvider {
     required this.apiToken,
     ProviderHttpClient? client,
     bool enabled = false,
-  }) : _client = client ??
+  }) : _client =
+           client ??
            ProviderHttpClient(baseUri: Uri.parse('https://metron.cloud/api/')),
        _isEnabled = enabled;
 
@@ -256,7 +256,8 @@ class MetronApiProvider implements ExternalMetadataProvider {
           volume: record['volume']?.toString(),
           startYear: _integer(record['year_began']),
           endYear: _integer(record['year_end']),
-          sourceUrl: record['resource_url']?.toString() ??
+          sourceUrl:
+              record['resource_url']?.toString() ??
               'https://metron.cloud/series/' + externalId,
           retrievedAt: DateTime.now().toUtc(),
           attribution: 'Metron',
@@ -342,7 +343,8 @@ class OpenLibraryEditionProvider implements ExternalMetadataProvider {
     required this.contactEmail,
     ProviderHttpClient? client,
     bool enabled = false,
-  }) : _client = client ??
+  }) : _client =
+           client ??
            ProviderHttpClient(baseUri: Uri.parse('https://openlibrary.org/')),
        _isEnabled = enabled;
 
@@ -434,8 +436,8 @@ class OpenLibraryEditionProvider implements ExternalMetadataProvider {
       final isbn = isbn13 is List && isbn13.isNotEmpty
           ? isbn13.first.toString()
           : isbn10 is List && isbn10.isNotEmpty
-              ? isbn10.first.toString()
-              : null;
+          ? isbn10.first.toString()
+          : null;
       candidates.add(
         ExternalMetadataCandidate(
           providerId: id,
