@@ -54,6 +54,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       },
     );
   }
+
   Future<ComicShelfDatabase>? _databaseFuture;
   Timer? _progressTimer;
   Object? _openError;
@@ -274,7 +275,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   }
 
   void _onVerticalScroll() {
-    if (_presentationMode != ReaderPresentationMode.continuousVertical || !_verticalController.hasClients) return;
+    if (_presentationMode != ReaderPresentationMode.continuousVertical ||
+        !_verticalController.hasClients)
+      return;
     final session = _session;
     if (session == null) return;
     final position = _verticalController.position;
@@ -301,16 +304,26 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
           pageCount: session.pageCount,
           mode: mode,
           coverFirst: _coverFirst,
-          doublePageIndices: {for (final page in document.pages) if (page.doublePage) page.pageIndex},
+          doublePageIndices: {
+            for (final page in document.pages)
+              if (page.doublePage) page.pageIndex,
+          },
         );
-        final groupIndex = groups.indexWhere((group) => group.pageIndices.contains(currentPage));
-        _pageController = PageController(initialPage: groupIndex < 0 ? 0 : groupIndex, keepPage: false);
+        final groupIndex = groups.indexWhere(
+          (group) => group.pageIndices.contains(currentPage),
+        );
+        _pageController = PageController(
+          initialPage: groupIndex < 0 ? 0 : groupIndex,
+          keepPage: false,
+        );
       }
     });
     if (mode == ReaderPresentationMode.continuousVertical) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_verticalController.hasClients) {
-          _verticalController.jumpTo(currentPage * _verticalController.position.viewportDimension);
+          _verticalController.jumpTo(
+            currentPage * _verticalController.position.viewportDimension,
+          );
         }
       });
     }
@@ -452,8 +465,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
             children: [
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTapUp: (details) => _handlePageTap(details, constraints.maxWidth),
-                child: _presentationMode == ReaderPresentationMode.continuousVertical
+                onTapUp: (details) =>
+                    _handlePageTap(details, constraints.maxWidth),
+                child:
+                    _presentationMode ==
+                        ReaderPresentationMode.continuousVertical
                     ? ListView.builder(
                         controller: _verticalController,
                         itemCount: document.pageCount,
@@ -465,18 +481,24 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                           pageIndex: index,
                           targetWidth: targetWidth,
                           targetHeight: targetHeight,
-                          fit: _cropMargins ? BoxFit.cover : _boxFit(session.fitMode),
-              quarterTurns: _rotationQuarterTurns,
-              backgroundColor: _backgroundColor,
+                          fit: _cropMargins
+                              ? BoxFit.cover
+                              : _boxFit(session.fitMode),
+                          quarterTurns: _rotationQuarterTurns,
+                          backgroundColor: _backgroundColor,
                         ),
                       )
                     : PageView.builder(
-                        key: ValueKey('${session.direction}-$_presentationMode-$_coverFirst'),
+                        key: ValueKey(
+                          '${session.direction}-$_presentationMode-$_coverFirst',
+                        ),
                         controller: _pageController,
                         reverse: session.direction == PageDirection.rightToLeft,
                         itemCount: _pageGroups.length,
                         onPageChanged: (groupIndex) {
-                          session.goTo(_pageGroups[groupIndex].pageIndices.first);
+                          session.goTo(
+                            _pageGroups[groupIndex].pageIndices.first,
+                          );
                           _scheduleProgressSave();
                           setState(() {});
                         },
@@ -490,12 +512,15 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                               pageIndex: index,
                               targetWidth: targetWidth,
                               targetHeight: targetHeight,
-                              fit: _cropMargins ? BoxFit.cover : _boxFit(session.fitMode),
-                          quarterTurns: _rotationQuarterTurns,
-                          backgroundColor: _backgroundColor,
+                              fit: _cropMargins
+                                  ? BoxFit.cover
+                                  : _boxFit(session.fitMode),
+                              quarterTurns: _rotationQuarterTurns,
+                              backgroundColor: _backgroundColor,
                             );
                           }
-                          final indices = session.direction == PageDirection.leftToRight
+                          final indices =
+                              session.direction == PageDirection.leftToRight
                               ? group.pageIndices
                               : group.pageIndices.reversed.toList();
                           return Row(
@@ -503,14 +528,18 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                               for (final index in indices)
                                 Expanded(
                                   child: _ReaderPage(
-                                    key: ValueKey(document.pages[index].stableId),
+                                    key: ValueKey(
+                                      document.pages[index].stableId,
+                                    ),
                                     document: document,
                                     pageIndex: index,
                                     targetWidth: (targetWidth / 2).round(),
                                     targetHeight: targetHeight,
-                                    fit: _cropMargins ? BoxFit.cover : _boxFit(session.fitMode),
-                              quarterTurns: _rotationQuarterTurns,
-                              backgroundColor: _backgroundColor,
+                                    fit: _cropMargins
+                                        ? BoxFit.cover
+                                        : _boxFit(session.fitMode),
+                                    quarterTurns: _rotationQuarterTurns,
+                                    backgroundColor: _backgroundColor,
                                   ),
                                 ),
                             ],
@@ -573,20 +602,38 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                             iconColor: Colors.white,
                             onSelected: _setPresentationMode,
                             itemBuilder: (context) => const [
-                              PopupMenuItem(value: ReaderPresentationMode.singlePage, child: Text('Single page')),
-                              PopupMenuItem(value: ReaderPresentationMode.continuousVertical, child: Text('Continuous vertical')),
-                              PopupMenuItem(value: ReaderPresentationMode.doublePage, child: Text('Double page')),
+                              PopupMenuItem(
+                                value: ReaderPresentationMode.singlePage,
+                                child: Text('Single page'),
+                              ),
+                              PopupMenuItem(
+                                value:
+                                    ReaderPresentationMode.continuousVertical,
+                                child: Text('Continuous vertical'),
+                              ),
+                              PopupMenuItem(
+                                value: ReaderPresentationMode.doublePage,
+                                child: Text('Double page'),
+                              ),
                             ],
                           ),
-                          if (_presentationMode == ReaderPresentationMode.doublePage)
+                          if (_presentationMode ==
+                              ReaderPresentationMode.doublePage)
                             IconButton(
-                              tooltip: _coverFirst ? 'Disable cover-first' : 'Enable cover-first',
+                              tooltip: _coverFirst
+                                  ? 'Disable cover-first'
+                                  : 'Enable cover-first',
                               onPressed: () {
                                 final page = session.currentPageIndex;
                                 setState(() => _coverFirst = !_coverFirst);
-                                final groupIndex = _pageGroups.indexWhere((group) => group.pageIndices.contains(page));
+                                final groupIndex = _pageGroups.indexWhere(
+                                  (group) => group.pageIndices.contains(page),
+                                );
                                 _pageController?.dispose();
-                                _pageController = PageController(initialPage: groupIndex < 0 ? 0 : groupIndex, keepPage: false);
+                                _pageController = PageController(
+                                  initialPage: groupIndex < 0 ? 0 : groupIndex,
+                                  keepPage: false,
+                                );
                               },
                               color: Colors.white,
                               icon: const Icon(Icons.book),
@@ -594,29 +641,57 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                           PopupMenuButton<int>(
                             tooltip: 'Rotate page',
                             iconColor: Colors.white,
-                            onSelected: (turns) => setState(() => _rotationQuarterTurns = turns),
+                            onSelected: (turns) =>
+                                setState(() => _rotationQuarterTurns = turns),
                             itemBuilder: (context) => const [
-                              PopupMenuItem(value: 0, child: Text('Rotation: 0°')),
-                              PopupMenuItem(value: 1, child: Text('Rotation: 90°')),
-                              PopupMenuItem(value: 2, child: Text('Rotation: 180°')),
-                              PopupMenuItem(value: 3, child: Text('Rotation: 270°')),
+                              PopupMenuItem(
+                                value: 0,
+                                child: Text('Rotation: 0°'),
+                              ),
+                              PopupMenuItem(
+                                value: 1,
+                                child: Text('Rotation: 90°'),
+                              ),
+                              PopupMenuItem(
+                                value: 2,
+                                child: Text('Rotation: 180°'),
+                              ),
+                              PopupMenuItem(
+                                value: 3,
+                                child: Text('Rotation: 270°'),
+                              ),
                             ],
                             icon: const Icon(Icons.rotate_90_degrees_cw),
                           ),
                           IconButton(
-                            tooltip: _cropMargins ? 'Disable crop' : 'Crop to fill',
-                            onPressed: () => setState(() => _cropMargins = !_cropMargins),
+                            tooltip: _cropMargins
+                                ? 'Disable crop'
+                                : 'Crop to fill',
+                            onPressed: () =>
+                                setState(() => _cropMargins = !_cropMargins),
                             color: Colors.white,
-                            icon: Icon(_cropMargins ? Icons.crop_free : Icons.crop),
+                            icon: Icon(
+                              _cropMargins ? Icons.crop_free : Icons.crop,
+                            ),
                           ),
                           PopupMenuButton<_ReaderBackground>(
                             tooltip: 'Reader background',
                             iconColor: Colors.white,
-                            onSelected: (value) => setState(() => _readerBackground = value),
+                            onSelected: (value) =>
+                                setState(() => _readerBackground = value),
                             itemBuilder: (context) => const [
-                              PopupMenuItem(value: _ReaderBackground.black, child: Text('Black background')),
-                              PopupMenuItem(value: _ReaderBackground.darkGrey, child: Text('Dark grey background')),
-                              PopupMenuItem(value: _ReaderBackground.white, child: Text('White background')),
+                              PopupMenuItem(
+                                value: _ReaderBackground.black,
+                                child: Text('Black background'),
+                              ),
+                              PopupMenuItem(
+                                value: _ReaderBackground.darkGrey,
+                                child: Text('Dark grey background'),
+                              ),
+                              PopupMenuItem(
+                                value: _ReaderBackground.white,
+                                child: Text('White background'),
+                              ),
                             ],
                             icon: const Icon(Icons.format_color_fill),
                           ),

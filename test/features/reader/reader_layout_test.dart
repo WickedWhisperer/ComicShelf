@@ -18,19 +18,22 @@ void main() {
       }
     });
 
-    test('double-page mode keeps the cover alone and pairs following pages', () {
-      final groups = buildReaderPageGroups(
-        pageCount: 6,
-        mode: ReaderPresentationMode.doublePage,
-      );
+    test(
+      'double-page mode keeps the cover alone and pairs following pages',
+      () {
+        final groups = buildReaderPageGroups(
+          pageCount: 6,
+          mode: ReaderPresentationMode.doublePage,
+        );
 
-      expect(groups.map((group) => group.pageIndices), [
-        [0],
-        [1, 2],
-        [3, 4],
-        [5],
-      ]);
-    });
+        expect(groups.map((group) => group.pageIndices), [
+          [0],
+          [1, 2],
+          [3, 4],
+          [5],
+        ]);
+      },
+    );
 
     test('a source-declared double page is never paired with another page', () {
       final groups = buildReaderPageGroups(

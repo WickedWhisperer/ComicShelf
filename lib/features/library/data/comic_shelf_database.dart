@@ -653,19 +653,24 @@ class ComicShelfDatabase extends GeneratedDatabase {
     );
   }
 
-
   Future<List<ReaderBookmark>> getReaderBookmarks(String comicId) async {
     final rows = await customSelect(
       'SELECT id, comic_id, page_index, label, created_at FROM comic_reader_bookmarks WHERE comic_id = ? ORDER BY page_index ASC',
       variables: [Variable.withString(comicId)],
     ).get();
-    return rows.map((row) => ReaderBookmark(
-      id: row.data['id'] as String,
-      comicId: row.data['comic_id'] as String,
-      pageIndex: row.data['page_index'] as int,
-      label: row.data['label'] as String,
-      createdAt: DateTime.fromMillisecondsSinceEpoch(row.data['created_at'] as int),
-    )).toList(growable: false);
+    return rows
+        .map(
+          (row) => ReaderBookmark(
+            id: row.data['id'] as String,
+            comicId: row.data['comic_id'] as String,
+            pageIndex: row.data['page_index'] as int,
+            label: row.data['label'] as String,
+            createdAt: DateTime.fromMillisecondsSinceEpoch(
+              row.data['created_at'] as int,
+            ),
+          ),
+        )
+        .toList(growable: false);
   }
 
   Future<void> addReaderBookmark({
@@ -684,14 +689,18 @@ class ComicShelfDatabase extends GeneratedDatabase {
         Variable.withString(id),
         Variable.withString(comicId),
         Variable.withInt(pageIndex),
-        Variable.withString(label.trim().isEmpty ? 'Page ${pageIndex + 1}' : label.trim()),
+        Variable.withString(
+          label.trim().isEmpty ? 'Page ${pageIndex + 1}' : label.trim(),
+        ),
         Variable.withInt(DateTime.now().millisecondsSinceEpoch),
       ],
     );
   }
 
   Future<void> deleteReaderBookmark(String id) async {
-    await customStatement('DELETE FROM comic_reader_bookmarks WHERE id = ?', [id]);
+    await customStatement('DELETE FROM comic_reader_bookmarks WHERE id = ?', [
+      id,
+    ]);
   }
 
   Future<void> updateComicSourceUri(String comicId, String sourceUri) async {
