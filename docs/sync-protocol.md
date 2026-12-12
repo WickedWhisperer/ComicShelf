@@ -48,6 +48,8 @@ The version-1 `.comicvault` container follows the `comicvault-backup` manifest c
 ## Remaining rollout gates
 
 1. **Account linking:** before first sync, preview local and cloud record counts and let the user upload local, download cloud, or keep the accounts separate. Never merge automatically.
+
+The first-link preview currently reports syncable local table counts and the authenticated account's exact append-only event count. The cloud value is explicitly an event count, not a distinct entity count: the event store does not yet expose a materialized current-state projection. The user's selected action is persisted locally per account, but saving it does not upload, download, overwrite or merge any records. Do not enable transfer until typed event codecs/appliers and the bounded transport are complete.
 2. **Typed event codecs:** add explicit, versioned serializers and appliers for each supported entity; do not serialize arbitrary database rows.
 3. **Authenticated transport:** upload at most 50 events per batch, acknowledge by event ID, pull bounded pages after the saved server revision, and apply each page plus its cursor in one SQLite transaction.
 4. **RLS verification:** keep the two-user isolation tests in `supabase/tests/sync_rls_test.sql` and run them against the local Supabase stack in CI. Do not push migrations to a hosted project without its owner's review.
