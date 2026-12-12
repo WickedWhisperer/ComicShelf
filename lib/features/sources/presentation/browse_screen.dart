@@ -16,17 +16,21 @@ class BrowseScreen extends StatelessWidget {
     child: Scaffold(
       appBar: AppBar(
         title: const Text('Browse'),
-        bottom: const TabBar(tabs: [
-          Tab(text: 'Catalogue'),
-          Tab(text: 'Sources'),
-          Tab(text: 'Feed'),
-        ]),
+        bottom: const TabBar(
+          tabs: [
+            Tab(text: 'Catalogue'),
+            Tab(text: 'Sources'),
+            Tab(text: 'Feed'),
+          ],
+        ),
       ),
-      body: const TabBarView(children: [
-        CatalogueScreen(showAppBar: false),
-        SourcesTab(),
-        SourceFeedTab(),
-      ]),
+      body: const TabBarView(
+        children: [
+          CatalogueScreen(showAppBar: false),
+          SourcesTab(),
+          SourceFeedTab(),
+        ],
+      ),
     ),
   );
 }
@@ -59,47 +63,74 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         title: const Text('Add OPDS source'),
         content: SizedBox(
           width: 480,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: name, decoration: const InputDecoration(labelText: 'Source name')),
-            TextField(
-              controller: url,
-              keyboardType: TextInputType.url,
-              decoration: const InputDecoration(labelText: 'OPDS feed URL (HTTPS)'),
-            ),
-            TextField(
-              controller: token,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Bearer token (optional)',
-                helperText: 'Stored per source using Android Keystore encryption.',
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: name,
+                decoration: const InputDecoration(labelText: 'Source name'),
               ),
-            ),
-          ]),
+              TextField(
+                controller: url,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(
+                  labelText: 'OPDS feed URL (HTTPS)',
+                ),
+              ),
+              TextField(
+                controller: token,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Bearer token (optional)',
+                  helperText:
+                      'Stored per source using Android Keystore encryption.',
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Add')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Add'),
+          ),
         ],
       ),
     );
     if (saved == true) {
       final uri = Uri.tryParse(url.text.trim());
-      if (uri == null || uri.scheme != 'https' || uri.host.isEmpty || uri.userInfo.isNotEmpty) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Enter a valid HTTPS OPDS feed URL.')),
-        );
+      if (uri == null ||
+          uri.scheme != 'https' ||
+          uri.host.isEmpty ||
+          uri.userInfo.isNotEmpty) {
+        if (mounted)
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Enter a valid HTTPS OPDS feed URL.')),
+          );
       } else if (name.text.trim().isEmpty) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Enter a source name.')),
-        );
+        if (mounted)
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Enter a source name.')));
       } else {
         final id = 'opds-\${DateTime.now().microsecondsSinceEpoch}';
         final database = await ref.read(comicShelfDatabaseProvider.future);
         await database.addSourceRecord(
-          id: id, name: name.text.trim(), kind: 'opds', baseUri: uri.toString(),
+          id: id,
+          name: name.text.trim(),
+          kind: 'opds',
+          baseUri: uri.toString(),
         );
         if (token.text.trim().isNotEmpty) {
-          await AndroidSourceCredentialStore().write(id, 'bearer', token.text.trim());
+          await AndroidSourceCredentialStore().write(
+            id,
+            'bearer',
+            token.text.trim(),
+          );
         }
         ref.invalidate(sourceRecordsProvider);
       }
@@ -114,10 +145,18 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Remove source?'),
-        content: Text('Remove \${source.name} and its saved searches? This does not delete local comics.'),
+        content: Text(
+          'Remove \${source.name} and its saved searches? This does not delete local comics.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Remove')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Remove'),
+          ),
         ],
       ),
     );
@@ -135,77 +174,114 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Sources'),
-        actions: [IconButton(onPressed: _addSource, icon: const Icon(Icons.add), tooltip: 'Add OPDS source')],
+        actions: [
+          IconButton(
+            onPressed: _addSource,
+            icon: const Icon(Icons.add),
+            tooltip: 'Add OPDS source',
+          ),
+        ],
       ),
       body: sources.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => Center(child: Text('Could not load sources: $error')),
+        error: (error, stack) =>
+            Center(child: Text('Could not load sources: $error')),
         data: (items) => items.isEmpty
-          ? const Center(child: Padding(
-              padding: EdgeInsets.all(28),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.travel_explore, size: 48),
-                SizedBox(height: 12),
-                Text('No sources configured'),
-                SizedBox(height: 8),
-                Text('Add an OPDS catalogue. Your local library and reader work without any remote source.',
-                  textAlign: TextAlign.center),
-              ]),
-            ))
-          : ListView(
-              children: [
-                for (final source in items)
-                  ExpansionTile(
-                    key: ValueKey(source.id),
-                    leading: const Icon(Icons.rss_feed),
-                    title: Text(source.name),
-                    subtitle: Text(source.baseUri, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    trailing: IconButton(
-                      tooltip: 'Remove source',
-                      onPressed: () => _deleteSource(source),
-                      icon: const Icon(Icons.delete_outline),
-                    ),
+            ? const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(28),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      SwitchListTile(
-                        title: const Text('Enabled'),
-                        value: source.isEnabled,
-                        onChanged: (enabled) async {
-                          final db = await ref.read(comicShelfDatabaseProvider.future);
-                          await db.setSourceEnabled(source.id, enabled);
-                          ref.invalidate(sourceRecordsProvider);
-                        },
+                      Icon(Icons.travel_explore, size: 48),
+                      SizedBox(height: 12),
+                      Text('No sources configured'),
+                      SizedBox(height: 8),
+                      Text(
+                        'Add an OPDS catalogue. Your local library and reader work without any remote source.',
+                        textAlign: TextAlign.center,
                       ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                        child: Row(children: [
-                          Expanded(child: TextField(
-                            controller: _controllers.putIfAbsent(source.id, TextEditingController.new),
-                            decoration: const InputDecoration(labelText: 'Search this source'),
-                            onChanged: (value) => _queries[source.id] = value,
-                            onSubmitted: (_) => setState(() {}),
-                          )),
-                          IconButton(
-                            onPressed: () async {
-                              final query = _queries[source.id]?.trim() ?? '';
-                              if (query.isEmpty) return;
-                              final db = await ref.read(comicShelfDatabaseProvider.future);
-                              await db.saveSourceSearch(
-                                id: 'saved-\${DateTime.now().microsecondsSinceEpoch}',
-                                sourceId: source.id, query: query,
-                              );
-                              ref.invalidate(savedSourceSearchesProvider);
-                              setState(() {});
-                            },
-                            icon: const Icon(Icons.search),
-                          ),
-                        ]),
-                      ),
-                      if ((_queries[source.id] ?? '').trim().isNotEmpty)
-                        _SourceSearchResults(sourceId: source.id, query: _queries[source.id]!.trim()),
                     ],
                   ),
-              ],
-            ),
+                ),
+              )
+            : ListView(
+                children: [
+                  for (final source in items)
+                    ExpansionTile(
+                      key: ValueKey(source.id),
+                      leading: const Icon(Icons.rss_feed),
+                      title: Text(source.name),
+                      subtitle: Text(
+                        source.baseUri,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: IconButton(
+                        tooltip: 'Remove source',
+                        onPressed: () => _deleteSource(source),
+                        icon: const Icon(Icons.delete_outline),
+                      ),
+                      children: [
+                        SwitchListTile(
+                          title: const Text('Enabled'),
+                          value: source.isEnabled,
+                          onChanged: (enabled) async {
+                            final db = await ref.read(
+                              comicShelfDatabaseProvider.future,
+                            );
+                            await db.setSourceEnabled(source.id, enabled);
+                            ref.invalidate(sourceRecordsProvider);
+                          },
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _controllers.putIfAbsent(
+                                    source.id,
+                                    TextEditingController.new,
+                                  ),
+                                  decoration: const InputDecoration(
+                                    labelText: 'Search this source',
+                                  ),
+                                  onChanged: (value) =>
+                                      _queries[source.id] = value,
+                                  onSubmitted: (_) => setState(() {}),
+                                ),
+                              ),
+                              IconButton(
+                                onPressed: () async {
+                                  final query =
+                                      _queries[source.id]?.trim() ?? '';
+                                  if (query.isEmpty) return;
+                                  final db = await ref.read(
+                                    comicShelfDatabaseProvider.future,
+                                  );
+                                  await db.saveSourceSearch(
+                                    id: 'saved-\${DateTime.now().microsecondsSinceEpoch}',
+                                    sourceId: source.id,
+                                    query: query,
+                                  );
+                                  ref.invalidate(savedSourceSearchesProvider);
+                                  setState(() {});
+                                },
+                                icon: const Icon(Icons.search),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if ((_queries[source.id] ?? '').trim().isNotEmpty)
+                          _SourceSearchResults(
+                            sourceId: source.id,
+                            query: _queries[source.id]!.trim(),
+                          ),
+                      ],
+                    ),
+                ],
+              ),
       ),
     );
   }
@@ -218,22 +294,34 @@ class _SourceSearchResults extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final result = ref.watch(sourceSearchProvider((sourceId: sourceId, query: query)));
+    final result = ref.watch(
+      sourceSearchProvider((sourceId: sourceId, query: query)),
+    );
     return result.when(
-      loading: () => const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
+      loading: () => const Padding(
+        padding: EdgeInsets.all(16),
+        child: LinearProgressIndicator(),
+      ),
       error: (error, stack) => Padding(
         padding: const EdgeInsets.all(16),
         child: Text('Source search failed: $error'),
       ),
-      data: (page) => Column(children: [
-        for (final series in page.items)
-          ListTile(
-            leading: const Icon(Icons.menu_book_outlined),
-            title: Text(series.title),
-            subtitle: Text(series.description ?? series.uri.toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
-          ),
-        if (page.items.isEmpty) const ListTile(title: Text('No results from this source.')),
-      ]),
+      data: (page) => Column(
+        children: [
+          for (final series in page.items)
+            ListTile(
+              leading: const Icon(Icons.menu_book_outlined),
+              title: Text(series.title),
+              subtitle: Text(
+                series.description ?? series.uri.toString(),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          if (page.items.isEmpty)
+            const ListTile(title: Text('No results from this source.')),
+        ],
+      ),
     );
   }
 }
@@ -247,7 +335,8 @@ class SourceFeedTab extends ConsumerWidget {
     final searches = ref.watch(savedSourceSearchesProvider);
     return sources.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, stack) => Center(child: Text('Could not load source feed: $error')),
+      error: (error, stack) =>
+          Center(child: Text('Could not load source feed: $error')),
       data: (items) => ListView(
         children: [
           if (searches.valueOrNull?.isNotEmpty ?? false) ...[
@@ -257,12 +346,19 @@ class SourceFeedTab extends ConsumerWidget {
                 leading: const Icon(Icons.bookmark_outline),
                 title: Text(search.query),
                 subtitle: Text(search.sourceName),
-                children: [_SourceSearchResults(sourceId: search.sourceId, query: search.query)],
+                children: [
+                  _SourceSearchResults(
+                    sourceId: search.sourceId,
+                    query: search.query,
+                  ),
+                ],
                 trailing: IconButton(
                   tooltip: 'Remove saved search',
                   icon: const Icon(Icons.close),
                   onPressed: () async {
-                    final db = await ref.read(comicShelfDatabaseProvider.future);
+                    final db = await ref.read(
+                      comicShelfDatabaseProvider.future,
+                    );
                     await db.deleteSavedSourceSearch(search.id);
                     ref.invalidate(savedSourceSearchesProvider);
                   },
@@ -275,7 +371,10 @@ class SourceFeedTab extends ConsumerWidget {
           if (items.isEmpty)
             const Padding(
               padding: EdgeInsets.all(24),
-              child: Text('Add sources to see their latest catalogue entries here.', textAlign: TextAlign.center),
+              child: Text(
+                'Add sources to see their latest catalogue entries here.',
+                textAlign: TextAlign.center,
+              ),
             ),
         ],
       ),
@@ -284,36 +383,55 @@ class SourceFeedTab extends ConsumerWidget {
 }
 
 class _LatestSourceSection extends ConsumerWidget {
-  const _LatestSourceSection({required this.sourceId, required this.sourceName});
+  const _LatestSourceSection({
+    required this.sourceId,
+    required this.sourceName,
+  });
   final String sourceId;
   final String sourceName;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final latest = ref.watch(sourceLatestProvider(sourceId));
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      ListTile(title: Text(sourceName), trailing: IconButton(
-        tooltip: 'Refresh',
-        onPressed: () => ref.invalidate(sourceLatestProvider(sourceId)),
-        icon: const Icon(Icons.refresh),
-      )),
-      latest.when(
-        loading: () => const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: LinearProgressIndicator()),
-        error: (error, stack) => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: Text('Unavailable: $error'),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ListTile(
+          title: Text(sourceName),
+          trailing: IconButton(
+            tooltip: 'Refresh',
+            onPressed: () => ref.invalidate(sourceLatestProvider(sourceId)),
+            icon: const Icon(Icons.refresh),
+          ),
         ),
-        data: (page) => Column(children: [
-          for (final item in page.items.take(8))
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.auto_stories_outlined),
-              title: Text(item.title),
-              subtitle: Text(item.description ?? item.uri.toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-          if (page.items.isEmpty) const ListTile(title: Text('No latest entries.')),
-        ]),
-      ),
-    ]);
+        latest.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: LinearProgressIndicator(),
+          ),
+          error: (error, stack) => Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text('Unavailable: $error'),
+          ),
+          data: (page) => Column(
+            children: [
+              for (final item in page.items.take(8))
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.auto_stories_outlined),
+                  title: Text(item.title),
+                  subtitle: Text(
+                    item.description ?? item.uri.toString(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              if (page.items.isEmpty)
+                const ListTile(title: Text('No latest entries.')),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }

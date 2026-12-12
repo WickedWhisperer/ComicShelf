@@ -23,7 +23,10 @@ class SafeSourceHttpClient {
   final int maximumRedirects;
   final HttpClient _client;
 
-  Future<Uint8List> get(Uri uri, {Map<String, String> headers = const {}}) async {
+  Future<Uint8List> get(
+    Uri uri, {
+    Map<String, String> headers = const {},
+  }) async {
     var current = uri;
     final initialHost = uri.host.toLowerCase();
     for (var redirects = 0; redirects <= maximumRedirects; redirects++) {
@@ -36,7 +39,9 @@ class SafeSourceHttpClient {
       request.maxRedirects = 0;
       request.headers.set(HttpHeaders.acceptHeader, '*/*');
       for (final entry in headers.entries) {
-        if (entry.key.toLowerCase() == 'host' || entry.key.toLowerCase() == 'content-length') continue;
+        if (entry.key.toLowerCase() == 'host' ||
+            entry.key.toLowerCase() == 'content-length')
+          continue;
         request.headers.set(entry.key, entry.value);
       }
       final response = await request.close();
@@ -51,7 +56,9 @@ class SafeSourceHttpClient {
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         await response.drain<void>();
-        throw SourceNetworkException('Source returned HTTP ${response.statusCode}.');
+        throw SourceNetworkException(
+          'Source returned HTTP ${response.statusCode}.',
+        );
       }
       final output = BytesBuilder(copy: false);
       var received = 0;
@@ -59,7 +66,9 @@ class SafeSourceHttpClient {
         received += chunk.length;
         if (received > maximumResponseBytes) {
           response.detachSocket().then((socket) => socket.destroy());
-          throw const SourceNetworkException('Source response exceeds the size limit.');
+          throw const SourceNetworkException(
+            'Source response exceeds the size limit.',
+          );
         }
         output.add(chunk);
       }
@@ -69,13 +78,22 @@ class SafeSourceHttpClient {
   }
 
   void _validateUri(Uri uri) {
-    if (uri.scheme != 'https' || uri.host.isEmpty || uri.userInfo.isNotEmpty ||
-        uri.hasFragment || !allowedHosts.contains(uri.host.toLowerCase())) {
-      throw const SourceNetworkException('Source URL is outside its HTTPS host allowlist.');
+    if (uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasFragment ||
+        !allowedHosts.contains(uri.host.toLowerCase())) {
+      throw const SourceNetworkException(
+        'Source URL is outside its HTTPS host allowlist.',
+      );
     }
   }
 
-  bool _isRedirect(int status) => status == 301 || status == 302 ||
-      status == 303 || status == 307 || status == 308;
+  bool _isRedirect(int status) =>
+      status == 301 ||
+      status == 302 ||
+      status == 303 ||
+      status == 307 ||
+      status == 308;
   void close() => _client.close(force: true);
 }

@@ -39,9 +39,13 @@ class OpdsEntry {
   OpdsLink? get acquisition =>
       links.where((link) => link.isAcquisition).firstOrNull;
 
-  OpdsLink? get cover => links.where((link) =>
-      link.rel == 'http://opds-spec.org/image' ||
-      link.rel == 'http://opds-spec.org/image/thumbnail').firstOrNull;
+  OpdsLink? get cover => links
+      .where(
+        (link) =>
+            link.rel == 'http://opds-spec.org/image' ||
+            link.rel == 'http://opds-spec.org/image/thumbnail',
+      )
+      .firstOrNull;
 
   OpdsLink? get alternate =>
       links.where((link) => link.rel == 'alternate').firstOrNull;

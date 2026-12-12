@@ -32,11 +32,7 @@ class ComicSourceDescriptor {
 }
 
 class SourcePage<T> {
-  const SourcePage({
-    required this.items,
-    this.nextPage,
-    this.previousPage,
-  });
+  const SourcePage({required this.items, this.nextPage, this.previousPage});
 
   final List<T> items;
   final String? nextPage;
@@ -104,19 +100,13 @@ class SourcePageDescriptor {
 abstract interface class ComicSource {
   ComicSourceDescriptor get descriptor;
 
-  Future<SourcePage<SourceSeries>> searchSeries(
-    String query, {
-    String? page,
-  });
+  Future<SourcePage<SourceSeries>> searchSeries(String query, {String? page});
 
   Future<SourcePage<SourceSeries>> latestSeries({String? page});
 
   Future<SourceSeries> getSeries(String seriesId);
 
-  Future<SourcePage<SourceIssue>> getIssues(
-    String seriesId, {
-    String? page,
-  });
+  Future<SourcePage<SourceIssue>> getIssues(String seriesId, {String? page});
 
   Future<List<SourcePageDescriptor>> getPages(String issueId);
 

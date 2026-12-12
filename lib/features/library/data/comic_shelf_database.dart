@@ -2321,7 +2321,6 @@ class ComicShelfDatabase extends GeneratedDatabase {
     );
   }
 
-
   Future<void> _createSourceTables() async {
     await customStatement('''
       CREATE TABLE comic_sources (
@@ -2376,14 +2375,20 @@ class ComicShelfDatabase extends GeneratedDatabase {
     final rows = await customSelect(
       'SELECT id, name, kind, base_uri, is_enabled, added_at FROM comic_sources ORDER BY name COLLATE NOCASE',
     ).get();
-    return rows.map((row) => SourceRecord(
-      id: row.data['id'] as String,
-      name: row.data['name'] as String,
-      kind: row.data['kind'] as String,
-      baseUri: row.data['base_uri'] as String,
-      isEnabled: (row.data['is_enabled'] as int) == 1,
-      addedAt: DateTime.fromMillisecondsSinceEpoch(row.data['added_at'] as int),
-    )).toList(growable: false);
+    return rows
+        .map(
+          (row) => SourceRecord(
+            id: row.data['id'] as String,
+            name: row.data['name'] as String,
+            kind: row.data['kind'] as String,
+            baseUri: row.data['base_uri'] as String,
+            isEnabled: (row.data['is_enabled'] as int) == 1,
+            addedAt: DateTime.fromMillisecondsSinceEpoch(
+              row.data['added_at'] as int,
+            ),
+          ),
+        )
+        .toList(growable: false);
   }
 
   Future<void> setSourceEnabled(String id, bool enabled) async {
@@ -2420,26 +2425,32 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   Future<List<SavedSourceSearch>> getSavedSourceSearches() async {
-    final rows = await customSelect(
-      '''
+    final rows = await customSelect('''
         SELECT saved.id, saved.source_id, saved.query, saved.created_at,
                source.name AS source_name
         FROM source_saved_searches saved
         INNER JOIN comic_sources source ON source.id = saved.source_id
         ORDER BY saved.created_at DESC
-      ''',
-    ).get();
-    return rows.map((row) => SavedSourceSearch(
-      id: row.data['id'] as String,
-      sourceId: row.data['source_id'] as String,
-      sourceName: row.data['source_name'] as String,
-      query: row.data['query'] as String,
-      createdAt: DateTime.fromMillisecondsSinceEpoch(row.data['created_at'] as int),
-    )).toList(growable: false);
+      ''').get();
+    return rows
+        .map(
+          (row) => SavedSourceSearch(
+            id: row.data['id'] as String,
+            sourceId: row.data['source_id'] as String,
+            sourceName: row.data['source_name'] as String,
+            query: row.data['query'] as String,
+            createdAt: DateTime.fromMillisecondsSinceEpoch(
+              row.data['created_at'] as int,
+            ),
+          ),
+        )
+        .toList(growable: false);
   }
 
   Future<void> deleteSavedSourceSearch(String id) async {
-    await customStatement('DELETE FROM source_saved_searches WHERE id = ?', [id]);
+    await customStatement('DELETE FROM source_saved_searches WHERE id = ?', [
+      id,
+    ]);
   }
 
   Future<int> countComics() async {

@@ -23,25 +23,40 @@ void main() {
 
     expect(catalog.title, 'Comics');
     expect(catalog.next, Uri.parse('https://catalog.example/opds/?page=2'));
-    expect(catalog.search, Uri.parse('https://catalog.example/opds/search.xml'));
-    expect(catalog.navigationLinks.single.href,
-        Uri.parse('https://catalog.example/opds/marvel/'));
+    expect(
+      catalog.search,
+      Uri.parse('https://catalog.example/opds/search.xml'),
+    );
+    expect(
+      catalog.navigationLinks.single.href,
+      Uri.parse('https://catalog.example/opds/marvel/'),
+    );
     expect(catalog.entries.single.authors, ['Writer']);
-    expect(catalog.entries.single.acquisition?.href,
-        Uri.parse('https://catalog.example/opds/files/one.cbz'));
-    expect(catalog.entries.single.acquisition?.mediaType,
-        'application/vnd.comicbook+zip');
+    expect(
+      catalog.entries.single.acquisition?.href,
+      Uri.parse('https://catalog.example/opds/files/one.cbz'),
+    );
+    expect(
+      catalog.entries.single.acquisition?.mediaType,
+      'application/vnd.comicbook+zip',
+    );
     expect(catalog.entries.single.acquisition?.length, 1024);
-    expect(catalog.entries.single.cover?.href,
-        Uri.parse('https://catalog.example/opds/covers/one.jpg'));
+    expect(
+      catalog.entries.single.cover?.href,
+      Uri.parse('https://catalog.example/opds/covers/one.jpg'),
+    );
   });
 
   test('rejects non-feed documents and oversized payloads', () {
-    expect(() => parser.parse('<html/>', Uri.parse('https://example.com')),
-        throwsFormatException);
     expect(
-      () => parser.parse('x' * (2 * 1024 * 1024 + 1),
-          Uri.parse('https://example.com')),
+      () => parser.parse('<html/>', Uri.parse('https://example.com')),
+      throwsFormatException,
+    );
+    expect(
+      () => parser.parse(
+        'x' * (2 * 1024 * 1024 + 1),
+        Uri.parse('https://example.com'),
+      ),
       throwsFormatException,
     );
   });
@@ -58,12 +73,16 @@ void main() {
     expect(catalog.entries.single.links, isEmpty);
   });
   test('expands OpenSearch Atom templates with an encoded query', () {
-    final uri = parser.parseSearchTemplate('''
+    final uri = parser.parseSearchTemplate(
+      '''
       <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
         <Url type="application/atom+xml"
              template="https://catalog.example/search?q={searchTerms}&amp;page={startIndex}"/>
       </OpenSearchDescription>
-    ''', Uri.parse('https://catalog.example/opensearch.xml'), 'Batman & Robin');
+    ''',
+      Uri.parse('https://catalog.example/opensearch.xml'),
+      'Batman & Robin',
+    );
     expect(uri.host, 'catalog.example');
     expect(uri.queryParameters['q'], 'Batman & Robin');
     expect(uri.queryParameters['page'], '1');
@@ -71,13 +90,16 @@ void main() {
 
   test('rejects OpenSearch templates that leave the source host', () {
     expect(
-      () => parser.parseSearchTemplate('''
+      () => parser.parseSearchTemplate(
+        '''
         <OpenSearchDescription>
           <Url type="application/atom+xml" template="https://evil.example/?q={searchTerms}"/>
         </OpenSearchDescription>
-      ''', Uri.parse('https://catalog.example/search.xml'), 'x'),
+      ''',
+        Uri.parse('https://catalog.example/search.xml'),
+        'x',
+      ),
       throwsFormatException,
     );
   });
-
 }

@@ -13,20 +13,29 @@ class OpdsParser {
     final url = document.descendants
         .whereType<XmlElement>()
         .where((element) => element.localName == 'Url')
-        .where((element) => (element.getAttribute('type') ?? '').contains('atom+xml'))
+        .where(
+          (element) =>
+              (element.getAttribute('type') ?? '').contains('atom+xml'),
+        )
         .firstOrNull;
     final template = url?.getAttribute('template');
     if (template == null || template.isEmpty) {
-      throw const FormatException('OpenSearch description has no Atom URL template.');
+      throw const FormatException(
+        'OpenSearch description has no Atom URL template.',
+      );
     }
     final expanded = template
         .replaceAll('{searchTerms}', Uri.encodeQueryComponent(query))
         .replaceAll('{startIndex}', '1')
         .replaceAll('{count}', '20');
     final target = descriptionUri.resolve(expanded);
-    if (target.scheme != 'https' || target.host != descriptionUri.host ||
-        target.userInfo.isNotEmpty || target.hasFragment) {
-      throw const FormatException('OpenSearch template resolves outside the source host.');
+    if (target.scheme != 'https' ||
+        target.host != descriptionUri.host ||
+        target.userInfo.isNotEmpty ||
+        target.hasFragment) {
+      throw const FormatException(
+        'OpenSearch template resolves outside the source host.',
+      );
     }
     return target;
   }
@@ -95,14 +104,16 @@ class OpdsParser {
           .whereType<String>()
           .where((name) => name.isNotEmpty)
           .toList(growable: false);
-      entries.add(OpdsEntry(
-        id: id,
-        title: title,
-        subtitle: textOf(element, 'content') ?? textOf(element, 'summary'),
-        updated: dateOf(textOf(element, 'updated')),
-        authors: authors,
-        links: entryLinks,
-      ));
+      entries.add(
+        OpdsEntry(
+          id: id,
+          title: title,
+          subtitle: textOf(element, 'content') ?? textOf(element, 'summary'),
+          updated: dateOf(textOf(element, 'updated')),
+          authors: authors,
+          links: entryLinks,
+        ),
+      );
     }
 
     Uri? findRel(String rel) =>
@@ -113,10 +124,14 @@ class OpdsParser {
       id: textOf(root, 'id'),
       updated: dateOf(textOf(root, 'updated')),
       entries: entries,
-      navigationLinks: links.where((link) =>
-          link.rel == 'subsection' ||
-          link.rel == 'http://opds-spec.org/shelf' ||
-          link.rel == 'http://opds-spec.org/group').toList(growable: false),
+      navigationLinks: links
+          .where(
+            (link) =>
+                link.rel == 'subsection' ||
+                link.rel == 'http://opds-spec.org/shelf' ||
+                link.rel == 'http://opds-spec.org/group',
+          )
+          .toList(growable: false),
       next: findRel('next'),
       previous: findRel('previous'),
       start: findRel('start'),

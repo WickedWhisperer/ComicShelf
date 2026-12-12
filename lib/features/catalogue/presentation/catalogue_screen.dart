@@ -407,21 +407,23 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
   Widget build(BuildContext context) {
     final seriesAsync = ref.watch(catalogueSeriesProvider(_query));
     return Scaffold(
-      appBar: showAppBar ? AppBar(
-        title: const Text('Comic catalogue'),
-        actions: [
-          IconButton(
-            tooltip: 'Creators and metadata sources',
-            onPressed: _openCatalogueDetails,
-            icon: const Icon(Icons.people_alt_outlined),
-          ),
-          IconButton(
-            tooltip: 'Add series',
-            onPressed: _createSeries,
-            icon: const Icon(Icons.add),
-          ),
-        ],
-      ) : null,
+      appBar: showAppBar
+          ? AppBar(
+              title: const Text('Comic catalogue'),
+              actions: [
+                IconButton(
+                  tooltip: 'Creators and metadata sources',
+                  onPressed: _openCatalogueDetails,
+                  icon: const Icon(Icons.people_alt_outlined),
+                ),
+                IconButton(
+                  tooltip: 'Add series',
+                  onPressed: _createSeries,
+                  icon: const Icon(Icons.add),
+                ),
+              ],
+            )
+          : null,
       body: Column(
         children: [
           Padding(
