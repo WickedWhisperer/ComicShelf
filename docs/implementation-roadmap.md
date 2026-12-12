@@ -177,8 +177,8 @@ Acceptance:
 - Preserved issue display numbers as text and intentionally avoided uniqueness by issue number/title so annuals, suffixes, fractional numbering and reboots remain distinct.
 - Kept local imports independent of catalogue links; matching is an optional relationship, not a requirement for library membership.
 - Added domain models for catalogue entities, variant/edition records and separate series/issue reading and ownership state.
-- Added local catalogue persistence and Browse UI for manual series/issue creation, series library membership, series status, issue read status and ownership status.
-- Added manual local-file-to-issue matching from comic detail.
+- Added local catalogue persistence and Browse UI for manual series/issue creation, series library membership, series status, issue read status and ownership status. Issue detail editing also covers rating, personal notes, condition, grade and purchase amount/currency/store.
+- Added a scored manual local-file-to-issue matching sheet from comic detail. Candidates expose score, run identity, publisher, matched fields and mismatches; a high-confidence unique candidate is highlighted but the user confirms the link.
 - Added explainable match scoring with matched fields/mismatches and a conservative auto-match threshold/lead rule.
 - Added field-level metadata merge precedence: user override > ComicInfo > primary provider > secondary provider.
 - Added a versioned GCD v1 payload mapper. It does not make live requests or import cover artwork; GCD's own documentation says API fields/data format are unstable, and cover-image rights are reserved separately.
@@ -189,7 +189,7 @@ Acceptance:
 - [ ] Verify schema v1→v5 upgrade on a full historical database fixture (the current migration test exercises v4→v5; PR 5 covers v2→v4).
 - [ ] Add and validate a real GCD response fixture captured from an allowed endpoint; no assumptions about unstable fields should ship without this.
 - [ ] Add a conflict-review UI for provider refreshes and field provenance inspection.
-- [ ] Complete ratings, notes, grade/condition and purchase-detail editing UI.
+- [x] Add issue-level ratings, notes, grade/condition and purchase-detail editing UI.
 - [ ] Add catalogue creator detail/navigation and issue credits UI.
 - [ ] Run formatter, analyzer, all tests and Android debug build on the final PR head.
 - [ ] Verify Browse, matching and tracker interactions on physical Android.
