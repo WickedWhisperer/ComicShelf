@@ -31,23 +31,26 @@ void main() {
     await database.close();
   });
 
-  test('bookmarks are stored by original page index and can be removed', () async {
-    await database.addReaderBookmark(
-      id: 'comic-1-5',
-      comicId: 'comic-1',
-      pageIndex: 5,
-      label: 'Page 6',
-    );
+  test(
+    'bookmarks are stored by original page index and can be removed',
+    () async {
+      await database.addReaderBookmark(
+        id: 'comic-1-5',
+        comicId: 'comic-1',
+        pageIndex: 5,
+        label: 'Page 6',
+      );
 
-    var bookmarks = await database.getReaderBookmarks('comic-1');
-    expect(bookmarks, hasLength(1));
-    expect(bookmarks.single.pageIndex, 5);
-    expect(bookmarks.single.label, 'Page 6');
+      var bookmarks = await database.getReaderBookmarks('comic-1');
+      expect(bookmarks, hasLength(1));
+      expect(bookmarks.single.pageIndex, 5);
+      expect(bookmarks.single.label, 'Page 6');
 
-    await database.deleteReaderBookmark(bookmarks.single.id);
-    bookmarks = await database.getReaderBookmarks('comic-1');
-    expect(bookmarks, isEmpty);
-  });
+      await database.deleteReaderBookmark(bookmarks.single.id);
+      bookmarks = await database.getReaderBookmarks('comic-1');
+      expect(bookmarks, isEmpty);
+    },
+  );
 
   test('adding a bookmark for the same page updates its label', () async {
     await database.addReaderBookmark(

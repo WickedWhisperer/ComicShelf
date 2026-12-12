@@ -84,12 +84,20 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       final progress = await database.getReaderProgress(widget.comicId);
       final bookmarks = await database.getReaderBookmarks(widget.comicId);
       final modeValue = await database.getLibraryPreference('reader.mode');
-      final directionValue = await database.getLibraryPreference('reader.direction');
+      final directionValue = await database.getLibraryPreference(
+        'reader.direction',
+      );
       final fitValue = await database.getLibraryPreference('reader.fit');
-      final coverValue = await database.getLibraryPreference('reader.coverFirst');
+      final coverValue = await database.getLibraryPreference(
+        'reader.coverFirst',
+      );
       final cropValue = await database.getLibraryPreference('reader.crop');
-      final rotationValue = await database.getLibraryPreference('reader.rotation');
-      final backgroundValue = await database.getLibraryPreference('reader.background');
+      final rotationValue = await database.getLibraryPreference(
+        'reader.rotation',
+      );
+      final backgroundValue = await database.getLibraryPreference(
+        'reader.background',
+      );
       if (!mounted) {
         await document.close();
         return;
@@ -115,7 +123,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       _presentationMode = mode;
       _coverFirst = coverValue != 'false';
       _cropMargins = cropValue == 'true';
-      _rotationQuarterTurns = int.tryParse(rotationValue ?? '')?.clamp(0, 3) ?? 0;
+      _rotationQuarterTurns =
+          int.tryParse(rotationValue ?? '')?.clamp(0, 3) ?? 0;
       _readerBackground = _ReaderBackground.values.firstWhere(
         (value) => value.name == backgroundValue,
         orElse: () => _ReaderBackground.black,
@@ -146,7 +155,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         _opening = false;
       });
       unawaited(_saveReaderPreferences());
-    if (mode == ReaderPresentationMode.continuousVertical) {
+      if (mode == ReaderPresentationMode.continuousVertical) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && _verticalController.hasClients) {
             _verticalController.jumpTo(
@@ -187,12 +196,21 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   Future<void> _saveReaderPreferences() async {
     final database = await _databaseFuture!;
     await database.saveLibraryPreference('reader.mode', _presentationMode.name);
-    await database.saveLibraryPreference('reader.direction', _session!.direction.name);
+    await database.saveLibraryPreference(
+      'reader.direction',
+      _session!.direction.name,
+    );
     await database.saveLibraryPreference('reader.fit', _session!.fitMode.name);
     await database.saveLibraryPreference('reader.coverFirst', '$_coverFirst');
     await database.saveLibraryPreference('reader.crop', '$_cropMargins');
-    await database.saveLibraryPreference('reader.rotation', '$_rotationQuarterTurns');
-    await database.saveLibraryPreference('reader.background', _readerBackground.name);
+    await database.saveLibraryPreference(
+      'reader.rotation',
+      '$_rotationQuarterTurns',
+    );
+    await database.saveLibraryPreference(
+      'reader.background',
+      _readerBackground.name,
+    );
   }
 
   void _setFitMode(PageFitMode mode) {
