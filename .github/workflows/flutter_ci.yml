@@ -45,6 +45,7 @@ jobs:
       - name: Commit formatter changes
         if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/comic-catalogue'
         run: |
+          git reset --hard
           git fetch origin feat/comic-catalogue
           git checkout -B feat/comic-catalogue FETCH_HEAD
           dart format .
