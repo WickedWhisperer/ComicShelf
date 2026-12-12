@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/home/presentation/destination_screen.dart';
 import '../../features/library/presentation/library_screen.dart';
 import '../../features/library/presentation/comic_detail_screen.dart';
+import '../../features/catalogue/presentation/catalogue_screen.dart';
 import '../../features/reader/presentation/reader_screen.dart';
 import '../shell/app_shell.dart';
 
@@ -50,7 +51,7 @@ final GoRouter appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/browse',
-              builder: (context, state) => const DestinationScreen.browse(),
+              builder: (context, state) => const CatalogueScreen(),
             ),
           ],
         ),
