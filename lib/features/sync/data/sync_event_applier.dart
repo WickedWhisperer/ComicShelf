@@ -41,7 +41,7 @@ extension SyncEventApplier on ComicShelfDatabase {
       }
 
       final payload = const SyncPayloadCodecRegistry().decodeEvent(event);
-      if (event.entityType != 'user_issue_state' && await _isStale(event)) {
+      if (await _shouldIgnoreStaleEvent(event, payload.toJson())) {
         await customInsert(
           'INSERT INTO sync_applied_event (event_id, entity_type, entity_id, applied_at) VALUES (?, ?, ?, ?)',
           variables: [
@@ -103,6 +103,25 @@ extension SyncEventApplier on ComicShelfDatabase {
         Variable.withString(event.eventId),
       ],
     );
+  }
+
+  Future<bool> _shouldIgnoreStaleEvent(
+    SyncEvent event,
+    Map<String, Object?> payload,
+  ) async {
+    if (event.entityType == 'user_issue_state' &&
+        payload['readStateIsManual'] == true) {
+      final current = await customSelect(
+        'SELECT read_state_is_manual FROM user_issue_state WHERE issue_id = ?',
+        variables: [Variable.withString(event.entityId)],
+      ).getSingleOrNull();
+      final currentIsManual =
+          (current?.data['read_state_is_manual'] as int? ?? 0) == 1;
+      // An explicit user action outranks automatic page progress even when
+      // its timestamp is older than an automatic event from another device.
+      if (!currentIsManual) return false;
+    }
+    return _isStale(event);
   }
 
   Future<bool> _isStale(SyncEvent event) async {
@@ -298,7 +317,7 @@ extension SyncEventApplier on ComicShelfDatabase {
           'label': json['label'],
           'created_at': json['createdAt'],
         });
-        await _upsert('comic_reader_bookmarks', values, 'id');
+        await _upsert('comic_reader_bookmarks', values, 'comic_id, page_index');
         break;
       default:
         throw FormatException('Unsupported sync entity: ${event.entityType}');
