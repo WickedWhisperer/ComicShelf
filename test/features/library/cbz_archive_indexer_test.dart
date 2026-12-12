@@ -63,20 +63,14 @@ void main() {
       ..addFile(ArchiveFile.bytes('../outside.png', _tinyPng()))
       ..addFile(ArchiveFile.bytes('1.png', _tinyPng()));
 
-    expect(
-      () => _index(archive),
-      throwsA(isA<FormatException>()),
-    );
+    await expectLater(_index(archive), throwsA(isA<FormatException>()));
   });
 
   test('rejects archives with no supported raster image signatures', () async {
     final archive = Archive()
       ..addFile(ArchiveFile.string('not-an-image.jpg', 'plain text'));
 
-    expect(
-      () => _index(archive),
-      throwsA(isA<FormatException>()),
-    );
+    await expectLater(_index(archive), throwsA(isA<FormatException>()));
   });
 
   Future<ComicArchiveIndex> _index(Archive archive) async {
