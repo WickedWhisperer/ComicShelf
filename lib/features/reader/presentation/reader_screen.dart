@@ -138,8 +138,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
             if (page.doublePage) page.pageIndex,
         },
       );
-      final groupIndex = groups.indexWhere(
-        (group) => group.pageIndices.contains(session.currentPageIndex),
+      final groupIndex = readerPageGroupIndexForPage(
+        groups,
+        session.currentPageIndex,
       );
       _pageController?.dispose();
       setState(() {
@@ -720,9 +721,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                 final page = session.currentPageIndex;
                                 setState(() => _coverFirst = !_coverFirst);
                                 unawaited(_saveReaderPreferences());
-                                final groupIndex = _pageGroups.indexWhere(
-                                  (group) => group.pageIndices.contains(page),
-                                );
+                                final groupIndex = readerPageGroupIndexForPage(_pageGroups, page);
                                 _pageController?.dispose();
                                 _pageController = PageController(
                                   initialPage: groupIndex < 0 ? 0 : groupIndex,
