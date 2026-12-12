@@ -135,3 +135,26 @@ The reader UI depends on the format-agnostic ComicDocument and ComicDocumentRepo
 Page descriptors are read from the existing comic_pages index; the original page index and stable key remain independent of reading direction or presentation. Each page request reopens the ZIP central directory, reads only the requested entry, verifies ZIP data and decodes the raster on a worker isolate. The returned image is downscaled to the current viewport before it reaches the Flutter view. A small LRU cache is scoped to the open document and bounded by both entry count and encoded bytes.
 
 Schema v3 adds comic_reader_progress, keyed by local comic ID, and stores the zero-based original page index plus its update timestamp. Writes are debounced during navigation and flushed when the app is backgrounded or the reader route closes. Read/completed state remains separate and is not inferred merely from opening a document.
+
+
+## Catalogue and tracker schema (PR 6, schema v5)
+
+The catalogue is a separate local domain from imported files. Schema v5 adds normalized publisher, imprint, creator, series/run, issue, variant, collected-edition, issue-credit, external-identifier and field-level metadata-provenance records. The issue display_number is text and deliberately has no uniqueness constraint: 1, 1A, 1/2, Annual 2, 0, -1 and reprints can coexist in one run when source data says they are distinct.
+
+local_file_link connects an imported archive to a catalogue issue only after explicit or sufficiently confident matching. An imported local comic remains valid with zero links. Provider IDs are stored as external identifiers, never as internal primary keys.
+
+Personal state is separate:
+- library_series / library_issue represent membership.
+- user_series_state stores Planned / Reading / On Hold / Dropped / Completed.
+- user_issue_state stores Unread / In Progress / Read, progress, rating, notes, ownership, owned format, condition/grade and optional purchase details.
+- read_session records issue reading sessions.
+
+Ownership does not imply read status. Catalogue facts never contain a user's personal rating, notes or purchase data. All state is local-first; no account is required.
+
+### Metadata matching and provenance
+
+IssueMatchInput is scored against catalogue candidates using provider identity, barcode/ISBN, normalized series title, publisher/imprint, run year/volume, exact display issue number, issue title/date and creator overlap. The result exposes score, matched fields and mismatches. Auto-link requires a high score and a clear lead; otherwise the user selects a series and issue in the manual matching flow. Issue number alone is never sufficient.
+
+Field merge precedence is user override > local ComicInfo > primary provider > secondary provider. Provider refreshes cannot overwrite user edits; provenance rows retain provider, field, retrieval time, license, source URL, confidence and payload hash.
+
+The GCD adapter is a versioned payload mapper, not an assumption that GCD's current API schema is stable. It maps documented v1 fields, rejects missing required fields, stores the GCD identifier separately and carries CC BY-SA 4.0 attribution metadata. Cover artwork is intentionally not imported by this adapter because GCD states cover-image rights are reserved separately. There is no automatic bulk sync or background crawler.
