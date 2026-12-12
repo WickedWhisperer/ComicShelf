@@ -61,10 +61,11 @@ class LocalComicDocumentRepository implements ComicDocumentRepository {
 
   @override
   Future<void> relink(String comicId) async {
-    final database = await _database();
+    final database = await databaseProvider();
     final comic = await database.getComicById(comicId);
-    if (comic == null)
+    if (comic == null) {
       throw StateError('This comic is no longer in the library.');
+    }
     final expectedHash = comic.sha256;
     if (expectedHash == null || expectedHash.isEmpty) {
       throw const FormatException(
