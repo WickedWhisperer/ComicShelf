@@ -42,6 +42,22 @@ jobs:
           git commit -m "style: format catalogue milestone"
           git push origin HEAD:feat/comic-catalogue
 
+      - name: Commit formatter changes
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/comic-catalogue'
+        run: |
+          git fetch origin feat/comic-catalogue
+          git checkout -B feat/comic-catalogue FETCH_HEAD
+          dart format .
+          if git diff --quiet; then
+            echo "Dart sources are already formatted."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u
+          git commit -m "style: format catalogue milestone"
+          git push origin HEAD:feat/comic-catalogue
+
       - name: Analyze
         run: flutter analyze
 
