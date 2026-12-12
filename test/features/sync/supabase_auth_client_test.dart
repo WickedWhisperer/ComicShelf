@@ -204,7 +204,9 @@ void main() {
     },
   );
 
-  test('reads an exact cloud event count using the user session', () async {
+  test(
+    'reads an exact cloud event count using the user session',
+    () async {
     final store = FakeTokenStore();
     final transport = FakeAuthTransport([
       SupabaseHttpResponse(
@@ -242,8 +244,9 @@ void main() {
       transport.getRequests.single.headers['Prefer'],
       'count=exact',
     );
-    client.dispose();
-  });
+      client.dispose();
+    },
+  );
 
   test(
     'does not expose raw Supabase error response bodies',
