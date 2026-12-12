@@ -119,6 +119,7 @@ class ComicDetailScreen extends ConsumerWidget {
     final database = await ref.read(comicShelfDatabaseProvider.future);
     if (!context.mounted) return;
     final series = await database.searchCatalogueSeries('');
+    if (!context.mounted) return;
     if (series.isEmpty) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
