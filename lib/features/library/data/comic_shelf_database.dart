@@ -24,7 +24,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
@@ -132,6 +132,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
         'CREATE INDEX comic_reader_bookmarks_comic ON comic_reader_bookmarks(comic_id, page_index)',
       );
       await _createCatalogueTables();
+      await _createMetadataCandidateTable();
     },
     onUpgrade: (migrator, from, to) async {
       if (from < 2) {
@@ -208,6 +209,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
       }
       if (from < 5) {
         await _createCatalogueTables();
+      }
+      if (from < 6) {
+        await _createMetadataCandidateTable();
       }
     },
     beforeOpen: (details) async {
@@ -450,6 +454,30 @@ class ComicShelfDatabase extends GeneratedDatabase {
     ''');
   }
 
+
+  Future<void> _createMetadataCandidateTable() async {
+    await customStatement('''
+      CREATE TABLE metadata_field_candidate (
+        id TEXT PRIMARY KEY NOT NULL,
+        entity_type TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        field_name TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        candidate_value TEXT NOT NULL,
+        retrieved_at INTEGER NOT NULL,
+        license_id TEXT,
+        source_url TEXT,
+        confidence REAL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        resolved_at INTEGER,
+        UNIQUE(entity_type, entity_id, field_name, provider, candidate_value)
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX metadata_candidate_pending ON metadata_field_candidate(status, entity_type, entity_id, field_name)',
+    );
+  }
+
   Future<void> insertPublisher(Publisher publisher) async {
     await customInsert(
       'INSERT INTO publisher (id, name, slug, country, website, created_at) VALUES (?, ?, ?, ?, ?, ?)',
@@ -669,6 +697,163 @@ class ComicShelfDatabase extends GeneratedDatabase {
         Variable<String>(payloadHash),
       ],
     );
+  }
+
+
+  Future<void> saveMetadataCandidate({
+    required String id,
+    required String entityType,
+    required String entityId,
+    required String fieldName,
+    required String provider,
+    required String candidateValue,
+    required DateTime retrievedAt,
+    String? licenseId,
+    String? sourceUrl,
+    double? confidence,
+  }) async {
+    const fields = {
+      'series': {
+        'title', 'sort_title', 'volume', 'start_year', 'end_year',
+        'description', 'series_type', 'publication_status',
+      },
+      'issue': {
+        'display_number', 'title', 'cover_date', 'store_date',
+        'release_date', 'volume', 'barcode', 'description', 'page_count',
+        'publication_status',
+      },
+    };
+    if (!(fields[entityType]?.contains(fieldName) ?? false)) {
+      throw ArgumentError('Unsupported metadata field: $entityType.$fieldName');
+    }
+    if (candidateValue.trim().isEmpty) {
+      throw ArgumentError('Metadata candidate cannot be empty.');
+    }
+    await customInsert(
+      '''INSERT INTO metadata_field_candidate (
+        id, entity_type, entity_id, field_name, provider, candidate_value,
+        retrieved_at, license_id, source_url, confidence, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+      ON CONFLICT(entity_type, entity_id, field_name, provider, candidate_value)
+      DO UPDATE SET retrieved_at = excluded.retrieved_at,
+        license_id = excluded.license_id, source_url = excluded.source_url,
+        confidence = excluded.confidence, status = 'pending', resolved_at = NULL''',
+      variables: [
+        Variable.withString(id),
+        Variable.withString(entityType),
+        Variable.withString(entityId),
+        Variable.withString(fieldName),
+        Variable.withString(provider),
+        Variable.withString(candidateValue.trim()),
+        Variable.withInt(retrievedAt.millisecondsSinceEpoch),
+        Variable<String>(licenseId),
+        Variable<String>(sourceUrl),
+        Variable<double>(confidence),
+      ],
+    );
+  }
+
+  Future<Object?> _readMetadataField(
+    String entityType,
+    String entityId,
+    String fieldName,
+  ) async {
+    const fields = {
+      'series': {
+        'title', 'sort_title', 'volume', 'start_year', 'end_year',
+        'description', 'series_type', 'publication_status',
+      },
+      'issue': {
+        'display_number', 'title', 'cover_date', 'store_date',
+        'release_date', 'volume', 'barcode', 'description', 'page_count',
+        'publication_status',
+      },
+    };
+    if (!(fields[entityType]?.contains(fieldName) ?? false)) {
+      throw ArgumentError('Unsupported metadata field: $entityType.$fieldName');
+    }
+    final rows = await customSelect(
+      'SELECT $fieldName AS current_value FROM $entityType WHERE id = ?',
+      variables: [Variable.withString(entityId)],
+    ).get();
+    return rows.isEmpty ? null : rows.single.data['current_value'];
+  }
+
+  Future<List<Map<String, Object?>>> getPendingMetadataCandidates() async {
+    final rows = await customSelect('''
+      SELECT * FROM metadata_field_candidate
+      WHERE status = 'pending'
+      ORDER BY entity_type, entity_id, field_name, retrieved_at DESC
+    ''').get();
+    final result = <Map<String, Object?>>[];
+    for (final row in rows) {
+      final data = Map<String, Object?>.from(row.data);
+      data['current_value'] = await _readMetadataField(
+        data['entity_type']! as String,
+        data['entity_id']! as String,
+        data['field_name']! as String,
+      );
+      result.add(data);
+    }
+    return result;
+  }
+
+  Future<void> resolveMetadataCandidate(
+    String candidateId, {
+    required bool useCandidate,
+  }) async {
+    await transaction(() async {
+      final rows = await customSelect(
+        "SELECT * FROM metadata_field_candidate WHERE id = ? AND status = 'pending'",
+        variables: [Variable.withString(candidateId)],
+      ).get();
+      if (rows.isEmpty) return;
+      final candidate = rows.single.data;
+      final entityType = candidate['entity_type'] as String;
+      final entityId = candidate['entity_id'] as String;
+      final fieldName = candidate['field_name'] as String;
+      if (useCandidate) {
+        const fields = {
+          'series': {
+            'title', 'sort_title', 'volume', 'start_year', 'end_year',
+            'description', 'series_type', 'publication_status',
+          },
+          'issue': {
+            'display_number', 'title', 'cover_date', 'store_date',
+            'release_date', 'volume', 'barcode', 'description', 'page_count',
+            'publication_status',
+          },
+        };
+        if (!(fields[entityType]?.contains(fieldName) ?? false)) {
+          throw ArgumentError('Unsupported metadata field: $entityType.$fieldName');
+        }
+        final value = candidate['candidate_value'] as String;
+        final numeric = fieldName == 'start_year' ||
+            fieldName == 'end_year' || fieldName == 'page_count';
+        final parsed = numeric ? int.tryParse(value) : null;
+        if (numeric && parsed == null) {
+          throw FormatException('Expected an integer for $fieldName.');
+        }
+        await customStatement(
+          'UPDATE $entityType SET $fieldName = ? WHERE id = ?',
+          [numeric ? parsed : value, entityId],
+        );
+      }
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await customStatement(
+        'UPDATE metadata_field_candidate SET status = ?, resolved_at = ? WHERE id = ?',
+        [useCandidate ? 'selected' : 'dismissed', now, candidateId],
+      );
+      if (useCandidate) {
+        await customStatement(
+          '''UPDATE metadata_field_candidate
+          SET status = 'superseded', resolved_at = ?
+          WHERE entity_type = ? AND entity_id = ? AND field_name = ?
+            AND id <> ? AND status = 'pending' ''',
+          [now, entityType, entityId, fieldName, candidateId],
+        );
+      }
+    });
   }
 
   Future<List<Creator>> searchCreators(String query) async {
