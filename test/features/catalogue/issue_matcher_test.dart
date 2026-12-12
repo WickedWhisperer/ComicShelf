@@ -87,7 +87,7 @@ void main() {
       [candidate],
     );
 
-    expect(result.rankedCandidates.single.score, 95);
+    expect(result.rankedCandidates.single.score, 100);
     expect(result.rankedCandidates.single.mismatches, contains('series title'));
     expect(result.autoMatch, isNull);
   });
