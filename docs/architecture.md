@@ -130,7 +130,7 @@ Library screens submit immutable `LibraryQuery` values to Riverpod family provid
 
 ## Reader engine (PR 4, schema v3)
 
-The reader UI depends on the format-agnostic ComicDocument and ComicDocumentRepository contracts. The first adapter is a local CBZ/ZIP document. The repository resolves the saved SAF URI, makes a temporary private copy for the active reading session and deletes that copy when the document closes. If a provider grant has been revoked, the reader can request a replacement selection and only relink when its SHA-256 matches the imported archive.
+The reader UI depends on the format-agnostic ComicDocument and ComicDocumentRepository contracts. The first adapter is a local CBZ/ZIP document. The repository resolves the saved SAF URI, makes a temporary private copy for the active reading session, verifies its byte size and SHA-256 against the imported record, and deletes that copy when the document closes. If a provider grant has been revoked, the reader can request a replacement selection and only relink when its SHA-256 matches the imported archive.
 
 Page descriptors are read from the existing comic_pages index; the original page index and stable key remain independent of reading direction or presentation. Each page request reopens the ZIP central directory, reads only the requested entry, verifies ZIP data and decodes the raster on a worker isolate. The returned image is downscaled to the current viewport before it reaches the Flutter view. A small LRU cache is scoped to the open document and bounded by both entry count and encoded bytes.
 
