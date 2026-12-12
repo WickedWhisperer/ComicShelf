@@ -1,3 +1,5 @@
+// ignore_for_file: prefer_interpolation_to_compose_strings
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -49,7 +51,7 @@ class _ReadingListsScreenState extends ConsumerState<ReadingListsScreen> {
                 decoration: const InputDecoration(labelText: 'Description'),
               ),
               DropdownButtonFormField<String>(
-                value: type,
+                initialValue: type,
                 decoration: const InputDecoration(labelText: 'Type'),
                 items: const [
                   DropdownMenuItem(
@@ -87,7 +89,7 @@ class _ReadingListsScreenState extends ConsumerState<ReadingListsScreen> {
       final id = DateTime.now().microsecondsSinceEpoch.toString();
       String? arcId;
       if (type == 'event') {
-        arcId = 'arc-' + id;
+        arcId = 'arc-$id';
         await db.createStoryArc(
           id: arcId,
           title: title.text.trim(),
@@ -261,7 +263,7 @@ class _ReadingListDetailScreenState
                   ),
                 ),
                 DropdownButtonFormField<String>(
-                  value: role,
+                  initialValue: role,
                   decoration: const InputDecoration(labelText: 'Role'),
                   items: const [
                     DropdownMenuItem(
@@ -352,11 +354,13 @@ class _ReadingListDetailScreenState
                   child: FutureBuilder<List<ComicSeries>>(
                     future: results,
                     builder: (context, snapshot) {
-                      if (!snapshot.hasData)
+                      if (!snapshot.hasData) {
                         return const Center(child: CircularProgressIndicator());
+                      }
                       final series = snapshot.data!;
-                      if (series.isEmpty)
+                      if (series.isEmpty) {
                         return const Center(child: Text('No matching series.'));
+                      }
                       return ListView.builder(
                         itemCount: series.length,
                         itemBuilder: (context, index) {
@@ -392,13 +396,13 @@ class _ReadingListDetailScreenState
     search.dispose();
     if (selectedSeries == null || !mounted) return;
     final issues = await db.getIssuesForSeries(selectedSeries.id);
-    if (!mounted || issues.isEmpty) {
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('This series has no catalogue issues yet.'),
-          ),
-        );
+    if (!mounted) return;
+    if (issues.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This series has no catalogue issues yet.'),
+        ),
+      );
       return;
     }
     final selectedIssue = await showDialog<ComicIssue>(
@@ -413,7 +417,7 @@ class _ReadingListDetailScreenState
             itemBuilder: (context, index) {
               final issue = issues[index];
               return ListTile(
-                title: Text('#' + issue.displayNumber),
+                title: Text('#${issue.displayNumber}'),
                 subtitle: Text(issue.title ?? ''),
                 onTap: () => Navigator.pop(dialogContext, issue),
               );
@@ -435,12 +439,13 @@ class _ReadingListDetailScreenState
     final db = await ref.read(comicShelfDatabaseProvider.future);
     final next = await db.getNextUnreadReadingListItem(widget.listId);
     if (next == null) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('All available required issues are read.'),
           ),
         );
+      }
       return;
     }
     final issueId = next['issue_id'] as String;
@@ -452,9 +457,7 @@ class _ReadingListDetailScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Next issue: #' +
-                (next['display_number_snapshot']?.toString() ?? '') +
-                '. No local file is linked yet.',
+            'Next issue: #${next['display_number_snapshot'] ?? ''}. No local file is linked yet.',
           ),
         ),
       );
@@ -478,7 +481,6 @@ class _ReadingListDetailScreenState
     int oldIndex,
     int newIndex,
   ) async {
-    if (newIndex > oldIndex) newIndex--;
     final ordered = [...items];
     final moved = ordered.removeAt(oldIndex);
     ordered.insert(newIndex, moved);
@@ -542,15 +544,16 @@ class _ReadingListDetailScreenState
                 if (snapshot.hasError)
                   return const Center(child: Text('Could not load this list.'));
                 final items = snapshot.data ?? const <Map<String, Object?>>[];
-                if (items.isEmpty)
+                if (items.isEmpty) {
                   return const Center(
                     child: Text(
                       'Add catalogue issues or missing-issue placeholders.',
                     ),
                   );
+                }
                 return ReorderableListView.builder(
                   itemCount: items.length,
-                  onReorder: (oldIndex, newIndex) =>
+                  onReorderItem: (oldIndex, newIndex) =>
                       _reorder(items, oldIndex, newIndex),
                   itemBuilder: (context, index) {
                     final item = items[index];
