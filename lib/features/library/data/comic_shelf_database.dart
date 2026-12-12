@@ -274,7 +274,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
 
   Future<String> createCategory(String name) async {
     final normalized = name.trim();
-    if (normalized.isEmpty) throw ArgumentError('Category name cannot be empty.');
+    if (normalized.isEmpty) { throw ArgumentError('Category name cannot be empty.'); }
     final row = await customSelect(
       'SELECT coalesce(max(position), -1) + 1 AS next_position FROM library_categories',
     ).getSingle();

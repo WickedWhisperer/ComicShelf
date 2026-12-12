@@ -424,7 +424,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             DropdownButtonFormField<LibrarySort>(
-              value: _sort,
+              initialValue: _sort,
               decoration: const InputDecoration(labelText: 'Sort by'),
               items: [
                 for (final sort in LibrarySort.values)
