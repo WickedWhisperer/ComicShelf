@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/local_comic.dart';
+import '../../catalogue/domain/issue_matcher.dart';
 import 'library_providers.dart';
 
 class ComicDetailScreen extends ConsumerWidget {
@@ -118,36 +119,67 @@ class ComicDetailScreen extends ConsumerWidget {
   ) async {
     final database = await ref.read(comicShelfDatabaseProvider.future);
     if (!context.mounted) return;
-    final series = await database.searchCatalogueSeries('');
+
+    final candidates = await database.getCatalogueIssueCandidates();
     if (!context.mounted) return;
-    if (series.isEmpty) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Add a catalogue series first.')),
-        );
-      }
+    if (candidates.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Add catalogue series and issues before matching.'),
+        ),
+      );
       return;
     }
 
-    final seriesId = await showDialog<String>(
+    final input = IssueMatchInput(
+      seriesTitle: comic.effectiveSeries,
+      publisher: comic.effectivePublisher,
+      startYear: int.tryParse(comic.effectiveYear ?? ''),
+      volume: comic.effectiveVolume,
+      displayNumber: comic.effectiveIssueNumber,
+      issueTitle: comic.effectiveTitle,
+    );
+    final matchResult = rankIssueMatches(input, candidates);
+    final selected = await showDialog<MatchCandidate>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Choose a series'),
+        title: const Text('Match local file to issue'),
         content: SizedBox(
-          width: 420,
-          height: 360,
+          width: 480,
+          height: 420,
           child: ListView.builder(
-            itemCount: series.length,
+            itemCount: matchResult.rankedCandidates.length,
             itemBuilder: (context, index) {
-              final item = series[index];
+              final match = matchResult.rankedCandidates[index];
+              final issue = match.candidate.issue;
+              final series = match.candidate.series;
+              final isStrongMatch =
+                  matchResult.autoMatch?.candidate.issue.id == issue.id;
               final run = [
-                if (item.volume != null) 'Vol. ${item.volume}',
-                if (item.startYear != null) item.startYear.toString(),
+                if (series.volume != null) 'Vol. ${series.volume}',
+                if (series.startYear != null) series.startYear.toString(),
+                if (match.candidate.publisher != null)
+                  match.candidate.publisher!,
               ].join(' • ');
+              final explanation = [
+                if (match.matchedFields.isNotEmpty)
+                  'Matched: ${match.matchedFields.join(', ')}',
+                if (match.mismatches.isNotEmpty)
+                  'Differs: ${match.mismatches.join(', ')}',
+              ].join('\n');
               return ListTile(
-                title: Text(item.title),
-                subtitle: run.isEmpty ? null : Text(run),
-                onTap: () => Navigator.pop(dialogContext, item.id),
+                leading: CircleAvatar(
+                  child: Text(match.score.toString()),
+                ),
+                title: Text('${series.title} #${issue.displayNumber}'),
+                subtitle: Text([
+                  if (run.isNotEmpty) run,
+                  if (issue.title != null) issue.title!,
+                  if (isStrongMatch) 'Strong, unique match candidate',
+                  explanation,
+                ].join('\n')),
+                isThreeLine: true,
+                onTap: () => Navigator.pop(dialogContext, match),
               );
             },
           ),
@@ -160,60 +192,24 @@ class ComicDetailScreen extends ConsumerWidget {
         ],
       ),
     );
-    if (seriesId == null) return;
-
-    final issues = await database.getIssuesForSeries(seriesId);
-    if (!context.mounted) return;
-    if (issues.isEmpty) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('This series has no issues yet.')),
-        );
-      }
-      return;
-    }
-
-    final issueId = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Choose an issue'),
-        content: SizedBox(
-          width: 420,
-          height: 360,
-          child: ListView.builder(
-            itemCount: issues.length,
-            itemBuilder: (context, index) {
-              final issue = issues[index];
-              return ListTile(
-                title: Text('#${issue.displayNumber}'),
-                subtitle: issue.title == null ? null : Text(issue.title!),
-                onTap: () => Navigator.pop(dialogContext, issue.id),
-              );
-            },
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-        ],
-      ),
-    );
-    if (issueId == null) return;
+    if (selected == null) return;
 
     await database.linkLocalComicToIssue(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       localComicId: comic.id,
-      issueId: issueId,
-      confidence: 1,
+      issueId: selected.candidate.issue.id,
+      confidence: selected.score / 100,
       source: 'manual',
     );
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Local file linked to catalogue issue.')),
-      );
-    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Linked to ${selected.candidate.series.title} '
+          '#${selected.candidate.issue.displayNumber}.',
+        ),
+      ),
+    );
   }
 
   @override
