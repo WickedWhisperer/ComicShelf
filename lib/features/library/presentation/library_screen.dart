@@ -626,7 +626,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     final selected = _selectedIds.contains(comic.id);
                     return GestureDetector(
                       onLongPress: () => _toggleSelected(comic),
-                      onTap: () => _selectionMode ? _toggleSelected(comic) : context.push('/library/comic/' + comic.id),
+                      onTap: () => _selectionMode ? _toggleSelected(comic) : context.push('/library/comic/${comic.id}'),
                       child: Semantics(
                         selected: selected,
                         label: comic.displayTitle,
