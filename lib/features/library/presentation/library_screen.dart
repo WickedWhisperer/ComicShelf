@@ -100,6 +100,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         trailing: PopupMenuButton<String>(
                           onSelected: (action) async {
                             final db = await ref.read(comicShelfDatabaseProvider.future);
+                            if (!mounted) return;
                             if (action == 'visibility') {
                               await db.setCategoryHidden(category.id, !category.hidden);
                               if (_categoryId == category.id && !category.hidden) {
