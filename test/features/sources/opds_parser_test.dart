@@ -57,4 +57,27 @@ void main() {
     ''', Uri.parse('https://example.com/catalog'));
     expect(catalog.entries.single.links, isEmpty);
   });
+  test('expands OpenSearch Atom templates with an encoded query', () {
+    final uri = parser.parseSearchTemplate('''
+      <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
+        <Url type="application/atom+xml"
+             template="https://catalog.example/search?q={searchTerms}&amp;page={startIndex}"/>
+      </OpenSearchDescription>
+    ''', Uri.parse('https://catalog.example/opensearch.xml'), 'Batman & Robin');
+    expect(uri.host, 'catalog.example');
+    expect(uri.queryParameters['q'], 'Batman & Robin');
+    expect(uri.queryParameters['page'], '1');
+  });
+
+  test('rejects OpenSearch templates that leave the source host', () {
+    expect(
+      () => parser.parseSearchTemplate('''
+        <OpenSearchDescription>
+          <Url type="application/atom+xml" template="https://evil.example/?q={searchTerms}"/>
+        </OpenSearchDescription>
+      ''', Uri.parse('https://catalog.example/search.xml'), 'x'),
+      throwsFormatException,
+    );
+  });
+
 }

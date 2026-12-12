@@ -51,7 +51,7 @@ class SafeSourceHttpClient {
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         await response.drain<void>();
-        throw SourceNetworkException('Source returned HTTP \${response.statusCode}.');
+        throw SourceNetworkException('Source returned HTTP ${response.statusCode}.');
       }
       final output = BytesBuilder(copy: false);
       var received = 0;

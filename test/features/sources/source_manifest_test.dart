@@ -33,4 +33,11 @@ void main() {
       '"capabilities":[],"endpoints":{}}';
     expect(() => DeclarativeSourceManifest.decode(source), throwsFormatException);
   });
+  test('rejects percent-encoded traversal in endpoint paths', () {
+    const source = '{"schemaVersion":1,"id":"community.example","name":"Community Comics",'
+      '"baseUrl":"https://catalog.example/","allowedHosts":["catalog.example"],'
+      '"capabilities":["search"],"endpoints":{"search":{"path":"%2e%2e/private"}}}';
+    expect(() => DeclarativeSourceManifest.decode(source), throwsFormatException);
+  });
+
 }
