@@ -1,0 +1,3275 @@
+# Comic Reader — Master Product Specification & Agent Instructions
+
+> **This is the authoritative project document.** It supersedes earlier project briefs and UI notes. Read it before making changes. If the repository already has an `AGENTS.md`, merge these requirements carefully rather than overwriting repository-specific instructions.
+>
+> **Research snapshot:** 12 December 2026. Package versions, external APIs, repository indexes, Android requirements and upstream implementations change. Verify current upstream documentation before adding or upgrading dependencies.
+>
+> **Product identity:** A GitHub-distributed, Android-first Flutter comic reader and library manager. The intended experience is strongly inspired by Mihon and Komikku, adapted for Western comic books and strengthened with a comic-specific catalogue, issue tracking, reading orders and optional account/cloud sync.
+
+---
+
+# PART I — PRODUCT DEFINITION
+
+## 1. Product vision
+
+Build a dedicated digital comic ecosystem for Western comic books and graphic novels: Marvel, DC, Vertigo, Dark Horse, Image, IDW, BOOM!, Dynamite, Valiant, independent publishers and other catalogued publishers/imprints.
+
+The product combines three experiences:
+
+1. **A reader and local library** similar in interaction quality and information architecture to Mihon/Komikku, with comic-specific reading controls, file imports and source downloads.
+2. **A comic discovery/source ecosystem** where users can add third-party source repositories and browse provider catalogs, similar to Mihon's source/extension model. The application itself does not need to host comic files or operate a publisher store.
+3. **A dedicated comic tracker** for runs, issues, variants, collected editions, story arcs and crossover reading orders. It should feel closer to a comic-specific AniList/League of Comic Geeks tracker than a manga tracker.
+
+The product must be useful with no account, no configured source and no network connection after local files have been imported. Online sources, metadata services, cloud sync and tracking integrations must remain optional providers rather than dependencies of the core reader.
+
+## 2. Product positioning
+
+The product is **not**:
+
+- An official Marvel, DC, Dark Horse or other publisher application.
+- A publisher subscription service or a DRM circumvention tool.
+- A self-hosted server product. It may connect to Komga/Kavita/OPDS servers, but the user should not need to run one.
+- A social network in its first release.
+- A website wrapper or a generic PDF viewer with a comic-themed home page.
+- A single-source downloader. The core must never depend on one website remaining available.
+
+The product **is**:
+
+- A bring-your-own-content reader.
+- A Mihon-style extensible client with a first-class local source and user-configured source repositories.
+- A personal series/issue catalog and tracking database.
+- A single interface for reading local files and content returned by enabled sources.
+
+Do not describe the app as the first comic reader, first tracker or first app with cloud sync. The differentiation is the combination of these capabilities in a mobile-first application.
+
+## 3. Primary users and core use cases
+
+### 3.1 Primary user types
+
+- **Digital reader:** Has CBZ/CBR/PDF archives and wants a polished library, reader and reading progress.
+- **Source user:** Browses third-party source repositories, searches a source, adds a series to the library and reads/downloads issues.
+- **Completionist/tracker:** Tracks individual issues, variants, rereads, ownership, reading lists and event order.
+- **Mixed-platform reader:** Reads through a mix of locally imported files and external/publisher services, but wants one personal tracker.
+- **Collection organizer:** Maintains physical and digital ownership separately from reading completion.
+
+### 3.2 Critical user journeys
+
+**Journey A — import and read a local comic**
+
+1. Open the app for the first time.
+2. Choose `Import files` or `Choose comic folder`.
+3. Select a CBZ/CBR/PDF using Android's Storage Access Framework (SAF).
+4. The importer inspects the file, identifies cover/page images, reads `ComicInfo.xml` where present and infers filename metadata where possible.
+5. If there is a confident catalog match, link the file to the issue; otherwise create a local item and offer matching later.
+6. The comic appears in Library.
+7. Open it, read pages, leave the reader and later resume at the exact page/spread.
+8. Reading progress and status are saved locally without sign-in.
+
+**Journey B — browse a third-party source**
+
+1. Add a source repository URL in Browse → Repositories.
+2. Review repository identity, signing key, available source extensions and trust warning.
+3. Install a source extension.
+4. Open Browse → Sources and select a source.
+5. Search or browse Popular/Latest/catalogue categories supported by that source.
+6. Open a series detail screen and select an issue.
+7. Stream its pages or download its archive, depending on capabilities.
+8. Add the series/issues to the library and tracker.
+
+**Journey C — follow an event reading order**
+
+1. Search a story arc/crossover such as Secret Wars, Crisis on Infinite Earths or a Batman event.
+2. Open the event page.
+3. Inspect main issues, prologues, tie-ins and epilogues in order.
+4. Add the reading order to the personal library.
+5. Start at the first unread issue.
+6. Mark issues read as they are completed.
+7. View overall event progress and continue to the next issue.
+
+**Journey D — cross-device sync**
+
+1. Read an issue on Device A and save progress.
+2. Sign in and let local changes upload.
+3. Open Device B and download the user's tracking/library records.
+4. Device B resumes the issue at the synchronized page/spread.
+5. If Device A and B both changed the issue offline, apply the conflict policy defined in Part V, Section 19.
+
+**Journey E — user tracks without owning files**
+
+1. Find a series in the catalog.
+2. Add it to the library without importing any issue files.
+3. Add issue-level planned/reading/completed/owned states.
+4. Continue to use the tracker while acquiring/reading issues elsewhere.
+
+## 4. Product principles (non-negotiable)
+
+1. **Reader-first quality:** opening and turning pages must feel fast, stable and distraction-free.
+2. **Offline-first:** core library, progress, bookmarks and settings are local-first.
+3. **Provider independence:** no single metadata API, source repository, cloud service or publisher can become a hard dependency.
+4. **Separate metadata, content and tracking:** a catalog record is not a comic file; a file is not a tracker state.
+5. **Issue-aware data:** Western-comic issue, run, edition, variant and event semantics must be represented correctly.
+6. **Mihon/Komikku-inspired UX:** the navigation, library grid, categories, toolbar, browsing and reader interactions should be recognizably in that family, not a generic Material template.
+7. **Comic-specific adaptation:** Western comics default to left-to-right, support two-page spreads, and treat collected editions and single issues distinctly.
+8. **Extensible but controlled sources:** source code is not trusted solely because it is downloadable. Repository signing identity and user trust are explicit.
+9. **No content hosting:** the app should not host or redistribute users' comic files. Cloud sync covers personal metadata/progress by default, not comic pages.
+10. **Incremental implementation:** build working vertical slices and test them; do not generate the entire product in one coding pass.
+
+## 5. Supported platform and distribution strategy
+
+### 5.1 Initial target
+
+- Android-first Flutter application.
+- Minimum Android version target: API 26 / Android 8.0, subject to validating Flutter/plugin requirements at scaffold time.
+- Portrait phone layout first, with landscape phones, tablets and foldables supported by adaptive layouts.
+- GitHub Releases as the primary distribution channel. The app is not being designed around Play Store listing or publisher approval.
+- APK stable and preview/beta channels.
+
+### 5.2 Future platform support
+
+Keep domain, metadata, file parsing and portable source APIs in Dart. Android-only extension APK loading belongs behind a platform interface and Kotlin native implementation. OPDS and declarative HTTP sources should remain portable. Do not promise iOS extension APK parity: iOS cannot install/load Android extension APKs. For a later iOS/desktop release, support portable HTTP/OPDS source adapters and local-file import without Android APK plugins.
+
+### 5.3 Release requirements
+
+- GitHub Actions builds debug and release APKs.
+- Release signing keys must be GitHub Actions secrets, never committed.
+- Stable release and preview release must have distinct version/channel handling.
+- Attach APK, SHA-256 checksum, version notes and dependency/license inventory to each release.
+- Optional in-app update checker may inspect GitHub Releases and hand the APK to Android's package installer. It must not silently bypass Android install confirmation.
+- Never make the application depend on GitHub being reachable for local reading.
+
+---
+
+# PART II — RESEARCH AND PRODUCT DECISIONS
+
+## 6. Mihon and Komikku: repository-grounded analysis
+
+### 6.1 Repositories studied
+
+- Mihon: https://github.com/mihonapp/mihon
+- Komikku: https://github.com/komikku-app/komikku
+- Mihon documentation: https://mihon.app/docs/
+- Komikku documentation/site: https://komikku-app.github.io/
+
+Both repositories are Android/Kotlin/Jetpack Compose applications, not Flutter applications. Use them as behavioral and architectural references. Reimplement the experience in Flutter; do not attempt to port Jetpack Compose widgets into Dart.
+
+Mihon's README describes local reading, configurable reader modes, tracker integrations, categories, themes, scheduled library updates and local/cloud backup. Komikku identifies itself as a Mihon/TachiyomiSY-based fork and lists additional features such as source feeds, cover-derived themes, related-title suggestions, bulk actions, hidden categories, custom palettes, source repository management and improved library browsing.
+
+### 6.2 Main navigation pattern
+
+Mihon's current `HomeScreen.kt` uses five top-level destinations:
+
+1. Library
+2. Updates
+3. History
+4. Browse
+5. More
+
+It uses adaptive navigation: a bottom navigation bar on compact screens and a navigation rail on wider layouts. Komikku retains the same five destinations and adds a preference for bottom navigation labels. The app shell remembers nested navigation and supports tab re-selection behavior.
+
+**Product decision:** retain these five main destinations. The comic application may call the fourth destination `Browse` rather than `Discover` because it contains sources, repositories, catalogue discovery and feeds.
+
+Source references:
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
+- https://github.com/komikku-app/komikku/blob/master/app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt
+
+### 6.3 Library implementation and behavior
+
+Mihon's library is more than a grid. The implementation separates:
+
+- `LibraryTab` / `LibraryViewModel`: screen state, category selection, search, refresh, selection and actions.
+- `LibraryContent`: category tabs, pull-to-refresh and a horizontal pager.
+- `LibraryPager`: lazy composition of the active page and near-adjacent pages, selection state and display-mode switching.
+- `LibraryCompactGrid`, `LibraryComfortableGrid`, `LibraryList`: separate renderers for the supported display modes.
+- `CommonMangaItem`: shared cover/item behavior, badges, selection and continue-reading affordances.
+- `LibraryToolbar`: regular mode and selection mode actions.
+- `LibrarySettingsDialog`: filter, sort and display settings.
+
+Observed interaction patterns:
+
+- Horizontal category tabs are synchronized with swipeable category pages.
+- Categories may show item counts.
+- The toolbar changes when one or more items are selected.
+- Long-press starts selection; range selection is supported in the grid/list.
+- Bulk actions include changing categories, marking read/unread, downloading and deleting/removing entries where applicable.
+- The library supports compact grid, comfortable grid and list; cover-only grid is also a display mode.
+- Cover badges communicate item state such as unread/download count and source/language/local status.
+- A continue-reading affordance can appear on cover cards.
+- Search can offer global search when no local result is found.
+- Filter and sort settings are separate; sorting includes alphabetic, totals, last-read, last-updated, unread count, latest item, date added and random options.
+- Grid columns can be configured per orientation.
+
+**Product decision:** reproduce these interaction principles. Replace chapter/unread counts with comic-specific issue/read/owned counts, and add issue progress badges. Category filtering/sorting must be stateful per category. Keep list/grid implementations separate enough to tune visual density without duplicating business logic.
+
+Source references:
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryTab.kt
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/presentation/library/components/LibraryContent.kt
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/presentation/library/components/LibraryPager.kt
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/presentation/library/components/CommonMangaItem.kt
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/presentation/library/components/LibraryToolbar.kt
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/presentation/library/LibrarySettingsDialog.kt
+
+### 6.4 Browse and extension architecture
+
+Mihon's Browse destination separates source browsing from extension/repository management. The source browser supports source-specific search, filters, popular/latest listings and global search. Extension management covers repositories, installed extensions, available extensions, updates, install state and source configuration. Komikku adds a source feed/saved-search feed that can show results from multiple sources, configure feed order and manage feed entries.
+
+Mihon code references:
+- `app/src/main/java/eu/kanade/tachiyomi/ui/browse/BrowseTab.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/SourcesTab.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/ui/browse/extension/ExtensionsTab.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/extension/ExtensionManager.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/extension/util/ExtensionLoader.kt`
+- `source-api/src/main/kotlin/eu/kanade/tachiyomi/source/Source.kt`
+
+Komikku's `BrowseTab.kt` contains source/feed/extension/migration nested tabs and allows feed visibility/order preferences. Its additional Feed UI groups saved searches and supports result rows, per-feed selection and actions.
+
+**Product decision:** Browse should have nested tabs or sub-destinations for `Discover`, `Sources`, `Feed`, and `Extensions/Repositories`. Keep the top-level navigation stable and avoid placing source repositories in the main bottom bar.
+
+### 6.5 The real Mihon APK extension model
+
+This is an important technical finding: Mihon extensions are not simply scripts or dynamically loaded Dart modules.
+
+Mihon's current `ExtensionManager.kt` describes extensions installed as separate APKs. Its `ExtensionLoader.kt`:
+
+- Detects packages that declare the `tachiyomi.extension` package feature.
+- Reads extension metadata including source class, optional source factory, human-readable name, extension library version and content warning.
+- Checks package signatures and repository trust. Untrusted extensions are not loaded until the user explicitly trusts the signing identity.
+- Creates a delegate-last class loader for the extension APK and instantiates its source classes (or a `SourceFactory`).
+- Supports both shared extensions installed as Android packages and private extension APK files stored under the app's private files directory.
+- Checks supported extension library versions and handles load failures per extension.
+- Refreshes installed/available extension status from repositories.
+
+The `ExtensionInstaller` downloads the APK, inspects package information and compares its signing identity with the repository's signing key before installation. Extensions can be privately stored or installed as system packages. The `AndroidSourceManager` registers the loaded extension sources and a built-in local source.
+
+**Critical security interpretation:** signature checking proves that an APK was signed by the expected key; it does not prove the code is harmless. Mihon's documentation warns that third-party extensions have full access to the app and may contain malware. Because extensions are loaded into the host app process, treat them as trusted executable code, not sandboxed content.
+
+Source references:
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/extension/ExtensionManager.kt
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/extension/util/ExtensionLoader.kt
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/extension/util/ExtensionInstaller.kt
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/source/AndroidSourceManager.kt
+- https://github.com/mihonapp/mihon/blob/main/source-api/src/main/kotlin/eu/kanade/tachiyomi/source/Source.kt
+- https://mihon.app/docs/faq/browse/extensions
+
+**Product decision:** Android-first builds should support a Mihon-style APK source extension engine behind a Kotlin platform bridge. This is more compatible with existing source ecosystems than attempting to load arbitrary Dart code into an AOT Flutter release. Portable OPDS and declarative HTTP providers remain available for future non-Android platforms.
+
+### 6.6 Source API pattern
+
+Mihon's current `Source` contract exposes stable identity/name/language and methods corresponding to:
+
+- popular listing
+- latest listing
+- search with pagination and filters
+- fetch series details and/or issue/chapter listings
+- return ordered pages for a selected issue/chapter
+
+The current upstream API uses suspend functions for core methods; `CatalogueSource` is marked deprecated in favor of `Source` directly. This is a useful minimal conceptual contract for our own API.
+
+**Product decision:** design our internal source abstraction around `ComicSeries`, `ComicIssue` and `ComicPage`. Provide a compatibility adapter for the Mihon `Source`/`SourceFactory` model where feasible. Do not force the entire application domain to use manga/chapter property names simply because existing extension APIs do.
+
+### 6.7 Reader architecture and controls
+
+Mihon has a dedicated reader activity/view model, page loaders for archives, directories, downloads, EPUB and HTTP pages, and separate viewer implementations for paged, continuous/webtoon and navigation modes. Its reader UI separates content from overlays and bars. The top bar exposes issue/series title, bookmark and optional external actions; the bottom bar exposes reading mode, orientation, crop and settings. Navigation overlays support page navigation/slider and optional auto-scroll. Reader preferences cover display, reading, controls, spread handling, image scale, color filters, volume key behavior, page transitions and e-ink settings.
+
+Useful references:
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/ui/reader/loader/PageLoader.kt
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/ui/reader/loader/ArchivePageLoader.kt
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/Viewer.kt
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/presentation/reader/appbars/ReaderAppBars.kt
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/presentation/reader/settings/GeneralSettingsPage.kt
+- https://mihon.app/docs/guides/reader-settings
+
+**Western-comics adaptation:** default to left-to-right and implement real double-page spreads, first-page/cover offset, landscape spread handling and wide-page splitting. Do not inherit Mihon's default right-to-left manga setting.
+
+### 6.8 Themes and Komikku-specific ideas
+
+Komikku's unique features worth considering include:
+
+- Auto theme color derived from the current series cover.
+- Custom theme palettes and additional built-in palettes.
+- Panorama/wide-cover support in the detail header.
+- Related title/suggestion rows.
+- Feed and saved-search organization.
+- Long-press and bulk actions across more views.
+- Source/language indicators in more places.
+- Grouped updates and progress banners.
+- Source repository enable/disable and search/filter UX.
+- Page preview grids.
+- More granular reader zoom and webtoon controls.
+
+Komikku files worth reviewing when implementing an equivalent feature:
+- https://github.com/komikku-app/komikku/blob/master/AGENTS.md
+- https://github.com/komikku-app/komikku/blob/master/app/src/main/java/eu/kanade/tachiyomi/ui/browse/BrowseTab.kt
+- https://github.com/komikku-app/komikku/blob/master/app/src/main/java/eu/kanade/presentation/browse/FeedScreen.kt
+- https://github.com/komikku-app/komikku/blob/master/app/src/main/java/eu/kanade/presentation/theme/TachiyomiTheme.kt
+- https://github.com/komikku-app/komikku/blob/master/app/src/main/java/eu/kanade/presentation/manga/components/MangaInfoHeader.kt
+- https://github.com/komikku-app/komikku/blob/master/app/src/main/java/eu/kanade/presentation/manga/components/RelatedMangasRow.kt
+- https://github.com/komikku-app/komikku/blob/master/app/src/main/java/eu/kanade/presentation/manga/components/PagePreviews.kt
+- https://github.com/komikku-app/komikku/blob/master/CHANGELOG.md
+
+### 6.9 What to reproduce vs what not to copy
+
+Reproduce interaction behavior, information hierarchy, configurable density, reader controls, error/loading/empty states and source-management flows.
+
+Do not copy Mihon/Komikku logos, names, artwork, brand identity or proprietary visual assets. Do not copy large code blocks without complying with upstream Apache-2.0 terms and preserving required copyright/license notices. Design a distinct comic-focused visual identity while retaining familiar interaction patterns.
+
+## 7. Established comic applications and lessons
+
+Study these products as specialist references. They are not templates to copy wholesale.
+
+| Product | Primary strength | Lessons to adopt | Do not inherit |
+|---|---|---|---|
+| Mihon | Library, source ecosystem, configurable reader | Top-level navigation, categories, source management, reader modes, backup philosophy | Manga-only defaults; R-L reading default; chapter-first model |
+| Komikku | Richer Mihon fork UX | Feed, related entries, cover theme, customizable palettes, bulk actions | Every fork-specific feature without product need |
+| Panels | Polished digital comic reader and OPDS/cloud integration | Fast reader, import, personal file access, OPDS, sync and refined controls | iOS-only assumptions or its branding |
+| YACReader | Desktop/mobile/server ecosystem | Continue reading, reading lists, labels, ratings, search, metadata, ComicInfo, file watching, progress sync | Requiring a server for basic reading |
+| ComicScreen | Android file/archive reader | Broad file formats, SMB/FTP/network files, page preview, bookmarks, dual/single-page modes, automatic page sort and margin crop | File-manager-only product scope |
+| Perfect Viewer | Android image/comic viewer | Bookmarks, favorites, cache next/previous page, zoom/pan, crop, hardware controls and archive browsing | Basic bookshelf as the full library system |
+| ComicRack (current documentation/product) | Library/catalog management | Series grouping, smart lists, reading lists, read percentage, metadata matching, `ComicInfo.xml`, missing-file/metadata maintenance | Desktop sidebar density on phone |
+| League of Comic Geeks | Comic catalog, pull list and issue tracking | Upcoming releases, pull lists, owned/wanted states, series/issue pages, community reading lists | No assumption that its private backend is an available API |
+| CLZ Comics | Personal collection inventory | Barcode/title search, variants, creator data, purchase/grade/box fields, custom fields and cloud backup | Overfocus on physical inventory rather than digital reading |
+| Komga | Self-hosted file library/API/OPDS | File scanning, collections, reading lists, ComicInfo parsing, REST/OPDS interoperability | Server requirement as a prerequisite |
+| Kavita | Self-hosted multi-format reading server | Smart filters, collections, reading lists, OPDS, rich reader and user management | Server-first scope |
+
+Research links:
+- Panels: https://www.panels.app/ and https://apps.apple.com/us/app/panels-comic-reader/id1236567663
+- YACReader: https://yacreader.com/features
+- ComicScreen: https://play.google.com/store/apps/details?id=com.viewer.comicscreen
+- Perfect Viewer: https://play.google.com/store/apps/details?id=com.rookiestudio.perfectviewer
+- ComicRack documentation: https://www.comicrack.app/docs/
+- ComicRack library guide: https://www.comicrack.app/docs/library/
+- ComicRack reading guide: https://www.comicrack.app/docs/reading/
+- League of Comic Geeks: https://leagueofcomicgeeks.com/
+- CLZ Comics: https://clz.com/comics/mobile
+- Komga: https://komga.org/ and https://github.com/gotson/komga
+- Kavita: https://www.kavitareader.com/ and https://github.com/Kareadita/Kavita
+
+**Current ComicRack clarification:** At the December 12, 2026 research snapshot, `comicrack.app` describes a new macOS 14+ beta product, not a newly maintained Android app. Its current docs are still useful for library behavior: it imports older ComicRack databases; uses a separate library database; supports watched folders, smart lists and manual reading lists; exposes maintenance views for Missing Metadata, Unidentified and Missing Files; reads ComicInfo.xml; and tracks reading percentage/page position separately from the comic archive. Its reader documentation describes single/two-page, automatic spreads, continuous scrolling, RTL, fit modes, bookmarks and a 95% read threshold. Treat these as UX references, not platform/API dependencies. Links: https://www.comicrack.app/ , https://www.comicrack.app/docs/library/ , https://www.comicrack.app/docs/reading/ , https://www.comicrack.app/docs/getting-started/ .
+
+### 7.1 Product lessons from established apps
+
+- A strong library is not just a folder picker. It needs continue-reading, recent, unread, series grouping, search, smart filters, reading lists, ratings and missing-metadata maintenance.
+- Reading progress belongs to a personal library/tracker record, not inside the original comic file unless the user explicitly exports metadata. ComicRack's current macOS beta makes this separation explicit and also lets users import an existing ComicRack for Windows database.
+- `ComicInfo.xml` should be read on import and optionally written back only with clear user consent. Preserve hand-edited metadata from being overwritten by automatic parsing or catalog enrichment.
+- Series and issue pages should support both catalog browsing and personal collection data.
+- Search needs structured fields and filters, not title-only substring matching. Smart lists are valuable because they recompute from rules as the library changes.
+- Keep file storage under the user's control; remote services should be optional. Watched folders and background scans are a useful P2 feature, but start with explicit import and controlled rescan.
+- Reader modes should remember per-series overrides as well as global defaults.
+- Add maintenance views over time: Missing Metadata, Unidentified Items, Missing Files, New Files and Duplicate Candidates. Do not silently discard unlinked comics just because they cannot be matched to GCD/Metron.
+- Separate manual Reading Lists from dynamic Smart Lists. A reading list has user-defined order; a smart list is a saved rule/query whose results update as metadata and tracker state changes.
+- A library database backup is not a backup of the comic archives themselves. Communicate this clearly and offer separate file backup advice; do not silently package all comics into a `.comicvault` backup.
+
+## 8. Research conclusions and selected technology decisions
+
+| Area | Decision | Reason |
+|---|---|---|
+| Main UI reference | Mihon first, Komikku second | Mihon has the cleanest baseline; Komikku adds useful polish |
+| Reader reference | Panels, YACReader, ComicScreen, Perfect Viewer | Better Western-comic reader patterns and file handling |
+| Library metadata reference | ComicRack, CLZ, League, Metron, GCD | Rich series/issue/variant structures |
+| Android source extensions | Kotlin APK source runtime behind Flutter platform bridge | Closest match to how Mihon actually works and supports existing source extension concepts |
+| Portable sources | OPDS 1.2/2.0 plus declarative HTTP manifests | Works outside Android extension APK support |
+| Local database | Drift + SQLite | Relational comic model, migrations, reactive queries and isolates |
+| State management | Riverpod | Testable reactive screen state and repository injection |
+| Navigation | go_router with stateful shell | Nested routes and persistent five-tab shell |
+| Backend | Supabase/PostgreSQL as optional service | Auth, RLS and relational sync without requiring an always-on app server |
+| File reading | CBZ first, PDF next, CBR after validation | ZIP is simplest; RAR native dependency and licensing/testing require care |
+| Metadata | ComicInfo.xml + local match + GCD/Metron optional adapters | Provider-neutral metadata and issue matching |
+| Distribution | GitHub Releases APK | Matches the intended unofficial/open-source distribution model |
+
+---
+
+# PART III — INFORMATION ARCHITECTURE AND UI SPECIFICATION
+
+## 9. Global application navigation
+
+Use a persistent five-destination shell:
+
+1. **Library** — personal series/issues and categories.
+2. **Updates** — newly available issues for followed series, source updates and recent additions.
+3. **History** — recently read issues and reading sessions.
+4. **Browse** — catalog discovery, source browsing, feeds and repositories.
+5. **More** — downloads, stats, backup/sync, settings and about.
+
+### 9.1 Adaptive navigation
+
+- Compact width `< 600 logical px`: bottom navigation bar with icons and optional labels (default labels visible).
+- Medium width `600–839`: navigation rail; main content uses remaining width.
+- Expanded width `>= 840`: navigation rail plus centered content or secondary pane where useful.
+- Reader is full-screen and hides the main shell.
+- Use `LayoutBuilder`/`MediaQuery` and platform-safe insets. Do not branch on device model names.
+- Preserve navigation stacks and selected tab state when switching tabs.
+
+### 9.2 Route map
+
+Recommended route names (adapt implementation syntax to go_router):
+
+```text
+/
+/library
+/library/category/:categoryId
+/series/:seriesId
+/issue/:issueId
+/updates
+/history
+/browse
+/browse/discover
+/browse/publishers
+/browse/publishers/:publisherId
+/browse/creators/:creatorId
+/browse/characters/:characterId
+/browse/arcs/:arcId
+/browse/sources
+/browse/sources/:sourceId
+/browse/sources/:sourceId/series/:externalSeriesId
+/browse/search?q=...
+/browse/feed
+/browse/repositories
+/browse/extensions/:extensionId
+/downloads
+/reading-lists
+/reading-lists/:listId
+/stats
+/settings
+/settings/reader
+/settings/library
+/settings/sources
+/settings/appearance
+/settings/sync
+/settings/backup
+/reader/:issueId
+```
+
+`/reader/:issueId` must support deep links from series details, issue details, history, updates, reading lists and notification actions. Preserve the previous screen on reader exit.
+
+## 10. Screen-by-screen requirements
+
+### 10.1 First-run onboarding
+
+Screens/steps:
+
+1. Welcome: explain local files, source repositories and personal tracking in plain language.
+2. Choose initial action: `Import comics`, `Add a source`, or `Explore sample library`. Do not force an account.
+3. Optional local folder selection using SAF. Explain persistent access if the user selects a folder.
+4. Optional source repository explanation and trust warning. Do not preselect an unofficial repository.
+5. Theme selection: follow system, light, dark, AMOLED; choose default accent.
+6. Optional account/cloud setup; explicitly state that sync is optional and comic files are not uploaded by default.
+
+Do not ask for broad storage permission at startup. Request only relevant file access through Android's picker when the user chooses an import action.
+
+### 10.2 Library screen
+
+**Toolbar**
+
+- Current category title and optional count.
+- Search action that expands into an inline search field.
+- Filter action; active filters visually indicate state.
+- Sort/display action.
+- Overflow menu with update/sync/import actions appropriate to current screen.
+- On selection, replace the standard toolbar with selected count and select-all/invert/clear actions.
+
+**Category strip**
+
+- Scrollable category tabs beneath toolbar.
+- Default categories: `Reading`, `Planned`, `Completed`, `On Hold`, `Dropped`, `All` (implementation may include `All` as default tab and make other categories user-managed).
+- User-created categories with counts.
+- Swipe horizontally between categories; tab and pager selection stay synchronized.
+- Category order can be rearranged.
+
+**Display modes**
+
+- Compact grid: portrait cover with title overlay at bottom. Best for dense browsing.
+- Cover-only grid: art-first, no title, with readable badges/actions.
+- Comfortable grid: cover then title/subtitle below, with more vertical space.
+- List: cover thumbnail, title, publisher/run, issue/read counts, progress, last activity and quick action.
+
+**Cover card**
+
+- Use a comic portrait ratio around 2:3; preserve original crop and avoid stretching.
+- Rounded corners consistent with theme; no giant opaque card container around every cover.
+- Optional lower gradient for text readability.
+- Top-left badges: unread/new issues or overall issue count as relevant.
+- Top-right badges: source/local/owned/downloaded status only where useful.
+- Bottom-right quick action: Continue reading / Read next when applicable.
+- Selection overlays and long-press behavior.
+- Show placeholder skeleton and retry affordance for missing cover.
+- Cover images should prefer user's actual local cover, then approved catalogue cover, then placeholder.
+
+**Library operations**
+
+- Tap card: open series detail.
+- Long-press: enter selection mode.
+- Additional taps: select/deselect.
+- Optional range selection on drag/long-press for long lists.
+- Bulk actions: change category, mark all issues read/unread, add/remove from reading list, download available issues, remove from library, select all/invert.
+- Pull to refresh: only triggers relevant source/update work; show proper in-progress feedback.
+- Continue reading: opens exact issue/page progress if valid; if file missing, offer source download/import resolution rather than silently resetting progress.
+
+**Empty states**
+
+- Empty library: buttons for Import and Browse sources.
+- Empty category: explain that category has no items and offer category management.
+- Search no result: offer global source/catalogue search.
+- Filter no result: offer clear filters.
+
+### 10.3 Library filter/sort/display sheet
+
+Use a Mihon-like tabbed modal/sheet with `Filter`, `Sort`, `Display` sections.
+
+Filters (P0/P1):
+- Reading status: planned, reading, completed, on hold, dropped.
+- Issue progress: unread, in progress, read.
+- Downloaded/local availability.
+- Owned/wanted/borrowed/sold.
+- Publisher/imprint.
+- Source/provider.
+- Format (CBZ/CBR/PDF/etc.).
+- Tracking provider linked/unlinked.
+- New issues available.
+- Custom tags.
+
+Support tri-state filters where useful: include / exclude / disabled. Make active filter count visible and provide `Clear all`.
+
+Sort options:
+- Title A-Z/Z-A.
+- Publisher.
+- Date added newest/oldest.
+- Last read.
+- Last updated/new issues.
+- Unread issue count.
+- Read progress.
+- Publication/cover date.
+- Release/store date.
+- Personal rating.
+- Random.
+- Manual/custom order for custom lists.
+
+Display options:
+- Compact grid / cover-only grid / comfortable grid / list.
+- Column count by portrait/landscape or automatic.
+- Show/hide titles and secondary labels.
+- Show/hide progress and badges.
+- Cover size/density.
+- Group by publisher/series/status when used in appropriate list views.
+
+### 10.4 Series detail screen
+
+**Header area**
+
+- Collapsing/sliver header with cover, optional backdrop derived from cover, subtle blur/gradient and title.
+- Publisher and imprint chips.
+- Run years, volume/series number, status (ongoing/ended/hiatus/unknown), issue count when known.
+- Local/custom cover can override catalogue art.
+- In Komikku-inspired style, optional panorama cover and optional auto accent derived from cover. Both are user preferences, not forced behavior.
+
+**Action row**
+
+- Add/remove from Library.
+- Start reading / Continue / Read next.
+- Track / manage progress.
+- Open source details if the series is source-provided.
+- Download/select issues where provider supports it.
+- Overflow: edit metadata, merge duplicate series records, change cover, share link, add to list, hide, report source issue.
+
+**Metadata sections**
+
+- Description/synopsis with expand/collapse.
+- Publisher, imprint, format/type, publication dates, volume/run identifiers.
+- Creators with roles; tapping a creator opens creator screen/search.
+- Characters, teams, genres/tags.
+- Related series and reading arcs.
+- External IDs and metadata provenance in an optional info sheet.
+
+**Progress summary**
+
+- Total known issues; read, in-progress, unread and missing-file counts.
+- Series-level personal status.
+- Current/next unread issue.
+- Progress bar.
+- Last-read date and personal score.
+
+**Issue list**
+
+- Default chronological order with correct issue sort semantics (not simple lexicographic string sort).
+- Show issue number, title, cover/thumbnail, release date, variant label, local/download state, reading state, page progress and ownership state as compact secondary data.
+- Filters: unread, read, in progress, owned, downloaded, variants, annuals/specials, available in sources.
+- Sort: chronological, publication date, release date, number, title, custom.
+- Group by volume, arc, annuals/specials or edition when applicable.
+- Tap issue row: issue detail or open directly based on user preference.
+- Long-press: issue selection and bulk actions.
+
+### 10.5 Issue detail screen
+
+Must distinguish one issue from a whole series and from a collected edition.
+
+Show:
+- Main cover and available variant covers where data exists.
+- Series/run title and canonical issue number.
+- Variant description/edition label.
+- Cover date and store/release date as separate fields.
+- Publisher/imprint and format.
+- Credits with roles.
+- Summary/solicit text.
+- Characters/teams/story arc.
+- Local files and connected source availability.
+- Reading status, page progress, reread count, rating, notes and ownership state.
+- Read, Continue, Download/Import, Mark Read, Add to List actions.
+- Previous/next issue.
+
+Never assume `Issue #1` uniquely identifies an item. Use series-run ID plus issue/variant identifiers and provider IDs. For reprints, variants and editions, keep separate records or edition relationships as appropriate.
+
+### 10.6 Updates screen
+
+Updates is the user's work queue for followed series:
+
+- Newly discovered issues from sources/providers.
+- Recently added local files matched to series.
+- Issues with metadata changes where useful.
+- Group by series/date/source.
+- Filter by publisher, source, category, downloaded, unread.
+- Mark reviewed, add to library, download, open issue/series.
+- Pull-to-refresh with source-by-source progress and failure states.
+- Update frequency per source/series; rate limit requests and avoid aggressive polling.
+- Display last checked time and the source that reported the update.
+
+Do not confuse an update check with reading activity. History is reading activity; Updates is availability/new-content activity.
+
+### 10.7 History screen
+
+- Recently opened/read issues with issue and series context.
+- Last page/spread and progress.
+- Last read timestamp and reading session duration where available.
+- Continue reading action.
+- Search/filter by series, publisher, read date and completed/in-progress.
+- Clear history with confirmation; clearing history must not silently reset issue progress unless the user explicitly chooses it.
+- Reread history should support multiple read sessions for one issue.
+
+### 10.8 Browse destination
+
+Sub-destinations/tabs:
+
+1. Discover
+2. Sources
+3. Feed
+4. Extensions / Repositories
+
+On phones, use horizontally scrollable tabs or nested navigation with an obvious active state; on wide screens, use a side rail or secondary pane.
+
+**Discover**
+- Global catalog search.
+- Browse publishers and imprints.
+- Browse creators and roles.
+- Browse characters and teams.
+- Browse story arcs/events and reading orders.
+- Browse recently added/recommended metadata only when a provider supports it.
+- Filter by publisher, date, status, genre and format.
+- Clearly label metadata provider and freshness; metadata may be incomplete.
+
+**Sources**
+- Source list with icon/name/language/repository/source version and enabled/pinned state.
+- Pin/reorder sources.
+- Filter by language, source name, category and enabled/disabled.
+- Source details/settings and login state.
+- Source-specific browse screen with Popular, Latest, Search and source-defined filters. Only show tabs the source actually supports.
+- Search results use source name, source icon, metadata and result state.
+- Global search fans out to enabled sources with bounded concurrency, cancellation and per-source error reporting.
+- Source-specific saved searches can be placed in Feed.
+
+**Feed (Komikku-inspired)**
+- User-created saved searches across one or more sources.
+- Optional source latest/popular feeds.
+- Reorder feeds, enable/disable, refresh individual/all feeds.
+- Show result rows with source identity and comic cards.
+- Long-press feed/result to edit/remove/add-to-library.
+- Backup/restore feed configuration.
+- Feed refresh should not block navigation; show a progress banner.
+
+**Extensions / Repositories**
+- Tabs/filters: Installed, Available, Updates, Repositories.
+- Add repository by raw index URL or recognized `mihon://add-repo?url=...`/`tachiyomi://add-repo?url=...` URL form.
+- Show repository URL, display name, signing key fingerprint, last check, count and trust status.
+- New repository requires explicit trust confirmation of signing identity; never auto-trust all repositories.
+- List extension package, version, API/extension-library version, language, content warning and source list.
+- Install/update/uninstall/disable extension with progress and error reason.
+- Separate unsupported API, signature mismatch, untrusted, incompatible, malformed, install failure and load failure states.
+- Allow repository remove/disable without deleting locally owned comics or tracking data.
+
+### 10.9 Downloads screen
+
+- Queue, Active, Completed, Failed tabs.
+- Per-issue and per-series batch progress.
+- Pause/resume/cancel/retry.
+- Destination and available storage indicator.
+- Concurrency per source/host, with sensible defaults (e.g. 2 active downloads per host, configurable).
+- Download only on Wi-Fi / charging preferences.
+- User agent, referer and required source headers supplied by provider adapter; never hard-code site credentials.
+- Retry with backoff for transient network errors; do not retry permanent 401/403/404 indefinitely.
+- File checksum/size verification when source provides it.
+- On completion, register file and match issue; do not duplicate records if already imported.
+- Background downloads on Android require explicit foreground notification behavior for long-running tasks. WorkManager is for deferrable work, not a guarantee of exact scheduling.
+
+### 10.10 Reading lists and events
+
+Support two distinct list types:
+
+- **Reading list:** ordered list of issues chosen by a provider or the user. Supports custom order and progress.
+- **Story arc/event:** metadata entity describing a crossover/storyline with related issues, roles and order.
+
+A list item should store a role such as `prologue`, `main`, `tie_in`, `epilogue`, `optional`, `one_shot`, `annual`, or `unknown`; use provider values where available and map unknown values safely.
+
+User actions:
+- Follow/save event.
+- Add whole list to personal library.
+- Add selected issues only.
+- Reorder custom list.
+- Read from beginning / first unread.
+- Hide optional tie-ins or show all.
+- Mark issue read without leaving event screen.
+- Display overall completion and next unread issue.
+
+### 10.11 Stats/profile screen
+
+Personal statistics:
+- Issues completed this week/month/year/all time.
+- Series started/completed/on hold/dropped.
+- Rereads and reread count.
+- Estimated reading time only if measured; do not invent it from page counts.
+- Favorite publishers/imprints.
+- Most-read writers/artists/creators by issue credits.
+- Ratings distribution and top-rated issues/series.
+- Events/reading lists completed.
+- Physical/digital issue ownership counts where tracked.
+- Year-in-review summary as a later feature.
+
+Profile is private by default. Public sharing/community profiles are out of scope for MVP and require a separate privacy design.
+
+### 10.12 More screen
+
+Use a clean Mihon-style list of sections:
+- Downloads
+- Reading lists
+- Statistics
+- Sources/extension settings shortcut
+- Appearance
+- Reader settings
+- Library settings
+- Tracking and integrations
+- Backup and restore
+- Cloud synchronization/account
+- Data and storage
+- Notifications/update schedule
+- About, licenses, changelog and diagnostics
+
+### 10.13 Settings pages
+
+**Appearance**
+- Follow system / Light / Dark / AMOLED.
+- Accent/palette selector (multiple curated palettes).
+- Optional cover-derived accent for detail/reader pages.
+- Optional cover backdrop/panorama header.
+- Bottom navigation label visibility.
+- Animation reduction toggle.
+- Dynamic type/text size support.
+
+**Library**
+- Default display mode.
+- Column count auto/manual by orientation.
+- Default category and category tab visibility.
+- Badge visibility.
+- Continue-reading action placement.
+- Sort defaults per category.
+- Search/filter behavior.
+
+**Reader**
+- Default reading mode: Page, Double-page spread, Continuous vertical.
+- Default reading direction: Left-to-right (Western comics), Right-to-left, or per-series.
+- Spread pairing and first-page offset.
+- Split wide pages / rotate wide pages.
+- Scale: Fit screen, Fit width, Fit height, Original, Smart fit.
+- Zoom/pan and double-tap zoom.
+- Background: Black, dark gray, gray, white, automatic.
+- Crop borders/margins.
+- Page turn animation.
+- Tap zones and inverted tap zones.
+- Volume-key navigation (optional, disabled by default).
+- Page slider/thumbnail preview.
+- Keep screen on.
+- Fullscreen/edge-to-edge/cutout policy.
+- Auto-scroll optional.
+- Page preload and cache settings with safe bounds.
+- Reader brightness/color filters/grayscale/inverted colors.
+- Remember mode/fit/scale per series.
+
+**Sources**
+- Manage repositories.
+- Installed/available extension behavior.
+- Content warning display and filter preferences.
+- Default language filters.
+- Source timeout and concurrency.
+- Source cache expiry.
+- Per-source user agent, settings and authentication.
+- Disable source without deleting source metadata.
+
+**Backup/data**
+- Manual backup/export.
+- Restore/import with conflict preview.
+- Automatic backup schedule.
+- Cloud sync enable/disable and last sync.
+- Cache clear actions separated from library deletion.
+- Storage report.
+- Export personal reading data as JSON/CSV where practical.
+
+---
+
+## 11. Visual design system
+
+The application should be recognizable to Mihon/Komikku users while having its own comic identity.
+
+### 11.1 General style
+
+- Material 3 foundation with dark-first quality; do not force permanent dark mode.
+- Low-chrome surfaces, restrained dividers, compact toolbar actions and artwork-led cards.
+- Avoid excessive rounded cards around every control. Use grouped surfaces/sheets where information is related.
+- Keep dense browsing information legible; use captions/secondary labels instead of oversized titles.
+- Use consistent icon language (Material Symbols or another single icon family). Do not mix arbitrary icon packs.
+- Use comic cover artwork as the primary visual anchor, not decorative background gradients everywhere.
+
+### 11.2 Suggested layout tokens
+
+All values are logical pixels/dp and should be tokens rather than scattered literals:
+
+```text
+space-1 = 4
+space-2 = 8
+space-3 = 12
+space-4 = 16
+space-5 = 20
+space-6 = 24
+space-8 = 32
+space-10 = 40
+space-12 = 48
+
+compact-app-bar-height = 56
+bottom-navigation-height = 80 (respect safe area)
+minimum-touch-target = 48
+cover-aspect-ratio = 2 / 3
+small-cover-radius = 6–8
+content-horizontal-padding = 12–16
+max-reading-content-width = 1000–1200 (adapt to actual layout)
+```
+
+These are starting tokens, not permission to hard-code dimensions without considering device size or system insets.
+
+### 11.3 Library grid behavior
+
+Suggested automatic column policy (user override available):
+
+- Width < 360: 2 columns.
+- Width 360–599: 3 columns by default; allow 2–4.
+- Width 600–839: 4–5 columns.
+- Width >= 840: 5–7 columns, depending on max card width.
+
+Use `SliverGridDelegateWithFixedCrossAxisCount` equivalent/adaptive delegate and `LayoutBuilder`. Determine actual columns from available width and preferred cover width; avoid fixed phone assumptions. Use lazy slivers and stable keys.
+
+### 11.4 Typography
+
+- Use Material 3 typography scale.
+- App-bar title: titleLarge/titleMedium depending density.
+- Cover title: labelMedium or titleSmall with contrast overlay.
+- Secondary publisher/date: bodySmall/labelSmall.
+- Progress and issue counts must use tabular figures if possible.
+- Respect system font scaling and accessibility settings.
+
+### 11.5 Motion
+
+- Short UI transitions: roughly 150–220 ms.
+- Reader page transitions independently configurable (none, slide, fade, subtle page turn).
+- Do not animate expensive full-resolution page image transforms without profiling.
+- Provide reduced motion preference and avoid parallax effects that cause nausea.
+
+### 11.6 Accessibility
+
+- Minimum 48x48 touch target for primary controls.
+- Semantic descriptions for covers: series, issue and state.
+- Don't communicate read/unread only by color.
+- Ensure text contrast for cover overlays.
+- Keyboard support for desktop/tablet physical keyboard if later enabled.
+- TalkBack labels for reader controls, progress slider and page navigation.
+
+---
+
+# Part IV — Reader, files, sources and domain behavior
+
+## 12. Reader engine: formats, import and page delivery
+
+### 12.1 Supported formats and platform plan
+
+The reader must use a common page-document abstraction. UI code must not know whether a page comes from ZIP, RAR, PDF, a folder, an HTTP endpoint or an OPDS acquisition link.
+
+| Format | Reader strategy | Release priority | Notes |
+|---|---|---:|---|
+| CBZ | ZIP archive page provider | P0 | First fully supported format |
+| ZIP image archive | Same provider as CBZ | P0 | Do not require `.cbz` extension |
+| Image folder | Directory page provider | P0 | Local folder permission must persist |
+| PDF | PDF renderer adapter | P1 | Preserve page index and progress |
+| CBR | RAR archive provider | P1 | Validate RAR4/RAR5, passwords, split archives |
+| CB7 / 7z | 7-Zip archive provider | P2 | Validate native/library license and memory use |
+| Image-based EPUB | EPUB package adapter | P2 | Not a reflowable text-book reader requirement |
+| Remote image pages | HTTP page provider | P1 | Source supplies URLs and per-request headers |
+| Remote downloadable archive | Download-then-archive provider | P1 | Resume/cancel/verify download |
+
+The app should be Android-first. Other Flutter platforms may follow, but archive and extension APIs must define capabilities rather than falsely promise identical support everywhere. Maintain a capability matrix for Android, iOS, Windows, macOS, Linux and web. Web is not a P0 target: large local archives, native APK extensions and browser persistence have materially different constraints.
+
+### 12.2 Page document contract
+
+Define a `ComicDocument` abstraction with at least:
+
+- `documentId`, `sourceKind`, `displayName`, `pageCount` (may be unknown until enumeration completes), `format`, `metadata`, `capabilities`.
+- `getPageDescriptor(index)` returning a stable page ID, page number, dimensions when known, image type, double-page marker and optional ComicInfo page role.
+- `loadPage(index, targetDecodeSize)` returning a decoded image handle or a cache key/byte source; use explicit disposal/release semantics if native resources exist.
+- `loadThumbnail(index, size)` at low resolution.
+- `getPageBytes(index)` only when necessary for save/share/export; don't force every page into memory.
+- `close()` to release archive handles, file streams and native renderer resources.
+
+The reader screen must depend on `ComicDocumentRepository` / `ReaderSessionController`, never on a concrete CBZ or PDF implementation.
+
+### 12.3 CBZ/ZIP import pipeline
+
+Implement the following pipeline, with each stage independently testable:
+
+1. Receive a picked file or directory URI. On Android use the Storage Access Framework and persist read access where available; do not assume every provider returns a stable absolute file path.
+2. Inspect extension and file signature. Extension alone is not sufficient to determine format.
+3. Validate file length and archive central directory before reading entries.
+4. Reject path traversal (`../`, absolute paths, drive-letter paths), symbolic links, invalid names and unexpected nested extraction paths.
+5. Ignore `__MACOSX/`, `.DS_Store`, `Thumbs.db`, hidden OS metadata, nested folders that contain no page images, and unrelated text files—except ComicInfo metadata.
+6. Read ComicInfo.xml safely with external entities/DTD disabled and a bounded input size.
+7. Select pages using ComicInfo page order if valid. Otherwise use deterministic natural numeric sorting (`1, 2, 10`, not lexical `1, 10, 2`) with case-insensitive tie-breaks.
+8. Identify supported raster formats by bytes/MIME, not just suffix. P0: JPEG, PNG, WebP, GIF first frame and BMP if decoder support is proven. TIFF/AVIF can be later or capability-gated.
+9. Build a page index containing entry path, compressed size, uncompressed size, CRC, dimensions if cheaply available, ComicInfo page role and a stable page key.
+10. Produce a cover thumbnail and metadata preview, then ask the user to confirm a detected series/issue match when confidence is low.
+11. Save the import record and source URI grant; never move or rename the user's file during import unless they explicitly request file organization.
+12. On first open, load only the current page and adjacent preload pages. Do not extract the entire archive to disk by default.
+
+Use Dart `archive` for ZIP/CBZ only after confirming its v4 API and streaming/lazy behavior. The package documents ZIP, TAR, compression codecs and lazy/file stream modes; it does not claim RAR support. See https://pub.dev/packages/archive. A stream-oriented archive index is preferred over decoding an entire 500 MB archive into one byte array.
+
+For CBR/RAR, evaluate `rar` package and at least one native alternative. The current `rar` package page documents RAR4/RAR5, encrypted archives and platform-specific native implementations, but this is a candidate, not a guaranteed dependency. Verify current maintenance, license, ABI support, native build compatibility, archive edge cases and device memory before adopting it: https://pub.dev/packages/rar. The app must report an unsupported/corrupt/password-protected archive accurately instead of crashing.
+
+### 12.4 ComicInfo.xml
+
+ComicInfo.xml is an important interoperability format and should be parsed during local import. It is widely used by comic libraries and local archive managers. It describes series/title/issue metadata and per-page attributes. Use the current upstream schema/documentation at https://github.com/anansi-project/comicinfo as the source of truth; do not invent a private incompatible XML schema.
+
+Map, where present:
+
+- Series, Number, Volume, Title, AlternateSeries, AlternateNumber, AlternateCount.
+- Summary, Notes, Year, Month, Day, Publisher, Imprint, Genre, Web, LanguageISO.
+- Writer, Penciller, Inker, Colorist, Letterer, CoverArtist, Editor, Translator, Characters, Teams, Locations, StoryArc, SeriesGroup.
+- AgeRating, Manga / reading direction, BlackAndWhite, Tags, ScanInformation.
+- Page entries: Image index, Type, DoublePage, ImageSize, ImageWidth, ImageHeight, ImageResolution, ImageHash, Bookmark.
+
+Rules:
+- Parse unknown tags without failing the whole import; preserve them in an optional raw metadata field for forward compatibility.
+- The ComicInfo page `Image` index should be validated against archive entry ordering; map carefully, do not blindly assume filenames are already sorted.
+- Use `Type=FrontCover` (or the first usable image if absent) as preferred cover. Keep back cover, advertisement, story, deleted and other page types as metadata; do not hide story pages based on a role typo.
+- Respect right-to-left/manga indication as a per-file hint, but Western-comic default remains LTR.
+- If XML has invalid values, retain valid fields, report a metadata warning and never reject an otherwise readable comic.
+- Do not automatically overwrite metadata a user has manually corrected. Track provenance and offer “refresh from file” / “use file metadata” actions.
+- Exporting edited ComicInfo.xml is a future feature; never alter original archive bytes in-place. Create a new archive copy only after explicit user request.
+
+### 12.5 Archive and media safety
+
+Treat all archive files as untrusted input. Required defenses:
+
+- Zip Slip/path traversal prevention.
+- Maximum archive index entries, filename length and XML size.
+- Maximum declared expanded size and per-entry expanded size; detect implausible compression ratios.
+- Validate image dimensions before decode; enforce pixel-count and decoded-memory budgets.
+- Decode on worker/isolate/native thread, not the UI isolate.
+- Cancellation and progress for scanning/importing; no unbounded futures for thousands of files.
+- No automatic execution of embedded files or scripts.
+- Never trust a page filename's extension as proof of image type.
+- Keep temporary extraction/cache paths app-private and clean them on failure/cancel.
+- Do not allow a malformed archive to block the rest of a multi-file import batch.
+
+### 12.6 Image caching and memory strategy
+
+Use separate caches:
+
+1. **Cover cache:** persistent thumbnails for library/catalogue cards.
+2. **Page thumbnail cache:** small page previews for seekbar, page picker and page grid.
+3. **Decoded page cache:** bounded in-memory LRU for current and neighboring pages.
+4. **Raw page cache:** optional disk cache for remote pages; size-limited and clearable.
+Rules:
+- Decode to physical display resolution multiplied by device pixel ratio, with a safe upper cap; never decode a 6000×9000 scan to full size for a 400-pixel thumbnail.
+- Preload the next 1–2 pages and previous 1 page by default; make this configurable only after profiling.
+- Release evicted decoded images and PDF page handles.
+- Avoid keeping the entire series' page data in Riverpod state.
+- Do not store base64 image strings in SQLite.
+- Cache remote pages with validators (ETag/Last-Modified) where available, but treat source content as mutable and apply sensible TTLs.
+- Provide “clear cache” and “cache size” settings.
+- Background thumbnail generation must be resumable and throttled.
+
+### 12.7 Import and matching UX
+
+A user may import one comic, many files, or an entire directory. The workflow:
+
+- Pick files/folder.
+- Show scan progress and discovered archive count.
+- Group files by probable series using ComicInfo.xml first, filename second.
+- Display suspicious duplicates and possible variants separately.
+- Match each group to internal catalogue series/issues using title, publisher, issue number, volume/run year, barcode/ISBN, and metadata IDs.
+- Show match confidence and alternatives; user confirms ambiguous matches.
+- Allow “Keep as local unlinked comic” so an import never depends on online metadata availability.
+- Detect duplicates by source URI + size/mtime, then stronger file hash when needed. Hash large archives in streaming mode and allow user to skip expensive hash on import.
+- Keep local comic entries available when metadata APIs or sources are offline.
+
+## 13. Reading experience and reader controls
+
+### 13.1 Default reader behavior
+
+- Dedicated full-screen immersive reader; system bars hidden according to safe-area/device behavior.
+- Default page order: left-to-right for Western comics.
+- Reader controls auto-hide after a configurable inactivity period and reappear on tap.
+- Center tap toggles controls; left/right zones navigate page according to reading direction; long-press actions are configurable.
+- Back returns to previous screen and persists progress before disposing the document.
+- Show unobtrusive page indicator (`12 / 24`) and optional slim scrubber.
+- Next/previous issue navigation should respect the user's selected series order or active reading list, not simply file alphabetic name.
+
+### 13.2 Page layout modes
+
+P0:
+- Single page / paged mode.
+- Continuous vertical mode.
+- Fit screen, fit width, fit height, original size / smart fit.
+- Landscape two-page spread mode.
+- LTR/RTL direction setting.
+
+P1:
+- Automatic spread detection from actual image dimensions and ComicInfo `DoublePage` hints.
+- Split double-page spreads into two pages; support both split direction and first/second half ordering.
+- Crop margins, manual trim and optional auto-trim with preview.
+- Rotation (0/90/180/270) per page or session.
+- Per-series reader overrides.
+- Adjacent issue transitions and quick chapter/issue selector.
+
+P2:
+- Guided panel view / smart panel detection.
+- Magnifier.
+- Advanced color filters (brightness, contrast, gamma, saturation, grayscale, invert) and reading filters.
+- Upscaling/shader filters only after native performance tests.
+
+### 13.3 Double-page logic
+
+Do not blindly pair pages `(0,1), (2,3)` in every situation. The algorithm should account for:
+- First page cover is usually shown alone, then pair pages 2–3, 4–5, etc. depending on selected convention.
+- A page marked DoublePage may need to stand alone or be split into two logical display panels.
+- A physically wide image should be treated as a spread based on aspect-ratio threshold and user override.
+- Landscape pages may not be intended as spreads; expose a policy (Never / Always / Wide pages / ComicInfo only).
+- Preserve stable original page index so bookmarks and reading progress remain valid after changing layout mode.
+- RTL changes visual arrangement and navigation order, not underlying archive page index.
+- Manual odd/even pairing override must be available if auto pairing is wrong.
+
+### 13.4 Navigation and gestures
+
+- Horizontal swipe/page turn, vertical scroll in continuous mode.
+- Configurable tap zones: left/right, edge thirds, L-shaped or simple.
+- Pinch-to-zoom and double-tap to zoom/reset.
+- Pan while zoomed; when at image edge, gesture handoff must not accidentally change page.
+- Scrubber slider with current/total page; drag preview thumbnail where available.
+- Page picker grid with page numbers and bookmarks.
+- Keyboard arrows, PageUp/PageDown, Space and Escape on desktop/tablet.
+- Optional volume-button navigation on Android, off by default or clearly configurable.
+- Optional auto-scroll with speed control; not a P0 requirement.
+- Haptic feedback only for deliberate actions, with setting to disable.
+
+### 13.5 Reader overlays and quick actions
+
+Top bar:
+- Back.
+- Series / issue title (truncate gracefully).
+- Bookmark page toggle.
+- More actions: open source page when applicable, save/share current page, issue details.
+
+Bottom bar:
+- Page progress slider and page count.
+- Previous/next issue controls when available.
+- Reading mode, orientation and reader settings shortcuts.
+
+Page context actions:
+- Bookmark / remove bookmark.
+- Copy/save page image (only if the user has access to the source content and platform permits it).
+- Share page as image only on explicit user action; do not share hidden files or credentials.
+- Add personal note (P1).
+
+### 13.6 Reading progress rules
+
+Store both:
+- `currentPageIndex` (zero-based internally).
+- `progressFraction` / last position (optional for continuous scroll).
+- `isRead`/issue status and timestamps separately.
+
+Progress update:
+- Debounce page position writes (e.g. 300–800 ms) and flush on app pause, route exit and document close.
+- Do not mark the issue Read merely because it was opened.
+- Default auto-complete only after the user reaches the final page or crosses a configurable completion threshold; provide explicit “Mark as read” and “Mark unread”.
+- When the user marks an issue read manually, store an event and set completion timestamp; a stale device's old page position must not revert completion.
+- Rereading an already-read issue should create a new read session without removing its completed state unless the user explicitly resets it.
+- “Skip already read” / “skip unavailable” is configurable and must not skip accidentally after a sync conflict.
+
+### 13.7 Reader quality acceptance criteria
+
+- Page navigation must never cause a blank screen while a valid cached/adjacent page is available.
+- The first visible page should display before the full archive thumbnail scan finishes when the index permits this.
+- Scanning and rendering must not freeze Flutter UI isolate.
+- Reader progress survives app force-close after the latest durable write window.
+- Landscape spread, cover-first mode, RTL, split-spread and fit modes have golden/integration tests.
+- Test corrupt archive, missing page, encrypted archive, huge image, invalid image extension, source timeout and network disconnect.
+
+## 14. Comic source system: Mihon-inspired but cross-platform-aware
+
+### 14.1 What Mihon actually does
+
+Do not describe Mihon extensions as simple endpoint JSON files. The inspected Mihon code establishes the following facts:
+
+- `source-api` defines a `Source` interface with unique source ID/name/language, popular/latest/search operations, metadata/chapter update operations and page-list acquisition. `SourceFactory` allows one extension class to create multiple sources.
+- Extension packages are Android APKs. `ExtensionLoader` inspects package metadata and the `tachiyomi.extension` required feature, extension library version, source-class metadata and factory metadata.
+- Extension implementations are loaded into the app process with a class loader.
+- Extension packages must be signed; signatures are compared with trusted extension-store signing keys. If an installed extension's signature is not trusted, Mihon can show an explicit trust flow.
+- Mihon may install shared APK packages or privately store extension APKs in the app data directory. It manages available/installed/not-loaded states, update and uninstall flows.
+- Loaded extension sources are registered with `AndroidSourceManager`, which exposes them as a changing source list. Stub-source records keep stable source identity when an extension disappears.
+- The extension manager isolates failures per extension so a malformed plugin does not stop all others from loading.
+- Extension API/library version compatibility is checked before source classes are used.
+
+Reference code:
+- https://github.com/mihonapp/mihon/tree/main/source-api/src/main/kotlin/eu/kanade/tachiyomi/source
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/extension/ExtensionManager.kt
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/extension/util/ExtensionLoader.kt
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/extension/util/ExtensionInstaller.kt
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/source/AndroidSourceManager.kt
+
+Important security fact: a loaded extension runs in the host app's process and has access to privileges exposed to it. Signature verification authenticates who signed a package; it does not prove the code is benign. Do not claim APK extensions are sandboxed. Mihon's extension trust warning is an explicit product decision.
+
+### 14.2 Source categories
+
+Support these provider types behind one `ComicSource` domain interface:
+
+1. **LocalSource** — files/folders selected by the user; always built in and available offline.
+2. **OPDSSource** — OPDS 1.2 feed first; OPDS 2.0 and optional OPDS-PS capabilities later.
+3. **DeclarativeHttpSource** — JSON manifest describes search/list/details/issue/content endpoints, headers, pagination, field mappings and auth flows. No arbitrary Dart bytecode.
+4. **NativeAndroidExtensionSource** — Android-only APK extension runtime compatible with our published source ABI; optional compatibility adapter for Mihon-like source packages if technically/legal feasible.
+5. **RemoteLibrarySource** — user-configured Komga/Kavita or other OPDS/API server.
+6. **MetadataProvider** — catalogue APIs (GCD, Metron, Open Library). This is not necessarily a content provider.
+
+Metadata providers and content providers are separate. A metadata source can describe an issue without having access to comic pages; a content source can provide a page/archive without trustworthy issue metadata.
+
+### 14.3 Source capability contract
+
+Each source advertises capabilities rather than having UI infer capabilities from source type:
+
+- Search series.
+- Popular/trending series.
+- Latest additions/issues.
+- Browse categories/genres/publishers.
+- Fetch series details.
+- Fetch issue list.
+- Fetch issue metadata.
+- Acquire/download archive.
+- Provide per-page HTTP URLs.
+- Resolve shared/direct URL.
+- Authentication required.
+- Source settings.
+- Pagination style.
+- Supports external cover URL.
+- Supports issue update/release checks.
+- Supports offline caching.
+
+Suggested domain DTOs:
+
+```dart
+class SourceDescriptor {
+  final String id;                 // Stable, namespaced ID
+  final String name;
+  final String version;
+  final String languageTag;        // BCP 47, e.g. en, en-US, mul, und
+  final Uri? baseUri;
+  final Set<SourceCapability> capabilities;
+  final SourceTrustLevel trustLevel;
+  final String? repositoryId;
+}
+
+class SourceSeriesResult {
+  final String sourceId;
+  final String sourceSeriesId;
+  final String title;
+  final Uri? coverUri;
+  final String? description;
+  final String? publisher;
+  final String? yearRange;
+  final Map<String, Object?> attributes;
+}
+
+class SourceIssueResult {
+  final String sourceId;
+  final String sourceIssueId;
+  final String? seriesSourceId;
+  final String issueNumber;        // Preserve source's exact display value
+  final String? title;
+  final DateTime? coverDate;
+  final Uri? acquisitionUri;
+  final Map<String, Object?> attributes;
+}
+
+abstract interface class ComicSource {
+  SourceDescriptor get descriptor;
+  Future<SourcePage<SourceSeriesResult>> searchSeries(SourceQuery query);
+  Future<SourceSeriesResult> getSeries(String sourceSeriesId);
+  Future<SourcePage<SourceIssueResult>> getIssues(String sourceSeriesId, SourcePageRequest page);
+  Future<SourceContentDescriptor> getIssueContent(String sourceIssueId);
+  Future<SourceResolvedResource> resolve(Uri uri);
+  Future<void> dispose();
+}
+```
+
+The types above are illustrative contract shapes; refine them into immutable generated models and typed result/error classes before implementation. Do not let UI depend on raw `Map<String, dynamic>` payloads.
+
+### 14.4 Android APK extension model
+
+The user explicitly wants a Mihon-like third-party repository/source ecosystem. Do not design that away. The recommended implementation is Android-first native APK extensions connected to Flutter through a stable bridge.
+
+Architecture:
+
+```text
+Flutter UI / Riverpod
+       │ Pigeon or MethodChannel + EventChannel
+       ▼
+Native Android SourceBridge (Kotlin)
+       │
+       ├── ExtensionRepositoryManager
+       ├── ExtensionIndexParser
+       ├── APKDownloader / Installer
+       ├── SignatureVerifier / TrustStore
+       ├── ExtensionApiVersionValidator
+       ├── ExtensionRuntime / ClassLoader
+       ├── SourceRegistry
+       └── NativeSourceAdapter
+                │
+                ▼
+        ComicSource API (Kotlin)
+```
+
+Source APK contract should include:
+- Stable package name and source ID(s).
+- Extension name, version, API/library version, language tags, content-warning declaration.
+- APK URL and SHA-256 hash in repository index; source APK signature must match repository signing key.
+- Source implementation class or factory class metadata.
+- Capability declaration and settings schema.
+- Optional content/license metadata URL and provider home URL.
+
+Trust/install requirements:
+- Source repositories are explicitly added by the user (or shipped only after clear consent and review).
+- Verify index integrity, APK signature and checksum before install/load.
+- Display repository identity, signer fingerprint, extension developer, version, permissions/capabilities and content warning.
+- Never silently trust an unknown signer. Provide an explicit fingerprint confirmation, revoke trust and uninstall controls.
+- Preserve a quarantine/NotLoaded state with an understandable failure reason.
+- Update only from a repository key that matches the installed signer; prevent downgrade unless a deliberate rollback is chosen.
+- Install/update work must be cancellable and show progress.
+- Run extension loading away from UI thread, serialize install operations and isolate load failures.
+- Treat extension code as fully trusted code with host-process privileges; show a warning and offer “disable all third-party sources”.
+- Never claim that package signing or static metadata makes a source sandbox safe.
+- Do not ship undocumented third-party code without examining its license and source.
+
+Android source compatibility:
+- Prefer our own `ComicSource` API for a clean comic-specific extension contract.
+- Consider a compatibility adapter for the Mihon/Tachiyomi `Source` API only if the dependency/API license, package expectations and method semantics are reviewed. Manga `Chapter` abstractions should not be forced into Western comic issue models without an explicit adapter.
+- Do not claim Mihon extensions will work automatically. Compatibility must be a separately tested optional mode.
+- A single extension can expose multiple publisher/source endpoints, so support a factory that returns a list of sources.
+
+### 14.5 Portable source manifests
+
+For OPDS and simple HTTP integrations, define a versioned declarative JSON manifest. It is not executable code. It may declare:
+- Manifest schema version.
+- Source ID, name, description, icon, base URL, language, homepage.
+- Capabilities.
+- Endpoint templates and HTTP methods.
+- Query/path/body parameter mappings.
+- Response JSONPath/field mappings with bounded transformations (not arbitrary eval).
+- Pagination model (page, offset, cursor, next-link).
+- Auth configuration (none, API token, basic only if safe/necessary, OAuth2 PKCE when supported).
+- Rate limits, caching TTL and max page size.
+- Allowed domains and redirect policy.
+- Request headers that are static or sourced from the source's own auth store.
+- Content resolution type (archive URL, page list, OPDS acquisition link).
+
+Restrictions:
+- Never expose app secrets or Supabase admin keys to a source.
+- Do not support arbitrary JS or Dart evaluation in the initial manifest format.
+- A source may only request domains listed in its manifest and explicitly confirmed by the user.
+- HTTPS is required unless user manually configures a trusted local server (e.g. LAN Komga); show an insecure-connection warning.
+- Reject local/private IP targets for remote repository manifests by default to mitigate SSRF; allow locally configured OPDS/Komga endpoints only in a separate user-approved local-server mode.
+- Bound response body size, recursion, pagination, timeout, redirects and request count.
+- Normalize errors: rate limited, authentication required, unavailable, content removed, unsupported format, invalid manifest, no results.
+
+Example manifest (illustrative; exact schema must be formalized and validated with JSON Schema before implementation):
+
+```json
+{
+  "schemaVersion": "1.0",
+  "id": "org.example.public-domain",
+  "name": "Example Public Domain Comics",
+  "version": "1.0.0",
+  "language": "en",
+  "baseUrl": "https://catalog.example.org",
+  "capabilities": ["search", "series", "issues", "acquireArchive"],
+  "search": {
+    "method": "GET",
+    "path": "/api/search",
+    "query": {"q": "${query}", "page": "${page}"},
+    "response": {
+      "items": "$.results[*]",
+      "id": "$.id",
+      "title": "$.title",
+      "cover": "$.cover_url"
+    }
+  }
+}
+```
+
+### 14.6 Source repository UX and lifecycle
+
+The source area should expose:
+- Repositories list (enabled, disabled, error, last updated).
+- Add repository URL (validate and preview first).
+- Repository detail with name, URL, maintainer, last update, signer fingerprint where applicable and available sources.
+- Search/filter sources by name, publisher, language, content type and repository.
+- Installed/enabled/disabled/available/update-required states.
+- Source details, changelog, trust warning, content warnings, permissions/capabilities and settings.
+- Check updates now, auto-update preference, disable, uninstall, clear source cache and report failure (local diagnostics only).
+- “Open in browser” for source website where provider supplies a canonical URL.
+
+Source settings must be scoped per source and stored separately from library data. Removing a source must not remove user library records or reading history. Keep orphaned source IDs so existing entries can still be resolved from local metadata/files.
+
+### 14.7 Source behavior and quality
+
+- Search must support debounce, cancellation, pagination, empty/error states and global source search with bounded concurrency.
+- Per-source requests have a configurable timeout and rate limit; do not query 50 sites simultaneously by default.
+- Source failures are isolated; cached local content/library is unaffected.
+- Each provider returns stable source identifiers; don't rely on title as a unique key.
+- Store canonical URLs, provider IDs and content acquisition URLs as provenance. Acquisition URLs may expire; refresh them when needed.
+- Support referer/auth headers only when source adapter declares and uses them. Keep cookies isolated per source; never share across unrelated domains.
+- Never bypass DRM, subscription authentication, paywalls, CAPTCHAs or access controls. A source must provide content access it is authorized to offer or the user must supply the file themselves.
+- Don't hard-code GetComics as an official provider. It is a reference for publisher-oriented browsing and third-party download workflow. No stable public API/integration permission was established in this research; source inclusion requires separate terms/permission review. Keep the source framework independent so a user-configured/community adapter can be maintained outside core if appropriate.
+
+### 14.8 Proposed source repository index
+
+This app needs a published repository format. It is intentionally similar in purpose to Mihon's extension index, but it is a new schema and must not be advertised as binary-compatible with Mihon. Publish a JSON Schema and validator alongside the app. The exact field set can evolve before the first repository release, but once v1 ships it must be versioned.
+
+Illustrative proposed index:
+
+```json
+{
+  "schemaVersion": "1.0",
+  "repository": {
+    "id": "org.example.comic-sources",
+    "name": "Example Community Sources",
+    "homepage": "https://example.org",
+    "maintainer": "Example Maintainers",
+    "updatedAt": "2026-12-12T00:00:00Z",
+    "signing": {
+      "algorithm": "sha256-certificate-fingerprint",
+      "fingerprint": "REPLACE_WITH_REAL_FINGERPRINT"
+    }
+  },
+  "sources": [
+    {
+      "id": "org.example.publisher-source",
+      "name": "Example Publisher Source",
+      "description": "A source adapter maintained by the repository owner.",
+      "package": "org.example.extension.publisher",
+      "versionName": "1.0.0",
+      "versionCode": 100,
+      "sourceApiVersion": "1.0",
+      "apk": "downloads/publisher-source-1.0.0.apk",
+      "sha256": "REPLACE_WITH_REAL_APK_HASH",
+      "signerFingerprint": "REPLACE_WITH_REAL_SIGNER_FINGERPRINT",
+      "languages": ["en"],
+      "platforms": ["android"],
+      "capabilities": ["search", "series", "issues", "acquireArchive"],
+      "contentWarning": "none",
+      "license": "Apache-2.0",
+      "sourceCode": "https://github.com/example/publisher-source",
+      "homepage": "https://example.org/source",
+      "changelog": "https://example.org/source/releases"
+    }
+  ]
+}
+```
+
+Rules:
+- `schemaVersion` belongs to the index format; `sourceApiVersion` belongs to the host/source ABI. They are separate compatibility axes.
+- `sha256` is a byte-integrity check; the APK signing certificate fingerprint verifies signer identity. Both are required for executable packages.
+- Never trust a checksum delivered only over an unauthenticated mutable mirror without verifying the signed package certificate against the user-trusted repository key.
+- `apk` is a relative URL resolved against repository base URL; validate normalized path and final origin.
+- The manifest is data only. It cannot execute arbitrary expressions.
+- Repository updates must not silently rotate signer keys; display a trust-change warning and require an explicit decision.
+- The app may cache the last-known-good index and use it offline, clearly marking it stale.
+- Do not install source package until the user taps Install and acknowledges the source trust state.
+
+### 14.9 Illustrative Kotlin source ABI
+
+For Android native extensions, define an app-owned stable ABI. The following is illustrative, not a final compile-ready public API; the agent should write the exact public Kotlin interfaces and version policy in `android/comic_source_api` before building the runtime.
+
+```kotlin
+interface ComicSource {
+    val descriptor: SourceDescriptor
+    suspend fun search(query: SourceQuery): SourcePage<SeriesResult>
+    suspend fun getSeries(seriesId: String): SeriesResult
+    suspend fun getIssues(seriesId: String, page: PageRequest): SourcePage<IssueResult>
+    suspend fun getIssueContent(issueId: String): IssueContent
+    suspend fun resolve(uri: Uri): ResolvedResource?
+}
+
+interface ComicSourceFactory {
+    fun createSources(context: SourceContext): List<ComicSource>
+}
+
+data class IssueContent(
+    val title: String?,
+    val archive: DownloadDescriptor?,
+    val pages: List<RemotePageDescriptor>?,
+)
+```
+
+The host should provide narrow `SourceContext` services (HTTP client scoped to source, secure preference access, logger, cancellation, cache interface). Do not expose the full Activity, raw database, file system root, or cloud admin client as a convenience API. The APK still executes in the host process; a narrow API reduces accidental access but is not a sandbox.
+
+## 15. Catalogue providers, APIs and resource decisions
+
+### 15.1 Provider matrix
+
+| Provider/resource | Role | Recommended use | Constraints / decision |
+|---|---|---|---|
+| Grand Comics Database (GCD) | Open comics catalogue | Primary independent metadata candidate | CC BY-SA 4.0 database data; cover rights separate; respect attribution/share-alike; API schema may evolve |
+| Metron | Comics database + personal collection/tracker | Optional rich metadata/tracker adapter | API requires user authentication; don't depend on a shared token or make it a required account |
+| Open Library | Book/edition data | Trade paperback, hardcover, graphic novel, omnibus ISBN/edition enrichment | Supplement, not periodical issue source |
+| ComicInfo.xml | Embedded file metadata | Core local import mapping | Most reliable local-file metadata when present; user values should not be overwritten silently |
+| Comic Vine | Comics database | Research/reference only | API terms restrictive for a competing or commercial product; don't use as primary provider |
+| Komga | Self-hosted comic server | Optional remote-library adapter via API/OPDS | Not required; support user-configured instance |
+| Kavita | Self-hosted multi-format server | Optional remote-library adapter via API/OPDS | Not required; support user-configured instance |
+| OPDS catalogs | Publication discovery/acquisition standard | First-class source type | OPDS 1.2 first; OPDS 2.0/PS later |
+
+Primary links:
+- GCD: https://www.comics.org/ and its project/API documentation.
+- Metron: https://metron.cloud/ and https://github.com/Metron-Project/metron/blob/master/api/README.md.
+- Open Library developer API: https://openlibrary.org/developers/api.
+- ComicInfo schema: https://github.com/anansi-project/comicinfo.
+- OPDS specifications: https://specs.opds.io/ and https://opds.io/.
+- Komga: https://komga.org/ and its generated REST API documentation.
+- Kavita: https://www.kavitareader.com/docs/api/.
+- Comic Vine API: https://comicvine.gamespot.com/api/.
+
+### 15.2 GCD strategy
+
+GCD is a strong primary candidate because it focuses on comics and has broad historical/periodical coverage. Its public homepage showed (at the December 12, 2026 research snapshot) approximately 17,790 publishers, 115,771 creators, 231,889 series, 2,220,264 issues and 257,288 variant issues. These are live counts, not fixed guarantees. Use it as a metadata source only after confirming the exact data export/API endpoints, attribution format and version/last-update behavior.
+
+Rules:
+- Record provider name, data URL, retrieval timestamp and license identifier for every imported GCD record.
+- Preserve enough provenance to satisfy CC BY-SA attribution and share-alike obligations for redistributed derived datasets.
+- Do not assume cover thumbnails are included in the database license; rights are reserved separately. For catalogue cards, prefer a cover derived from the user's own imported archive or a separately licensed image.
+- Implement field mapping behind `GcdMetadataAdapter`; schema changes must not leak into domain classes.
+- Cache and throttle requests; comply with API/website policies.
+- Keep API version and mapping version in metadata sync logs.
+
+### 15.3 Metron strategy
+
+Metron's model is unusually useful for Western comics: publishers, imprints, series, issues, issue variants, creators, characters, teams, universes, story arcs, collections, pull lists, wish lists and reading lists. Its documented API requires authentication for all endpoints; it provides read operations to authenticated users and write operations to users in its editor group/administrators. Its collection model includes ownership/format, grading/storage/purchase details, read status, multiple read dates/rereads, personal ratings, collection statistics and missing-issue queries. Do not assume the app can write arbitrary users' records; verify the precise permission model for each endpoint.
+
+Use it optionally:
+- User enters their own Metron credential/API token via secure storage.
+- Explain exactly what permissions/token scope is needed, if the API supports scope differentiation.
+- Use read-only mode initially; avoid writing to a user's Metron account until sync semantics and conflict rules are well tested.
+- Store Metron external IDs on our own publisher/series/issue records.
+- Don't treat Metron API access as permission to redistribute its full dataset or cover artwork; inspect its terms/license.
+- If Metron is unreachable, local library and tracker remain fully functional.
+
+### 15.4 Open Library strategy
+
+Use for ISBN and edition enrichment, especially graphic novels and collected editions. Its Work/Edition model is useful, but a collected edition is not the same as a periodical issue. Model `Edition` separately and optionally link contained issues through `EditionIssue` when verified.
+
+### 15.5 Comic Vine decision
+
+Do not build a hard dependency on Comic Vine. The published API conditions are restrictive for commercial/replacement applications and limit requests. Keep its name in research notes; only revisit if terms change or permission is granted.
+
+### 15.6 Artwork/cover handling
+
+The cover is a key visual element, but do not make an image source the sole catalogue identity.
+
+Order of preference:
+1. Cover thumbnail generated from user's imported file.
+2. Cover image returned with an authorized content-source item (follow provider's terms).
+3. Public-domain/Creative Commons artwork with recorded attribution/license.
+4. Metadata provider cover only where its cover-image terms permit display and caching.
+5. Placeholder generated from publisher/series colors and title.
+
+Store `artworkUrl`, `artworkSource`, `license`, `attribution`, `cachePolicy` and an optional local generated thumbnail. Do not redistribute copyrighted cover scans in app bundles, backups or metadata exports without rights.
+
+
+# Part V — Domain model, persistence and synchronization
+
+## 16. Canonical comic domain model
+
+### 16.1 Identity rules
+
+Do not model the comic universe as `Manga -> Chapter`. A Western comic collection needs distinct identities for:
+
+- **Publisher** — e.g. DC Comics, Marvel, Dark Horse.
+- **Imprint** — e.g. Vertigo, DC Black Label; an imprint belongs to a publisher but can have branding/periods of its own.
+- **Series / run** — an ordered publication run, including publisher, volume, start/end years and numbering context. A reboot/renumbered run is a separate series even when the displayed title is identical.
+- **Issue** — a periodical publication instance in a series. Number is a string, not an integer.
+- **Variant** — an alternate cover/printing/version of an issue. Model variant as a separate issue/printing record linked to a logical base issue, not just a filename suffix.
+- **Edition** — a trade paperback, hardcover, collected volume, omnibus, digital edition or other book edition with ISBN/barcode where available.
+- **EditionIssue** — many-to-many mapping between an edition and the individual issues it reprints/collects.
+- **Creator** and **IssueCredit** — separate person and role/link tables (writer, penciller, inker, colorist, letterer, cover artist, editor, translator, etc.).
+- **Character / Team / Location** — entities linked through appearance tables, not comma-separated strings in the issue table.
+- **StoryArc / Event** — story concept or crossover identity.
+- **ReadingOrder** and **ReadingOrderEntry** — an ordered list of issues, including main story, prologue, tie-in, epilogue and optional entry semantics.
+- **ExternalIdentifier** — one internal record may have GCD ID, Metron ID, ISBN, UPC, publisher ID and source-specific IDs.
+- **Artwork** — cover image plus source/license/provenance, kept separate from issue metadata.
+
+A title is not a unique identifier. An issue number is not a unique identifier. There may be many `#1` issues in the same series, legacy numbering, annuals, specials, zero issues, negative numbers, decimal numbers, and cover variants. Always preserve the source's display string (e.g. `1`, `1A`, `1:800`, `Annual 2`, `0`, `-1`, `1.5`) and optionally store a parsed sort value for UI order.
+
+### 16.2 Required tables / entities
+
+The following is the logical model. Choose normalized SQLDelight/Drift tables and foreign keys; don't necessarily create every optional table in the first milestone. The agent must keep the schema migration path open for them.
+
+| Entity/table | Key fields / relationships | Purpose |
+|---|---|---|
+| `publisher` | `id`, `name`, `slug`, country, website | Publisher directory |
+| `imprint` | `id`, `publisher_id`, name, dates | Publisher imprint/brand |
+| `series` | `id`, title, sort_title, publisher_id, imprint_id, volume, start_year, end_year, series_type, status, description | A distinct run |
+| `issue` | `id`, `series_id`, display_number, number_sort, title, cover_date, store_date, release_date, volume, barcode, description, page_count, status | An individual issue |
+| `issue_variant` | `id`, base_issue_id, variant_issue_id or variant_code, cover_description, ratio, printing | Variant relationship |
+| `edition` | `id`, title, publisher_id, ISBN, UPC, format, release_date, page_count, description | TPB, HC, omnibus, digital edition |
+| `edition_issue` | `edition_id`, `issue_id`, sequence_number, notes | Collected edition contents |
+| `creator` | `id`, display_name, sort_name, birth/death optional, biography optional | Creator/person directory |
+| `issue_credit` | `issue_id`, `creator_id`, role, display_order | Credit relationships |
+| `character` | `id`, name, universe_id, description | Character catalogue |
+| `issue_character` | `issue_id`, `character_id`, role/context | Character appearances |
+| `team` | `id`, name, description | Team catalogue |
+| `issue_team` | `issue_id`, `team_id` | Team appearances |
+| `location` | `id`, name, universe_id | Fictional location |
+| `issue_location` | `issue_id`, `location_id` | Location appearances |
+| `universe` | `id`, name, publisher_id, description | Fictional universe/multiverse model |
+| `story_arc` | `id`, title, description, start/end dates, publisher_id | Arc/event catalogue |
+| `story_arc_issue` | `story_arc_id`, `issue_id`, role, sequence | Links issues to an arc |
+| `reading_order` | `id`, title, description, source, source_id, visibility | Curated chronological reading list |
+| `reading_order_entry` | `id`, reading_order_id, issue_id, position, entry_role, is_optional, notes | Ordered issue sequence |
+| `external_identifier` | `entity_type`, `entity_id`, `provider`, `external_id`, URL | GCD/Metron/ISBN/source IDs |
+| `metadata_provenance` | entity, provider, retrieved_at, license, source_url, confidence, payload_hash | Track where each field came from |
+| `artwork` | entity, URL/local file, provider, license, attribution, cache policy | Cover/banner artwork |
+| `local_file` | `id`, URI/path key, format, size, mtime, hash, comicinfo data, import status | User's local comic file |
+| `local_file_page` | `local_file_id`, page_index, entry_path, page_type, double_page, dimensions | Indexed pages; optional/materialized only when needed |
+| `local_file_link` | `local_file_id`, target_type, target_id, match_confidence | Link archive to issue or edition |
+| `source_repository` | `id`, URL, name, schema/version, enabled, last_checked, signer | Source repo catalogue |
+| `installed_source` | `id`, repository_id, source_key, version, API version, enabled, trust status | Source installation record |
+| `source_record` | source_id, record_type, source_record_id, internal_entity_id, canonical_url | Source-to-catalogue mapping |
+| `user_category` | `id`, user_id nullable local-only, name, sort_order, hidden | User library categories |
+| `library_series` | user_id/local_profile_id, series_id, category_id, added_at, sort_order, pinned | Series saved in library |
+| `library_issue` | user/profile, issue_id, added_at, personal tags | Optional individual issue library entry |
+| `user_series_state` | user/profile, series_id, reading_status, started_at, completed_at, rating, notes | Series-level tracking |
+| `user_issue_state` | user/profile, issue_id, read_status, current_page, progress, read_at, rating, ownership_status, format | Issue-level tracking |
+| `read_session` | id, user/profile, issue_id, started_at, ended_at, start_page, end_page, duration, device_id | Session and reread history |
+| `bookmark` | id, user/profile, issue_id, page_index, note, created_at | Page bookmark |
+| `personal_list` | id, user/profile, name, description, visibility, cover | User-created lists |
+| `personal_list_entry` | list_id, target_type, target_id, position, notes | Series/issue/event list entries |
+| `download_task` | id, source_id, resource_id, status, progress, path, checksum, error | Download manager |
+| `sync_outbox` | id, device_id, event_id, table/entity, operation, payload, created_at, retry_count | Offline sync queue |
+| `sync_checkpoint` | user_id, device_id, last_pulled_cursor, last_success_at | Incremental sync state |
+| `app_settings` | profile/key/value | Persistent app settings |
+
+### 16.3 User state is distinct from catalogue facts
+
+Do not store the user's read status, rating, personal notes or ownership as fields on the shared `issue` record. These are personal user state and must be separate. Similarly, don't store file-system paths in public metadata records.
+
+Two independent progress layers exist:
+
+1. **Series-level reading status**: Planned, Reading, On Hold, Dropped, Completed.
+2. **Issue-level reading status**: Unread, In Progress, Read.
+
+Ownership is independent again:
+- Not owned.
+- Wanted / wishlisted.
+- Owned.
+- Borrowed.
+- Sold / no longer owned (optional history).
+
+For owned format, support physical single issue, digital file, trade paperback, hardcover, omnibus, signed copy and other/custom; keep physical collection facts (condition, grade, purchase price/store/date) optional and user-controlled. Never force users to fill ownership data just to track reading.
+
+### 16.4 Issue matching algorithm
+
+Implement matching as explainable scoring, not opaque title equality. Candidate features:
+
+- Exact provider external ID (highest confidence).
+- Barcode/ISBN (high confidence when applicable).
+- Series title normalized and alias match.
+- Publisher and imprint match.
+- Series/run start year and volume.
+- Exact issue display number (preserve suffix, decimal and annual).
+- Issue title and cover date.
+- Creator overlap.
+- Local ComicInfo metadata confidence.
+
+Return `MatchCandidate` with score, matched fields, mismatches and candidate source. Auto-link only above a conservative threshold and only when one candidate is clearly dominant. Otherwise show user a matching sheet. Never merge two issue records merely because both say `#1`.
+
+### 16.5 Metadata field precedence and conflict handling
+
+Recommended precedence depends on field:
+- User-entered value wins over all providers.
+- Local ComicInfo wins for local-file-only metadata when user has not edited it.
+- Primary metadata provider (initially GCD candidate) supplies catalogue data.
+- Optional secondary source fills missing fields but should not overwrite a populated field without provenance/quality comparison.
+- Source-specific metadata remains available under provider details; normalized values are not destructive.
+
+Store field provenance where feasible, not only a single entity-level source. On refresh, show changes and preserve user overrides.
+
+### 16.6 Search and sort requirements
+
+Global catalogue search:
+- Title, alternate title, publisher, imprint, creator, character, team, story arc, issue number and barcode/ISBN.
+- Search across metadata provider and source catalogue with explicit tabs/filters (All / Series / Issues / Creators / Characters / Events / Sources).
+- Debounce, cancel previous requests, show local cache results immediately, then merge remote results.
+- Group duplicate provider results via `external_identifier`/matching layer, but preserve distinct variants and different runs.
+
+Library search syntax is a later enhancement inspired by YACReader's field query support. P0: simple query + filters. P2: advanced syntax such as `publisher:DC status:reading rating>=8`, with parser tests and help UI.
+
+### 16.7 ERD sketch
+
+```mermaid
+erDiagram
+  PUBLISHER ||--o{ IMPRINT : owns
+  PUBLISHER ||--o{ SERIES : publishes
+  IMPRINT ||--o{ SERIES : brands
+  SERIES ||--o{ ISSUE : contains
+  ISSUE ||--o{ ISSUE_VARIANT : has
+  ISSUE ||--o{ ISSUE_CREDIT : credits
+  CREATOR ||--o{ ISSUE_CREDIT : receives
+  ISSUE ||--o{ ISSUE_CHARACTER : features
+  CHARACTER ||--o{ ISSUE_CHARACTER : appears
+  STORY_ARC ||--o{ STORY_ARC_ISSUE : includes
+  ISSUE ||--o{ STORY_ARC_ISSUE : included_in
+  EDITION ||--o{ EDITION_ISSUE : collects
+  ISSUE ||--o{ EDITION_ISSUE : collected_as
+  READING_ORDER ||--o{ READING_ORDER_ENTRY : orders
+  ISSUE ||--o{ READING_ORDER_ENTRY : appears_in
+  ISSUE ||--o{ USER_ISSUE_STATE : tracked_by
+  USER_ISSUE_STATE ||--o{ READ_SESSION : records
+  ISSUE ||--o{ BOOKMARK : bookmarked
+  SERIES ||--o{ LIBRARY_SERIES : saved
+  LOCAL_FILE ||--o{ LOCAL_FILE_LINK : matched
+  SOURCE_REPOSITORY ||--o{ INSTALLED_SOURCE : provides
+```
+
+## 17. Flutter application architecture
+
+### 17.1 Architectural style
+
+Use feature-first, layered architecture. The project is a Flutter application, not a web app packed into a phone. Use native platform modules only where a native capability is genuinely needed (Android APK extension runtime, Android SAF integration gaps, native archive decoding if required).
+
+Core rules:
+- Presentation does not talk directly to SQLite, Supabase or source APIs.
+- Widgets never perform network, file scanning or archive extraction in `build`.
+- Repositories are the source of truth for persisted application data.
+- Domain models do not depend on Flutter widgets, Dio or database-generated classes.
+- Provider-specific DTOs are mapped at integration boundaries.
+- A source plugin does not get a direct database handle or raw Supabase credentials.
+- Use immutable typed models and sealed failure types.
+- Keep the reader page cache separate from app-wide state and metadata records.
+
+### 17.2 Proposed directory structure
+
+```text
+comic_reader/
+├── AGENTS.md                         # This complete implementation contract
+├── README.md
+├── CHANGELOG.md
+├── LICENSE
+├── pubspec.yaml
+├── analysis_options.yaml
+├── build.yaml
+├── .github/
+│   └── workflows/
+│       ├── flutter_analyze_test.yml
+│       ├── android_debug.yml
+│       └── android_release.yml
+├── docs/
+│   ├── architecture.md
+│   ├── database.md
+│   ├── source-api.md
+│   ├── source-manifest.schema.json
+│   ├── sync-protocol.md
+│   ├── threat-model.md
+│   └── decisions/                    # ADR-0001, ADR-0002 ...
+├── assets/
+│   ├── icons/
+│   ├── illustrations/
+│   ├── fonts/                        # only properly licensed font files
+│   └── fixtures/
+├── lib/
+│   ├── main.dart
+│   ├── app/
+│   │   ├── app.dart
+│   │   ├── bootstrap.dart
+│   │   ├── router.dart
+│   │   ├── app_providers.dart
+│   │   └── lifecycle/
+│   ├── core/
+│   │   ├── database/
+│   │   │   ├── app_database.dart
+│   │   │   ├── tables/
+│   │   │   ├── daos/
+│   │   │   └── migrations/
+│   │   ├── network/
+│   │   │   ├── dio_factory.dart
+│   │   │   ├── network_policy.dart
+│   │   │   ├── host_rate_limiter.dart
+│   │   │   └── failures.dart
+│   │   ├── storage/
+│   │   ├── cache/
+│   │   ├── security/
+│   │   ├── logging/
+│   │   ├── sync/
+│   │   ├── theme/
+│   │   ├── widgets/
+│   │   ├── utils/
+│   │   └── platform/
+│   ├── features/
+│   │   ├── library/
+│   │   │   ├── data/{datasources,models,repositories}/
+│   │   │   ├── domain/{entities,repositories,usecases}/
+│   │   │   └── presentation/{providers,screens,widgets}/
+│   │   ├── reader/
+│   │   ├── import/
+│   │   ├── catalogue/
+│   │   ├── tracking/
+│   │   ├── reading_orders/
+│   │   ├── sources/
+│   │   ├── updates/
+│   │   ├── history/
+│   │   ├── downloads/
+│   │   ├── statistics/
+│   │   ├── settings/
+│   │   ├── account/
+│   │   └── backup/
+│   └── l10n/
+├── android/
+│   ├── app/
+│   ├── comic_source_api/              # Kotlin plugin ABI module (when introduced)
+│   └── source_extension_runtime/      # Native package install/load/trust/runtime
+├── test/
+│   ├── fixtures/
+│   ├── unit/
+│   ├── integration/
+│   └── golden/
+├── integration_test/
+└── tool/
+    ├── generate_dev_fixtures.dart
+    └── validate_source_manifest.dart
+```
+
+If the existing repository has a different structure, inspect before refactoring. Move only what is needed, preserve current user work and avoid a sweeping architecture rewrite.
+
+### 17.3 Runtime dependency flow
+
+The feature/data flow should be explicit and one-directional:
+
+```mermaid
+flowchart TB
+  UI[Flutter UI / Riverpod] --> UC[Domain use cases]
+  UC --> REPO[Repository interfaces]
+  REPO --> LOCAL[Drift / SQLite]
+  REPO --> SOURCES[Source adapters]
+  REPO --> CATALOG[Metadata provider adapters]
+  REPO --> FILES[File and archive services]
+  REPO --> SYNC[Sync engine]
+  SOURCES --> HTTP[Dio / OPDS / manifest runtime]
+  SOURCES --> NATIVE[Android Kotlin extension bridge]
+  CATALOG --> HTTP
+  FILES --> ARCHIVE[CBZ / CBR / PDF / folder engines]
+  SYNC --> CLOUD[Optional Supabase backend]
+  NATIVE --> ABI[ComicSource Kotlin ABI]
+```
+
+Domain interfaces must remain independent from concrete providers, so source changes cannot require rewriting screens.
+
+### 17.4 Dependency recommendations
+
+Pin actual compatible versions in `pubspec.lock` after bootstrapping and CI. The following package list is a December 12, 2026 research snapshot, not a permanent upgrade instruction. Before adding each dependency, inspect its license, supported platforms, issues, maintenance and API. Run `flutter pub outdated` and test the chosen versions together.
+
+| Area | Candidate | Reason / notes |
+|---|---|---|
+| State management | `flutter_riverpod` / Riverpod 3 | Typed async state, caching and testable providers; https://pub.dev/packages/flutter_riverpod |
+| Navigation | `go_router` | Nested navigation, deep links, shell routes; https://pub.dev/packages/go_router |
+| Local database | `drift` + `sqlite3` dependencies | Reactive SQLite, joins, migrations, transactions, isolate support; https://pub.dev/packages/drift |
+| HTTP | `dio` | Interceptors, cancellation, streaming downloads and timeouts; https://pub.dev/packages/dio |
+| JSON | `json_serializable`, `json_annotation`, `build_runner` | Typed provider DTOs and manifests |
+| Archive | `archive` 4.x | ZIP/CBZ and related archive formats; not RAR |
+| RAR | `rar` candidate or native binding | Must verify RAR4/RAR5, native library/license and platform support before adoption |
+| PDF | `pdfx` | Renderer/viewer on Android/iOS/desktop/web; https://pub.dev/packages/pdfx |
+| XML | `xml` | ComicInfo.xml parse; use safe parser configuration and disable external entity behavior |
+| File selection | `file_picker` | File/folder selection; on Android directory selection may return SAF `content://` URI, not file path |
+| Local paths | `path_provider` | App-private cache/backup directory; not user folder permission replacement |
+| Secure credentials | `flutter_secure_storage` | Store OAuth/API tokens and sensitive source credentials |
+| Network image | `cached_network_image` or custom image cache | Cover display only; page cache needs memory-aware reader implementation |
+| Background work | `workmanager` | Android/iOS background jobs; execution windows are OS-controlled, not guaranteed precise schedule |
+| Connectivity | `connectivity_plus` | Informational UI only; never assume reported network means internet works |
+| Auth/backend | `supabase_flutter` (optional) | Auth, Postgres, storage, realtime; local-only use must work without it |
+| IDs/hashes | `uuid`, `crypto` | Stable UUID and streaming hashes |
+| Sharing/URLs | `share_plus`, `url_launcher` | Optional explicit share/open actions |
+
+Some package pages verified in this snapshot:
+- `go_router` 18.2.0: https://pub.dev/packages/go_router.
+- `flutter_riverpod` 3.5.0: https://pub.dev/packages/flutter_riverpod (requires Dart 3.12 according to version listing; check Flutter/Dart SDK before selecting).
+- `drift` 2.36.0: https://pub.dev/packages/drift.
+- `archive` 4.7.1: https://pub.dev/packages/archive.
+- `pdfx` 2.11.1: https://pub.dev/packages/pdfx.
+- `rar` 0.3.0 candidate: https://pub.dev/packages/rar.
+- `file_picker` 13.6.1: https://pub.dev/packages/file_picker.
+- `path_provider` 2.1.6: https://pub.dev/packages/path_provider.
+- `cached_network_image` 4.1.1: https://pub.dev/packages/cached_network_image.
+- `workmanager` 0.10.10: https://pub.dev/packages/workmanager.
+- `flutter_secure_storage` 11.2.0: https://pub.dev/packages/flutter_secure_storage.
+- `json_serializable` 6.15.2: https://pub.dev/packages/json_serializable.
+- `dio` 5.11.1: https://pub.dev/packages/dio.
+- `xml` 7.2.0: https://pub.dev/packages/xml.
+
+Important SDK compatibility: the latest package may require a newer Dart/Flutter release than the repository currently uses. Do not upgrade the Flutter SDK solely because a version exists. Select the latest compatible stable versions and document exceptions.
+
+### 17.4 Layer responsibilities
+
+**Presentation:** Screens, widgets, view models/notifiers, presentation state, UI formatting. No SQL, direct HTTP, file I/O or parsing.
+
+**Domain:** Entities, value objects, repository interfaces, use cases, matching rules, reading status transitions, reading-order logic, sync merge rules.
+
+**Data:** Drift DAOs, HTTP clients, data providers, provider DTOs, mappers, repository implementations, local file references.
+
+**Integration:** Source APIs, OPDS parser, GCD/Metron adapters, native extension runtime, Komga/Kavita clients, Supabase implementation.
+
+### 17.5 Riverpod patterns
+
+- Use `Provider` for stateless services/repositories.
+- Use `AsyncNotifier`/`Notifier` for screen feature state, mutations and refresh.
+- Use `StreamProvider` for reactive Drift-backed queries.
+- Use family parameters for series/issue details.
+- Use `autoDispose` for transient search/detail state where appropriate, but not for durable long-running download/sync tasks.
+- Keep selection and filters in view-level state unless user preferences require persistence.
+- Never keep large page bytes in a Riverpod state provider.
+- All provider side effects need cancellation/disposal and error handling.
+
+### 17.6 Routing
+
+Use a `StatefulShellRoute` or equivalent persistent nested navigation for the five main destinations so switching tabs preserves each tab's navigation stack and scroll position.
+
+Suggested route map:
+
+```text
+/library
+/library/series/:seriesId
+/library/series/:seriesId/issues/:issueId
+/library/categories/:categoryId
+/updates
+/history
+/browse
+/browse/search?q=...
+/browse/publishers/:publisherId
+/browse/series/:seriesId
+/browse/sources
+/browse/sources/:sourceId
+/browse/repositories
+/browse/repositories/add
+/reader/:documentId?issueId=...
+/tracking
+/tracking/series/:seriesId
+/tracking/events/:eventId
+/lists
+/lists/:listId
+/downloads
+/statistics
+/settings
+/settings/reader
+/settings/sources
+/settings/sync
+/settings/backup
+/settings/about
+```
+
+Deep links must use internal IDs or a resolvable external ID route. Do not expose raw file paths or auth tokens in URLs. Reader screen should restore the previous navigation route on exit.
+
+## 18. Local persistence and migration strategy
+
+### 18.1 Local-first requirement
+
+The app must be fully useful without sign-in, cloud backend or network. Local database is authoritative for the device. Cloud account is an optional synchronization service.
+
+Use Drift/SQLite and enable foreign keys. Use migrations from the first schema version. Prefer UUID primary IDs for user-owned entities and integer/UUID local primary keys for catalog entities as long as provider ID mappings remain stable. Do not use `AUTOINCREMENT` as a cross-device identifier.
+
+### 18.2 Database rules
+
+- Add schema migrations; never reset a user's database to accommodate a new feature.
+- Migration tests must create a database at previous schema and upgrade to current schema.
+- Keep provider source IDs in `external_identifier`, not primary-key strings.
+- Index series titles/sort titles, issue series+number, external provider IDs, library membership, user states, session timestamps and reading-order positions.
+- Use unique constraints only where logically valid. `series.title` is not globally unique; `issue.display_number` is not unique.
+- Use transactions for operations that update both a read session and user issue state.
+- Avoid loading full catalogs into Dart memory. Paginate queries and use SQL filters/sorts.
+- Add database integrity/repair checks for missing file pointers and invalid external identifiers.
+
+### 18.3 SQLite content data separation
+
+Keep large file bytes out of SQLite. The database stores file references, metadata, page index and hashes; actual content stays in original storage or managed app-private download storage. The app's backup should not silently copy copyrighted comic bytes.
+
+### 18.4 Local profile support
+
+Initially, use a default local profile even when user is not signed in. The schema should allow a profile/user ID, so later cloud account linking can adopt local data without rewriting every record. Multiple local profiles are optional P2.
+
+## 19. Cloud account and synchronization
+
+### 19.1 Backend decision
+
+Recommended optional backend: Supabase (PostgreSQL, Auth, Realtime, Storage, Edge Functions as needed). The Flutter client uses the public anon key and authenticated user JWT; never place the service-role key in the app.
+
+Supabase provides Postgres, auth, storage, realtime and Flutter integration. Apply Row Level Security to every user-owned table. Official docs: https://supabase.com/docs/guides/getting-started/quickstarts/flutter and https://supabase.com/docs/guides/auth/architecture.
+
+No mandatory account gate. The app must start into local library mode even if Supabase is not configured or unreachable.
+
+### 19.2 What is synced
+
+Sync:
+- User library series/issues and categories.
+- Series/issue reading statuses and progress.
+- Reading sessions (user may disable session sync for privacy).
+- Bookmarks and private notes.
+- User ratings and lists.
+- Reader settings and selected app settings.
+- Source repository URLs and source enablement preference, excluding secrets by default.
+- User metadata overrides and matching decisions.
+
+Do not sync by default:
+- Actual comic files/pages.
+- Source API tokens, OAuth refresh tokens, cookies or passwords.
+- Source APK binaries.
+- Arbitrary downloaded files.
+- Device-specific SAF grants or absolute paths.
+
+Optional encrypted user backup of source settings may be considered later, but secrets should require an explicit opt-in and client-side encryption. Prefer re-authentication on another device.
+
+### 19.3 Sync algorithm
+
+Implement an outbox/cursor-based sync protocol:
+
+1. User action is written to Drift in one local transaction.
+2. The same transaction creates an outbox event with UUID, entity type/ID, operation, timestamp, device ID and schema version.
+3. A sync worker takes bounded batches, uploads idempotently and records server acknowledgement.
+4. Client pulls changes after a server cursor/revision.
+5. Changes are mapped into local tables in a transaction and cursor updates atomically.
+6. Failed requests retry with exponential backoff + jitter; user can manually retry.
+7. Duplicate event IDs must be idempotent.
+8. Sync can be paused, resumed or disabled without affecting local use.
+
+Don't trust client wall-clock alone to order critical state. Use server revision/sequence where possible and include logical version/device ID.
+
+### 19.4 Conflict rules
+
+Define merge policy per data type; don't apply one generic last-write-wins to every record.
+
+- **Library membership:** add/remove operations merge by event order; deleting a series from library should not delete catalogue metadata or read history.
+- **Category assignment:** latest explicit user change wins; preserve stable category IDs across devices.
+- **Issue read status:** manual state transitions outrank automatically inferred progress. Explicit Mark Read is sticky against stale page-position events. Explicit Mark Unread is a newer manual event and can reverse Read.
+- **Current page:** latest valid reading-session position wins based on event timestamp/server ordering; if two devices have distinct later sessions, choose latest and preserve both sessions.
+- **Ratings/notes:** field-level version; conflicting concurrent notes may preserve a conflict copy rather than silently overwrite.
+- **User lists:** stable entry IDs and explicit position; reorder operation uses list-level revision; resolve simultaneous reorder deterministically and surface if needed.
+- **Settings:** per-setting latest update, not entire settings blob replacement.
+- **Metadata overrides:** field-level merge; preserve local and remote candidate in conflict UI.
+
+### 19.5 Account linking and restore
+
+When local user signs in for the first time, offer:
+- Upload local library and merge with cloud.
+- Download cloud library to device.
+- Keep separate local profile (cancel).
+
+Never silently replace local data. Provide a preview of counts and conflict summary. Logout must not delete local data unless user explicitly chooses “remove local synced data”.
+
+### 19.6 Background sync expectations
+Use WorkManager/background tasks as best effort. OS background execution is not exact and may be deferred. All critical sync should also occur at app start/resume and when connectivity returns; user can tap Sync Now. Workmanager package supports Android/iOS scheduling but explicitly relies on OS scheduling constraints: https://pub.dev/packages/workmanager.
+
+## 20. Backup and restore
+
+Backup is different from sync.
+
+### 20.1 File format
+
+Use `.comicvault` (ZIP container) with a versioned manifest:
+
+```json
+{
+  "format": "comicvault-backup",
+  "formatVersion": 1,
+  "createdAt": "2026-12-12T00:00:00Z",
+  "appVersion": "x.y.z",
+  "databaseSchemaVersion": 1,
+  "includes": ["library", "tracking", "bookmarks", "lists", "settings", "sourceRepositories"],
+  "excludes": ["comicFiles", "sourceCredentials", "oauthTokens"]
+}
+```
+
+Archive layout:
+
+```text
+backup.comicvault
+├── manifest.json
+├── data/
+│   ├── publishers.json
+│   ├── series.json
+│   ├── issues.json
+│   ├── user_library.json
+│   ├── tracking.json
+│   ├── read_sessions.json
+│   ├── bookmarks.json
+│   ├── lists.json
+│   └── settings.json
+└── artwork/
+    └── user_custom_covers/        # optional, user supplied/generated only
+```
+
+### 20.2 Backup behavior
+
+- Manual export and restore are P1.
+- Automatic cloud backup is P2 and separate from real-time sync.
+- Provide backup status, last backup time, file size and selected scope.
+- Exclude comic bytes, OAuth tokens, source passwords and cookies by default.
+- Validate backup format version and contents before modifying the database.
+- Restore preview includes counts, duplicates and target action (merge or replace).
+- Restore must be transactional or safely staged with rollback.
+- Never silently replace a populated library.
+- Offer scheduled local backup to a user-selected directory only where OS supports persistent permission.
+
+
+# Part VI — UI implementation contract and feature requirements
+
+## 21. Main navigation and screen-by-screen behavior
+
+### 21.1 Navigation shell
+
+Build five persistent top-level destinations, inspired by Mihon's `HomeScreen.kt` and Komikku's `HomeScreen.kt`:
+
+1. Library
+2. Updates
+3. History
+4. Browse
+5. More
+
+Phone layout: Material 3 bottom navigation. Larger/tablet layout: navigation rail or adaptive sidebar. Each destination owns a persistent nested stack; switching tabs must not destroy the user's current scroll position/detail route. Use badges for available source updates and new issue updates only when the count is meaningful. Provide a setting for labels if compact navigation is required.
+
+The original Mihon currently uses Compose Navigation Suite/NavigationRail/NavigationBar with a selected animated icon, while Komikku uses explicit NavigationRail/NavigationBar and supports configurable always-visible labels. Reproduce behavior, not their Kotlin UI classes.
+
+### 21.2 Library screen
+
+Default landing destination after first-run onboarding.
+
+Toolbar:
+- Title changes to selected category name when a category is active.
+- Search action expands into inline search.
+- Filter action opens a settings/filter sheet and visibly indicates active filters.
+- Sort action offers sort options (may share a combined Filter/Sort/Display sheet like Mihon).
+- Refresh/update action can update source metadata/issues; must not scan all sources on every page open.
+- More actions: random series, import, select, edit categories, library settings.
+
+Category strip:
+- Horizontal scrollable tabs with category name and optional item count.
+- Swipe between categories.
+- Save selected tab per device/profile.
+- Built-in categories should include Reading, Planned, Completed, On Hold and Dropped; user can create custom categories. If categories overlap with series tracker states, explain whether category is a manual grouping or a computed view. Prefer computed system views for tracker states and user categories for manual organization.
+
+Library display modes:
+- Compact grid: cover with title overlay at bottom, small top badges and optional continue button.
+- Comfortable grid: cover and title below cover.
+- Cover-only grid: no title text except accessibility label; keep badges.
+- List: cover thumbnail, title, publisher/run/date, reading progress and quick action.
+- Responsive columns with orientation-specific preferences and user override.
+
+Cover card behavior:
+- Tap opens series detail.
+- Long-press enters multi-selection.
+- While selecting, tap toggles selection; support range-selection/drag selection where platform permits.
+- Optional Continue Reading overlay on cards that have progress.
+- Badges show issue count/read count, unread count, in-progress state, download availability, source badge, local-file badge and update marker. Avoid stacking too many badges; settings select which are shown.
+- Selected card uses visible overlay/checkbox and accessible state, not only opacity.
+
+Bulk selection actions:
+- Add/remove category.
+- Mark all issues read/unread.
+- Change series status.
+- Add/remove from list.
+- Download selected issues when source supports it.
+- Remove from library (confirm separately from deleting local file).
+- Match metadata / move to another series (with preview).
+
+Filters:
+- Series status.
+- Unread/in-progress/read issue counts.
+- Has local files/downloaded issues.
+- Has source/available content.
+- Has bookmarks.
+- Publisher/imprint.
+- Creator/character/event.
+- Ownership wanted/owned/borrowed.
+- New issues available.
+- Rating range.
+- Categories/tags.
+- Advanced filters are saved per category optionally.
+
+Sorts:
+- Title A–Z/Z–A.
+- Date added.
+- Last read.
+- Last updated / latest issue release.
+- Unread issue count.
+- Series start year.
+- User rating.
+- Publisher.
+- Random.
+
+Empty states must distinguish: no comics imported, no item in category, active filter has no match, search no results, offline source unavailable. Offer a relevant action (import, clear filters, add category, retry).
+
+### 21.3 Updates screen
+
+The Mihon Updates screen lists recently discovered chapters; for Western comics adapt it to new issues/releases/content changes.
+
+Requirements:
+- Group new issue records by series; optionally collapse/expand groups.
+- Display issue cover, issue number/title, store/cover/release date and source/provider.
+- Filter by publisher, source, category, only library series, unread status and date range.
+- Sort newest first and by series.
+- Swipe or menu actions: mark read, open issue, add to reading list, download/import when available, dismiss update.
+- Pull-to-refresh performs a throttled update of configured sources/metadata providers; expose last checked time.
+- Source failure row should provide a retry and not clear prior updates.
+- Avoid pretending to know a new issue exists if no provider/update subscription is enabled. Distinguish official release-calendar data from source-catalog changes.
+- Respect publisher release date vs store date vs cover date; show date type where ambiguous.
+
+### 21.4 History screen
+
+- Group by date/day or show a flat chronological list.
+- Each row shows cover, series, issue, last page/progress, last session timestamp and completion state.
+- Continue from exact saved position.
+- Filter by publisher, series, date range and completed/reread.
+- Clear history with confirmation; clearing session history must not silently reset issue read status.
+- Include “recently opened” if no session was recorded.
+
+### 21.5 Browse screen
+
+Mihon/Komikku's Browse area is nested/tabbed and includes sources/extensions/feed/migration. Adapt it to comics while keeping the same discoverability:
+
+Nested tabs (user-configurable order, default):
+- Discover (global catalogue search and curated browse categories).
+- Sources (installed/available sources and user-configured catalogs).
+- Feed (saved searches and source feeds).
+- Repositories (source repository list and add/update controls).
+- Optional Reading Orders/Events shortcut.
+
+Discover:
+- Global search across catalogue providers and enabled source providers.
+- Browse publisher → imprint → series → issue.
+- Browse creators, characters, teams and events.
+- Popular/latest categories only when provider supports them.
+- Source badges and provider metadata where appropriate.
+- Merge duplicate results only when matching confidence is high; allow opening provider-specific source details.
+
+Sources:
+- Group by repository/provider, enabled/disabled, language, source type and supported capabilities.
+- Source icon, name, language, repository, update status and short description.
+- Search sources.
+- Tap source opens browse interface with popular/latest/search/filter tabs based on capabilities.
+- Source-specific filters should be rendered from a typed schema; no arbitrary widget construction by plugin.
+
+Feed:
+- User can save a source query (e.g. publisher/character/keyword/filter) and see results from several sources.
+- Each saved feed has title, source, query, sort and update schedule.
+- Allow reorder/hide and add/remove feed entries.
+- Feed can show latest issue entries with issue number, cover, date and source badge.
+- Failed feed cards stay visible with error state and retry.
+- Support selection/bulk favorite/list actions in result carousels.
+
+Repositories:
+- Add repository URL → validate JSON/manifest → show preview → user confirms.
+- Show available source count, last updated and signer/trust info.
+- Update repository index manually and optionally on startup/background.
+- Enable/disable/delete repo; deleting a repo does not delete library or metadata records.
+- Do not install an APK merely because repository is added. Installation is an explicit step.
+
+### 21.6 Series detail screen
+
+This screen is adapted from Mihon's `MangaScreen` and Komikku's enhanced manga detail view. It must give comic users clear context and quick reading actions.
+
+Header:
+- Large cover with optional cover-derived blurred backdrop and gradient fade to the page background.
+- Display title, publisher, imprint, run years, volume/run label and issue count.
+- On phones, cover alongside text or a compact banner arrangement; on tablet, use a larger hero layout and optional two-pane issue list.
+- Cover tap opens a cover viewer; long-press offers set custom cover / choose from files / restore metadata cover.
+- Show source/provider attribution for source-only entries.
+- Optionally use dynamic color from cover, controlled by appearance setting; never sacrifice text contrast.
+
+Action row:
+- Add/remove from library.
+- Series status / tracking.
+- Continue reading / next unread issue.
+- Download all/selected when source supports it.
+- Open source page/browser when provider supplies URL.
+- Related series / recommended titles.
+- Add to reading order/list.
+- Edit metadata / notes / source settings where applicable.
+
+Information sections:
+- Description (expand/collapse, render only safe subset of Markdown/HTML).
+- Publisher/imprint, format, start/end years, status.
+- Credits with role grouping.
+- Characters, teams, locations and story arcs as chips; tapping a chip searches catalogue.
+- Related series and reading order links.
+- Personal rating, notes and reading statistics.
+
+Issue list:
+- Show issue number, title, cover/date if available, read state, current page/progress, ownership, local file/download state and variant marker.
+- Filters: All, unread, in-progress, read, owned, available locally, variants, annuals/specials.
+- Sort by issue sort key, release date, cover date, store date or custom.
+- Bulk selection and mark read/unread/download/add to list.
+- Continue-reading button opens next eligible issue.
+- Show gap/numbering irregularities as metadata, not fabricated missing issues. Only show missing counts when catalogue data is sufficiently complete.
+- If a series contains multiple formats/editions, show an explicit Edition selector rather than intermixing all collected books and periodicals.
+
+### 21.7 Issue detail screen / sheet
+
+For each issue, support:
+- Cover and issue display number/title.
+- Series, publisher, imprint, release/cover/store date.
+- Creators and role-based credits.
+- Description, characters, teams, locations, story arc/event.
+- Variant/printing details.
+- File status: local, downloaded, remote source available or not available.
+- Reading status and progress.
+- Ownership/format/purchase notes.
+- Personal rating, notes and bookmarks.
+- Actions: Read/Continue, Mark Read/Unread, Add to Library, Download/Acquire, Add to List, Show Reading Orders, Open Source Page.
+
+### 21.8 Reading order/event screen
+
+- Event/arc title, publisher, description, release period and source attribution.
+- Overall progress based on required entries; optional tie-ins can be excluded from completion denominator.
+- Entry list ordered by curated order, with role chip: Prologue / Main / Tie-in / Epilogue / Optional / One-shot.
+- Each entry displays its series and issue, cover, read state and availability.
+- Filters: Main story only, unread only, publisher, character.
+- “Start reading” opens first unread required issue.
+- “Continue” opens next unread entry.
+- User can reorder or customize personal copy; do not mutate shared provider order.
+- A reading order item can point to a missing/unavailable issue and retain it as an order placeholder.
+
+### 21.9 Downloads screen
+
+- Queued / downloading / completed / failed tabs.
+- Show issue, source, file size, progress, speed if meaningful and destination.
+- Pause/resume/cancel/retry/remove downloaded file.
+- Batch queue and concurrency setting.
+- Verify downloaded archive signature/content type and file size; don't assume HTTP 200 is a valid comic archive.
+- If a source provides per-page image URLs rather than an archive, allow caching page data only if source terms allow it and user explicitly chooses download/offline mode.
+- Downloaded content must be available offline; remove download must not delete the library issue or tracking state.
+
+### 21.10 More / profile screen
+
+Contains:
+- Statistics.
+- Reading lists.
+- Downloads (shortcut).
+- Tracking integrations.
+- Backup/restore.
+- Sync/account.
+- Settings.
+- About, licenses and open-source acknowledgements.
+- Diagnostics/export logs.
+
+### 21.11 Settings screen groups
+
+**General:** theme, AMOLED, dynamic color, language, startup route, confirm destructive actions, haptics, animations, reduced motion.
+
+**Library:** display mode, preferred cover size, columns by orientation, show title, show badges, category tabs, counts, continue button, pull-to-refresh behavior, default sort, advanced filters.
+
+**Reader:** default direction (LTR), page mode, fit mode, spread behavior, cover-first, split spreads, tap zones, gesture sensitivity, auto-hide controls, progress threshold, brightness, crop, page preload, cache budget, orientation, keep screen awake, volume buttons, page turn animation, reader background.
+
+**Sources:** repositories, install policy, source auto-update, per-source preferences, network concurrency, timeouts, content warnings, external browser behavior, clear per-source cache.
+
+**Downloads:** path/destination, Wi-Fi only, concurrency, auto-download rules, keep completed, delete after read policy (off by default).
+
+**Tracking:** default series/issue state, ownership defaults, read completion policy, session history privacy, reread behavior, connected integrations.
+
+**Sync:** sign-in, devices, sync now, last sync, paused state, merge rules help, per-data-category sync options.
+
+**Backup:** manual export, automatic schedule (where possible), restore, last backup, include settings/list preferences.
+
+**Privacy/security:** telemetry off by default, clear sensitive tokens, trusted source list, app lock (later), source warning policy.
+
+**About:** version, build variant, changelog, licenses, repository/source credits, report issue diagnostics.
+
+## 22. Appearance and design system
+
+### 22.1 Visual direction
+
+The application should look unmistakably Mihon/Komikku-inspired: restrained surfaces, cover-first visual hierarchy, compact but not cramped toolbars, category tabs, contextual menus, unobtrusive badges, selection overlays, adaptive navigation and an immersive reader. It must be our own product identity and use our own assets; do not copy logos, illustrations or proprietary brand assets.
+
+### 22.2 Themes
+
+P0:
+- Follow system.
+- Light.
+- Dark.
+- Pure AMOLED black.
+
+P1:
+- Accent seed color and predefined palettes.
+- Material You/dynamic system color where supported.
+- Optional cover-derived accent for series details and reader UI (Komikku reference); it must be subtle and not recolor cover art or reduce contrast.
+
+P2:
+- User-customized complete color palettes, preset theme gallery and per-series theme setting.
+
+### 22.3 Layout tokens
+
+Create a centralized token file (spacing, radius, card ratio, icon sizes, navigation heights, typography aliases, badge styles). Use Material 3 color roles and shape system. Avoid page-specific hard-coded color constants. Provide light/dark token previews and golden tests.
+
+### 22.4 Cover components
+
+Create reusable Flutter components:
+- `ComicCover` (series/issue/edition artwork, placeholder, loading/error, semantic label).
+- `LibraryCoverCard` (compact, comfortable, cover-only variants).
+- `CoverBackdrop` (blur + gradient, only on detail screen; disable expensive blur when reduced motion/low-memory).
+- `CoverBadgeGroup` (read/unread/progress/source/download/variant).
+- `ContinueReadingButton`.
+- `SelectedCoverOverlay`.
+
+Cover ratios may vary by comic artwork and collected editions. Store natural dimensions and allow crop/fit policy. Default to cover crop with centered focal point but allow “show full cover” and panorama cover modes.
+
+### 22.5 Reusable interaction components
+
+- Search toolbar and search delegate.
+- Category tab strip.
+- Filter/Sort/Display bottom sheet with sections.
+- Overflow menu patterns.
+- Multi-select action bar.
+- Empty/loading/error/retry states.
+- Progress indicator and download badge.
+- Metadata chip and clickable tag.
+- Issue list tile and event entry tile.
+- Reader top/bottom overlay.
+- Source/repository row and trust-status panel.
+- Confirm/danger dialog.
+
+Do not build an over-generalized design system before real screens exist. Extract shared components after repeated patterns are established.
+
+## 23. Source and catalogue network API contracts
+
+### 23.1 Error model
+
+All source/catalogue adapters must map failures into a typed model:
+- `networkUnavailable`
+- `timeout`
+- `rateLimited(retryAfter)`
+- `authenticationRequired`
+- `authenticationFailed`
+- `permissionDenied`
+- `notFoundOrRemoved`
+- `unsupportedCapability`
+- `invalidResponse`
+- `invalidManifest`
+- `contentUnavailable`
+- `unsupportedFormat`
+- `archiveCorrupt`
+- `archivePasswordRequired`
+- `signatureUntrusted`
+- `apiVersionUnsupported`
+- `unknown` (with redacted diagnostic)
+
+Keep a user-friendly message and a redacted developer diagnostic. Never expose authorization headers, cookie values, OAuth access/refresh tokens or signed download URL query secrets.
+
+### 23.2 HTTP client requirements
+
+- Separate Dio clients by trust boundary (catalogue, content source, backend) or use explicit interceptor scopes.
+- Timeouts: connection, response and send separately; configurable per-source caps.
+- Request cancellation tokens per search/source page/download.
+- Limit response bytes for metadata APIs; use streaming to disk for large comic downloads.
+- Per-host token bucket/concurrency cap; default one or two simultaneous requests per source until provider behavior is understood.
+- Retry only idempotent GET requests on suitable network errors/5xx/429; never blindly retry POST/side effect requests.
+- Honor `Retry-After`, `ETag` and `Last-Modified` where possible.
+- Redact sensitive query strings and headers in logs.
+- Validate redirect host and TLS; don't accept an untrusted cross-origin redirect silently for authenticated downloads.
+
+### 23.3 OPDS behavior
+
+Implement OPDS 1.2 support first:
+- Parse Atom XML feeds.
+- Parse acquisition links and content types.
+- Parse navigation feeds and pagination links.
+- Preserve link relation and MIME type.
+- Handle feed self/next/first/last links and stable IDs.
+- Identify comic acquisition formats from media type and filename/signature.
+- Basic-auth/OAuth only if the user-configured server supports it; keep credentials per server.
+- Show OPDS navigation catalog as a nested source browser.
+
+OPDS 2.0 JSON support can follow. OPDS does not inherently mean a source is legal or safe; it is a distribution protocol. Source trust/terms remain a separate concern.
+
+### 23.4 Komga/Kavita optional connectors
+
+Treat Komga and Kavita as convenient optional remote servers, not required dependencies. The app should connect using user-provided base URL and account credentials/token, verify connectivity and available API capabilities, then map their series/books/read progress into the internal model. The user must never have to self-host one to use the app.
+
+Connector acceptance:
+- Browse remote libraries/collections/series/books.
+- Search and open a book.
+- Stream/download book where API permits.
+- Read progress sync if API exposes compatible state.
+- Handle server version differences.
+- Keep server data identifiable and don't duplicate local records without external ID mapping.
+
+## 24. Backend data model and API boundary
+
+### 24.1 Supabase tables
+
+The server stores user data, not the complete public comic catalogue in V1. Shared catalog data can remain provider-backed/cached locally until licensing and scale strategy are settled.
+
+Candidate server tables:
+- `profiles` (auth user id, profile settings, created_at).
+- `devices` (device id, user id, label, platform, last_seen_at, sync cursor).
+- `user_library_series` (user id, internal series UUID/external IDs, category, sort order).
+- `user_issue_states` (user id, issue identity/external IDs, status, current page, progress, rating, ownership).
+- `read_sessions` (user id, issue identity, start/end/duration/pages/device).
+- `bookmarks` (user id, issue identity, page, note).
+- `user_lists` / `user_list_entries`.
+- `user_metadata_overrides` (entity type/id, field, value, version).
+- `sync_events` (user id, device id, event id, entity type/id, operation, payload, server revision, created_at).
+- `user_backups` (user id, object path, format version, size, checksum, created_at) if storing backups in Supabase Storage.
+
+All rows with user data must include authenticated `user_id` and RLS. RLS policy pattern must restrict selects/inserts/updates/deletes to `auth.uid() = user_id`. Use least-privilege policies and test them with multiple users. Never trust the Flutter client to choose another user's `user_id`.
+
+### 24.2 Edge functions
+
+Use Edge Functions only for logic that must remain server-side (e.g. safe backup metadata processing, scheduled cleanup, rate-limited integration proxy if truly required). Do not proxy third-party comic downloads through Supabase without a concrete reason and authorization.
+
+### 24.3 Catalogue API boundary
+
+Use adapter interfaces so public catalogue provider selection can evolve. Avoid a private server-side “universal comic metadata API” until usage/licensing/operating cost are understood.
+
+Potential future architecture: optional metadata cache service with provider attribution, rate limiting, deduplication and API key protection. This is not required for the first local release.
+
+### 24.4 API keys and deployment
+
+- Supabase anon key is public configuration protected by RLS; service role remains server-side only.
+- Metron API tokens belong to the user; store only on device initially.
+- GCD API rate/courtesy policy must be respected.
+- Never embed personal provider tokens in the app binary, repository, issue screenshot or crash report.
+- Provide a `.env.example` with placeholder names only; real secrets in ignored `.env`/CI secrets.
+
+## 25. Security and privacy threat model
+
+### 25.1 Sensitive assets
+
+- User's comic archive/files and SAF URI grants.
+- Source API tokens, cookies and authenticated download URLs.
+- Native source APK code and signing identity.
+- Supabase user data and sync events.
+- User reading history/notes and personal collection data.
+- Backups.
+
+### 25.2 Threats and mitigations
+
+| Threat | Required mitigation |
+|---|---|
+| Malicious source APK | Explicit trust step, signature verification, content-warning display, disable/uninstall, process privilege warning, no silent install |
+| Compromised source repository | Pinned signer fingerprint, verify APK signature + checksum, signed index where feasible, update signer-change warning |
+| Arbitrary source manifest | Schema validation, no eval, domain allowlist, bounded transforms/requests/timeouts |
+| SSRF/internal network scan | Reject localhost/private IP for public remote sources by default; only allow user-entered local server in explicit LAN connector flow |
+| Malicious archive | Zip Slip checks, file count/size/pixel limits, path normalization, no extraction outside app cache |
+| XML entity expansion | Disable external entity/DTD resolution; bound XML size/depth |
+| Decompression bomb | Expanded-size budget, compression ratio checks, cancel and isolate per file |
+| Credential leakage | Secure storage, log redaction, backup exclusion, per-source cookie jar |
+| Sync data leakage | Supabase RLS for every user-data table, least privilege and automated RLS tests |
+| Account/device theft | Token revocation, device list, optional biometric app lock later |
+| Corrupt backup | Manifest/schema validation, checksum, staged restore and rollback |
+| Copyright artwork leakage | Store provenance/licenses; never bundle or redistribute cover images without a license |
+| Telemetry privacy | Off by default, opt-in, never collect comic titles/reading activity by default |
+
+### 25.3 Privacy principles
+
+- No account required for local reading.
+- No tracking/reading activity sent to an analytics provider by default.
+- If telemetry is introduced, ask opt-in and send diagnostics without comic title, source URL, page content or tokens.
+- Source requests may expose the user's IP to that provider; explain this in source settings.
+- Keep reading history local unless sync is enabled.
+- Provide export and deletion of cloud account data.
+- Source repositories are user-controlled; the app does not guarantee content legality or safety of a third-party provider.
+
+## 26. Performance, reliability and offline requirements
+
+### 26.1 Performance targets (provisional, benchmark and adjust)
+
+- Cold-start to interactive library: target under 2 seconds on a current mid-range Android device with an existing local database; measure actual devices.
+- Cached page navigation: target visually immediate, no persistent blank frame; aim for smooth 60 fps scrolling on supported midrange hardware.
+- Uncached page decode: show loading affordance and keep previous frame/placeholder visible; avoid UI isolate stalls.
+- Library with 5,000–10,000 series: lazy rendering, SQL-backed query/pagination, no full-list widget construction.
+- Import of a batch of 500 CBZ files: background scan with progress/cancel and partial failure recovery.
+- Reader memory budget: profile decoded images and enforce cache cap based on screen resolution/device class.
+- Source search: parallel request cap and cancelable debounce; never lock entire Browse screen while one source responds.
+
+Targets are goals, not claims. Agent must benchmark and report measured results, device/model, build type, archive size, page dimensions and cache warm/cold state.
+
+### 26.2 Offline behavior
+
+Must work offline:
+- Open local library and local files.
+- Continue reading at saved page.
+- Update reading status, ratings, notes, bookmarks and lists.
+- Browse cached catalogue/series metadata.
+- View downloaded issues.
+- Queue sync operations and source updates.
+
+Must degrade gracefully offline:
+- Global catalogue search shows local/cached results and an offline indicator.
+- Remote source tabs show source unavailable with retry; local source is unaffected.
+- Sync queue remains pending and must not discard changes.
+- Downloads show paused/waiting state.
+
+### 26.3 Logging and diagnostics
+
+- Structured logs with event type, feature, elapsed time and error category.
+- No access tokens, cookies, full signed URLs, full archive paths or page bytes.
+- Provide a user-generated diagnostic bundle with app version, platform, device, database schema version, source plugin versions, redacted failures and recent operations.
+- User must preview diagnostics before sharing them.
+
+
+# Part VII — Coding-agent operating instructions
+
+## 27. Mandatory agent workflow
+
+This document is the product contract. Before every task:
+
+1. Read this file, relevant architecture/decision records and applicable code.
+2. Inspect the repository tree, `pubspec.yaml`, Flutter/Dart version, platform setup, current branch, `git status` and `git diff`.
+3. Identify current implementation state. Do not assume a blank repository, even if the task sounds like a new feature.
+4. Check existing code and tests before adding dependencies or abstractions.
+5. Write a short implementation plan for multi-file work. Identify affected features, data migrations, platform channels and tests.
+6. Implement one vertical slice at a time. Do not generate the entire application in one enormous commit.
+7. Run formatting, static analysis, unit/widget/integration tests relevant to the change and platform build checks.
+8. Review the final diff for unintended changes, secrets, generated files, unfinished TODOs and broken localization.
+9. Report what changed, decisions made, tests run and what could not be tested.
+
+If any requirement is ambiguous, use the product decisions in this file. If the ambiguity changes user-visible behavior or database semantics, add an ADR under `docs/decisions/` and document the assumption in the implementation summary. Do not block on nonessential clarification; make a reversible, conservative choice.
+
+## 28. Coding principles
+
+### 28.1 General
+
+- Use the latest compatible stable Flutter/Dart toolchain already supported by the repository. Avoid large SDK/dependency upgrades unrelated to the task.
+- Follow Dart style, `dart format`, project lints and existing naming conventions.
+- Prefer `final`, immutable domain objects and explicit return types on public APIs.
+- Use descriptive names. Avoid abbreviations unless the domain convention is established (`CBZ`, `OPDS`, `ISBN`, `SAF`).
+- Keep functions focused; split complex workflows into named steps.
+- Comments explain why, not restate what the code does.
+- No placeholder implementations that appear complete. Mark unimplemented capabilities clearly in UI and code.
+- No dead code, fake networking, hard-coded test credentials or sample production content.
+- Avoid broad `dynamic` usage outside untrusted JSON/XML parsing boundaries. Validate and map external values immediately.
+- Prefer typed failures; never swallow exceptions silently.
+- Keep UI strings localizable. Do not hard-code user-facing text in widgets.
+- Use semantic labels and accessibility behavior for controls.
+
+### 28.2 Feature architecture
+
+- Presentation depends on domain abstractions, not Drift DAOs or Dio.
+- Domain layer remains pure Dart where possible.
+- Data layer implements repositories and provider adapters.
+- Platform-specific code is isolated behind interfaces and platform adapters.
+- `ComicSource` is a domain/API contract; a provider adapter may not modify the library/tracker database directly.
+- Metadata mapping and issue matching are pure functions with unit tests.
+- File import and archive parsing are services/use cases; no filesystem scan in a screen widget.
+- Do not let a screen coordinate sync transactions or parse ComicInfo XML itself.
+
+### 28.3 State management
+
+- Riverpod providers expose repositories and services; Notifiers coordinate screen state.
+- Use reactive Drift streams for library counts/list data.
+- Use `AsyncValue` or typed sealed states for loading/error/data.
+- Separate persistent state (DB/preferences) from transient view state (selection, dialog, text field).
+- Avoid storing large archive bytes/pages in provider state.
+- Use cancellation/disposal for network search and reader sessions.
+- Don't create a global mutable singleton for user-specific data without an explicit reason.
+
+### 28.4 Database coding
+
+- Add a migration for every schema change; update DAOs/mappers and migration tests.
+- Avoid destructive schema reset in production builds.
+- Foreign keys on; transaction boundaries explicit.
+- Test queries with duplicate series titles, duplicate issue numbers across runs and multiple variants.
+- Keep local file path/URI references separate from catalogue records.
+- Keep state transitions in domain services with tests (manual Mark Read vs progress update conflict).
+- For large queries use SQL-side filtering/sorting and paginated streams.
+
+### 28.5 Network/source coding
+
+- All requests must go through an injected provider-specific client or network service.
+- Apply timeout, response limit, cancellation and rate-limit rules.
+- No network request from `build` or widget constructors.
+- Parse JSON/XML to DTOs, validate fields, then map to domain models.
+- Keep provider-specific quirks inside that provider adapter.
+- Redact all sensitive values from logs and errors.
+- Test pagination end-of-feed, duplicate results, empty responses, 401/403/404/429/5xx, malformed payload and cancellation.
+- Do not add source/provider URL to the core app without an explicit task and terms review.
+
+### 28.6 Reader coding
+
+- Reader UI remains format-agnostic.
+- Archive page indexing and image decoding must not run on the UI isolate.
+- Always close archive/PDF/native resources on navigation, error and cancellation.
+- Use bounded caches and explicit eviction.
+- Persist progress independently from the render widget lifecycle.
+- Keep bookmarks stable across layout mode changes by storing original page index.
+- Double-page display must not alter underlying page numbering.
+- Add tests for `cover first`, split spread, wide page, RTL and page seek.
+
+### 28.7 Platform channel coding
+
+- Use Pigeon for a typed bridge if available and appropriate; otherwise define a versioned MethodChannel/EventChannel protocol.
+- Bridge DTOs must be plain serializable values. Never pass Kotlin implementation classes to Flutter.
+- No synchronous heavy work on Android main thread.
+- Use cancellation IDs for source browse/download calls.
+- Handle native extension runtime unavailable on iOS/desktop with clear `unsupportedPlatform` capability state, not a crash.
+- Keep channel method names, DTO versions and API compatibility documented in `docs/source-api.md`.
+
+### 28.8 UI coding
+
+- Every screen has loading, error, empty and content states where relevant.
+- Keep the Mihon/Komikku information hierarchy and interactions; don't use random card-style Material templates that break consistency.
+- No giant monolithic screen files. Extract feature-local widgets and providers.
+- Use slivers/lazy lists for libraries, source listings and issue lists.
+- Preserve scroll position across tab switches.
+- Use platform adaptivity for phone/tablet; no fixed-width layout assumptions.
+- Ensure buttons perform real actions; do not add decorative inert controls.
+- Avoid inventing sample counts, progress or release dates in production UI.
+
+### 28.9 Dependency management
+
+Before adding/upgrading a package:
+1. Check current pub.dev/docs and exact version.
+2. Review license and platform compatibility.
+3. Check maintenance/recent releases and open issues.
+4. Check transitive native dependencies and package size.
+5. Run `flutter pub get`, `flutter analyze`, relevant tests and Android build.
+6. Update architecture/resource documentation if the package affects core decisions.
+
+Do not add a RAR/native archive dependency until its library license is acceptable for the intended GitHub distribution and the test corpus passes on Android. Do not claim support for a platform not tested.
+
+## 29. Repository rules and Git workflow
+
+- Preserve the user's existing changes. Never reset, checkout-over or clean files you didn't create.
+- Work on a feature branch when implementing a multi-commit task; do not commit directly to `main` unless explicitly requested.
+- Do not push or create a PR unless the user explicitly requests it.
+- Keep commits small and concern-specific when commits are requested.
+- Commit messages are imperative and describe one behavior/change.
+- Never add secrets, user comic archives, source credentials, signing keys, keystores or generated local database files to Git.
+- Keep generated code only if the project convention requires it; don't hand-edit generated code.
+- Add `CHANGELOG.md` entries for user-visible releases when release workflow is established.
+- Respect upstream licenses on any adapted code. Do not copy Mihon/Komikku source code wholesale into the Flutter project. Behavioral inspiration and new implementation are preferred. If any source code is actually adapted, preserve required copyright/license notices and document exact origin.
+
+## 30. Required verification commands
+
+At minimum, run the equivalents that exist in the repository:
+
+```bash
+flutter --version
+ dart --version
+flutter pub get
+ dart format --output=none --set-exit-if-changed .
+flutter analyze
+flutter test
+flutter build apk --debug
+```
+
+When native Android Kotlin source runtime changes:
+
+```bash
+cd android
+./gradlew test
+./gradlew assembleDebug
+```
+
+Use PowerShell equivalents on Windows. If a command cannot run due to missing Android SDK/device, report the exact limitation; do not claim the build passed. Do not disable lints/tests just to get green CI. Add widget/golden/integration tests for meaningful UI behavior and archive/DB tests for domain behavior.
+
+## 31. Definition of done
+
+A task is not complete merely because it compiles. It is complete when:
+
+- Requested behavior is implemented and reachable in UI.
+- Empty/loading/error/offline paths are handled.
+- Existing user data is preserved.
+- Database migrations are safe and tested.
+- Source/file/auth errors are mapped to user-friendly states.
+- Relevant tests pass.
+- Android build passes for Android work.
+- Performance impact is reviewed for reader/library/archive work.
+- Accessibility labels and localization are included.
+- No secrets or copyrighted comic content are committed.
+- Documentation and changelog updated where applicable.
+- Final message reports exact files/features changed, commands executed and any unverified behavior.
+
+# Part VIII — Testing strategy and acceptance gates
+
+## 32. Test pyramid
+
+### 32.1 Unit tests
+
+Domain rules:
+- Series/issue/edition/variant identity and matching.
+- Issue-number parsing/sorting (`-1`, `0`, `1`, `1A`, `1.5`, `Annual 1`, `#1000` and nonnumeric specials).
+- Read-state transitions, completion threshold and reread sessions.
+- Ownership state independent from read state.
+- Event/reading-order completion with optional tie-ins.
+- Metadata precedence and user override preservation.
+- Sync merge rules and stale progress events.
+- Source manifest schema validation and field mapping.
+- OPDS feed parsing and next-link pagination.
+- Natural page sorting and ComicInfo page mapping.
+- Double-page pairing algorithm and cover-first logic.
+
+### 32.2 Database tests
+
+- Fresh schema creation.
+- Every migration from prior version.
+- Referential integrity and duplicate external IDs.
+- Query ordering with large issue counts.
+- Search and filter combinations.
+- User state separate from catalogue record.
+- Multi-transaction updates for read session + issue state.
+- Backup export/import round-trip.
+
+### 32.3 File/archive tests
+
+Create a fixtures corpus with licensed/self-created sample data:
+- CBZ with numbered filenames `1, 2, 10`.
+- CBZ with ComicInfo.xml and explicit page list.
+- CBZ with cover page role and double-page spread flag.
+- Archive with nested folders and mixed casing.
+- ZIP with hidden/macOS files and thumbnails.
+- Corrupt central directory.
+- Invalid image bytes with `.jpg` extension.
+- Very large image dimensions.
+- ZIP Slip path entry.
+- Decompression bomb-like metadata/ratio fixture.
+- Password-protected RAR and unsupported archive (if package supports).
+- RAR4, RAR5 and multi-volume files when CBR becomes supported.
+- PDF with mixed page dimensions, rotation and invalid PDF.
+- Folder URI whose Android `content://` stream does not expose absolute path.
+
+Never use commercial copyrighted comics as checked-in test fixtures. Create test page images or use verified public-domain material with explicit license/attribution.
+
+### 32.4 Source/API tests
+
+- Test fake source implementations through the same `ComicSource` interface.
+- Mock network responses; no tests should depend on a live third-party source.
+- Validate HTTPS and allowed host behavior.
+- Test redirects, cookies, token redaction and per-source isolation.
+- Rate-limit/timeout/cancel behavior.
+- APK signature verification and trust changes in Android native tests using generated test keys only.
+- Extension load failure does not disable other source integrations.
+- Source API version mismatch shown as NotLoaded/incompatible.
+
+### 32.5 Widget and golden tests
+
+- Library compact/comfortable/cover-only/list on light/dark.
+- Adaptive nav bottom/rail.
+- Library category strip and selection action toolbar.
+- Series detail phone/tablet layouts.
+- Issue list states (unread/in-progress/read/owned/variant/downloaded).
+- Source browser/repository management states.
+- Reader overlays and page slider.
+- Empty/error/offline state for main screens.
+- Accessibility semantics for covers, badges and reader controls.
+
+Golden tests must use local fixture data and deterministic font/image rendering. Do not rely on external images or network.
+
+### 32.6 Integration / device tests
+
+At least on Android:
+- First launch and onboarding.
+- Import a CBZ from Android file picker and SAF directory.
+- Kill/restart app while in reader and resume at saved page.
+- Revoke folder permission and ensure graceful reauthorization.
+- Read issue offline and update status.
+- Search/browse a fake test source.
+- Install a signed test source APK from a test repository and reject wrong signer.
+- Disable/uninstall source while preserving library entries.
+- Add/remove issue from event reading order.
+- Sign in/out and verify local data remains.
+- Sync between two test devices or emulator instances.
+- Restore a `.comicvault` backup with merge/replace preview.
+
+## 33. Provisional acceptance criteria
+
+The project is not “MVP complete” until at minimum:
+
+### Local reader MVP
+- User can import a valid CBZ and see it in Library.
+- Import extracts ComicInfo metadata without corrupting the source archive.
+- User can open and read all pages in correct order.
+- User can change page mode/direction and return to the same logical page.
+- Page progress persists across app close/reopen.
+- User can mark read/unread manually.
+- User can create and restore a backup of library/tracking metadata.
+- Corrupt/malformed archives show an error and don't crash the app.
+
+### Catalogue/tracker
+- User can find/create a series and issue record even if no file exists.
+- Multiple series runs with same title and identical issue numbers remain distinct.
+- User can track series status and issue read status separately.
+- User can track ownership independent of reading.
+- User can create a custom reading list and complete an event order.
+- External metadata IDs and provenance are retained.
+
+### Third-party source capability
+- User can add a repository, validate it, browse sources and enable/disable one.
+- Browse and search work through a test source.
+- Source failures do not break local reading/library.
+- APK source trust and signer verification is explicit and tested before any APK extension is considered release-ready.
+- OPDS source can browse and acquire a sample legal test publication.
+
+### Cloud
+- User can use app without account.
+- When signed in, supported user state syncs across two clients.
+- Outbox events are idempotent.
+- Stale page progress cannot undo a manual Mark Read action.
+- Source secrets and comic files are not uploaded as part of default sync/backup.
+
+# Part IX — Milestone roadmap
+
+## 34. Development sequence
+
+Implement vertical slices. Avoid parallel development of multiple unfinished subsystems that cannot be integrated into a usable app.
+
+### Milestone 0 — Repository foundation
+
+Deliverables:
+- Flutter project setup and selected compatible SDK.
+- Feature-first skeleton, Riverpod, go_router, Drift and Material 3 theme tokens.
+- Five-tab adaptive navigation with placeholder screens.
+- GitHub Actions for format/analyze/test/debug build.
+- CI test fixture setup and code-quality baseline.
+- Root `AGENTS.md` (this file) and architecture ADRs.
+
+Exit criteria: app launches on Android and navigates among five destinations; no feature placeholder is represented as complete.
+
+### Milestone 1 — Local CBZ library and reader
+
+Deliverables:
+- Local file/folder import using appropriate Android SAF/file-picker adapter.
+- CBZ/ZIP file identification and safe archive index.
+- ComicInfo.xml parser and local metadata preview.
+- Cover thumbnail generation and local file linking.
+- Library compact grid, comfortable grid, cover-only grid and list views.
+- Series detail with issue/file status.
+- Paged single-page reader, LTR navigation, fit modes and simple page slider.
+- Save/resume progress and explicit read/unread state.
+- Local database migration, archive tests and reader integration tests.
+
+Exit criteria: offline user can import and read a CBZ collection with correct ordering and persistent progress. No cloud account or metadata provider required.
+
+### Milestone 2 — Reader polish and file interoperability
+
+Deliverables:
+- Continuous vertical mode.
+- Landscape double-page mode and cover-first pairing.
+- Double-page split, rotation, bookmarks, page picker.
+- Crop/margin options and reader settings.
+- Page cache, bounded preload and performance metrics.
+- PDF support via validated `pdfx` adapter.
+- CBR investigation and native/package proof-of-concept; only ship once tested with RAR4/RAR5/license review.
+
+Exit criteria: reader feels responsive, configurable and stable on representative Android devices; unsupported archives fail gracefully.
+
+### Milestone 3 — Comic catalogue and issue tracking
+
+Deliverables:
+- Publisher/imprint/series/issue/variant/edition domain model.
+- Manual series/issue creation and matching UI.
+- Import metadata matching and confidence explanation.
+- GCD metadata adapter proof-of-concept after license/provenance validation.
+- Issue states, series statuses, ownership, ratings, notes and read sessions.
+- Series-level stats and next-unread logic.
+- Creator/story arc navigation.
+
+Exit criteria: user can track issues even without corresponding local files; different runs and variants are represented correctly.
+
+### Milestone 4 — Reading orders, events and personal lists
+
+Deliverables:
+- ReadingOrder and entry roles.
+- Event progress and required/optional tie-ins.
+- Metron optional connector research/implementation if access terms and API allow.
+- User-created reading lists with reorder and completion tracking.
+- Issue detail and event screens.
+
+Exit criteria: user can track a multi-series crossover with correct ordering and optional tie-ins.
+
+### Milestone 5 — Browse and source engine
+
+Deliverables:
+- Browse tabs for Discover, Sources, Feed, Repositories.
+- `ComicSource` Dart interface and fake/test provider.
+- OPDS 1.2 support.
+- Declarative source-manifest schema + validation.
+- Repository add/refresh/remove UX.
+- Android Kotlin source API module and Flutter bridge design/contract.
+- Signed test APK extension installation/trust prototype.
+- Source settings, rate limiting, global search and error isolation.
+
+Exit criteria: user can add a test repository, browse source catalogs, open a series/issue and read an acquired legal test archive or remote page. Native source trust controls are test-verified before production release.
+
+### Milestone 6 — External catalogue and remote libraries
+
+Deliverables:
+- GCD integration hardened, attribution and share-alike compliance.
+- Metron optional user-token integration if permitted.
+- Open Library edition/ISBN enrichment.
+- Optional Komga/Kavita connectors.
+- Artwork source/provenance UI.
+
+Exit criteria: metadata comes from multiple adapters without provider IDs leaking into UI/domain logic.
+
+### Milestone 7 — Sync, accounts and backup
+
+Deliverables:
+- Supabase auth optional sign-in.
+- PostgreSQL schema and RLS.
+- Local outbox/incremental sync and conflict resolution.
+- Two-device sync tests.
+- `.comicvault` manual export/import.
+- Optional automatic cloud backup.
+
+Exit criteria: local-only still works; sync handles offline edits and conflict cases without losing manual read-state changes.
+
+### Milestone 8 — Advanced features and polish
+
+Possible deliverables:
+- Reading statistics and year-in-review.
+- Barcode scanning and ownership inventory.
+- Guided panel view / auto panel detection.
+- Advanced search syntax, smart lists and filters.
+- New release calendar/pull-list behavior where supported by legal/available metadata sources.
+- User-created theme palettes.
+- Desktop/tablet polish and other Flutter targets.
+- Community lists/profile only if core reader is stable.
+
+Exit criteria: feature should have user evidence and clear maintenance cost; don't add social/community features ahead of reader/source reliability.
+
+## 35. Recommended first implementation task for an agent
+
+When pointed at a new or existing repo, do not start by implementing all of Milestone 1. First inspect the repository and return a short implementation plan with:
+
+1. Existing app structure and current implementation status.
+2. Flutter/Dart and Android toolchain versions.
+3. Existing dependencies and conflicts with this spec.
+4. Gaps vs Milestone 0 and the first vertical slice.
+5. Relevant platform/build blockers.
+
+Then implement only the missing Milestone 0 foundation, or if the repository already has that, implement the smallest testable local CBZ vertical slice. Do not build cloud sync, remote sources or social screens before the local reader is working.
+
+# Part X — Research references, unresolved decisions and glossary
+
+## 36. Authoritative links to keep close
+
+### Mihon / Komikku
+- Mihon repository: https://github.com/mihonapp/mihon
+- Mihon agent guide: https://github.com/mihonapp/mihon/blob/main/AGENTS.md
+- Mihon library screen: https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryTab.kt
+- Mihon library components: https://github.com/mihonapp/mihon/tree/main/app/src/main/java/eu/kanade/presentation/library/components
+- Mihon reader viewer: https://github.com/mihonapp/mihon/tree/main/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer
+- Mihon reader loaders: https://github.com/mihonapp/mihon/tree/main/app/src/main/java/eu/kanade/tachiyomi/ui/reader/loader
+- Mihon source API: https://github.com/mihonapp/mihon/tree/main/source-api/src/main/kotlin/eu/kanade/tachiyomi/source
+- Mihon extension loader: https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/extension/util/ExtensionLoader.kt
+- Komikku repository: https://github.com/komikku-app/komikku
+- Komikku agent guide: https://github.com/komikku-app/komikku/blob/master/AGENTS.md
+- Komikku change log: https://github.com/komikku-app/komikku/blob/master/CHANGELOG.md
+
+### Reader/library products- Panels: https://www.panels.app/
+- YACReader feature overview: https://www.yacreader.com/features
+- YACReader release notes: https://github.com/YACReader/yacreader/releases
+- ComicScreen: https://play.google.com/store/apps/details?id=com.viewer.comicscreen
+- Perfect Viewer: https://play.google.com/store/apps/details?id=com.rookiestudio.perfectviewer
+- ComicRack docs: https://www.comicrack.app/docs/
+- League of Comic Geeks: https://leagueofcomicgeeks.com/
+- CLZ Comics: https://clz.com/comics/mobile
+- Komga: https://komga.org/
+- Kavita: https://www.kavitareader.com/
+
+### Catalogue and protocols
+- GCD: https://www.comics.org/
+- Metron: https://metron.cloud/
+- Metron API: https://github.com/Metron-Project/metron/blob/master/api/README.md
+- Open Library API: https://openlibrary.org/developers/api
+- ComicInfo specification: https://github.com/anansi-project/comicinfo
+- OPDS home: https://opds.io/
+- OPDS specifications: https://specs.opds.io/
+
+### Flutter / backend
+- Flutter architecture guidance: https://docs.flutter.dev/app-architecture
+- Flutter performance guidance: https://docs.flutter.dev/perf
+- Riverpod: https://riverpod.dev/
+- go_router: https://pub.dev/packages/go_router
+- Drift: https://pub.dev/packages/drift
+- archive: https://pub.dev/packages/archive
+- pdfx: https://pub.dev/packages/pdfx
+- RAR candidate: https://pub.dev/packages/rar
+- file_picker: https://pub.dev/packages/file_picker
+- Supabase Flutter quickstart: https://supabase.com/docs/guides/getting-started/quickstarts/flutter
+- Supabase Auth architecture: https://supabase.com/docs/guides/auth/architecture
+
+## 37. Unresolved decisions (must be investigated, not guessed)
+
+These are genuine open decisions, not blockers to the local reader:
+
+1. **Brand/name/logo:** product name and visual identity are not selected. Use neutral `Comic Reader` internal package name until user decides.
+2. **Source extension compatibility:** decide whether to support Mihon-compatible APK ABI, a new ComicSource APK ABI, or both. Build a Kotlin proof-of-concept before promising ecosystem compatibility.
+3. **APK install strategy:** Android private install vs OS package install has UX/security implications; prototype both only if needed. A user-facing trust model is mandatory.
+4. **Source repository schema:** no universal repository index for a Western comic app exists. Define a versioned schema and publish JSON Schema + sample repo.
+5. **GetComics adapter:** no stable public API/integration license established. Do not implement an official bundled adapter until terms/permission and technical reliability are reviewed. Community/user-provided adapters are still a separate source governance question.
+6. **GCD API and reuse:** verify current API availability, rate limits and CC BY-SA obligations. Check cover license separately.
+7. **Metron data reuse:** verify its terms/license for catalog caching and redistribution. Personal token integration is optional; do not hardwire it as global anonymous metadata service.
+8. **RAR/CB7 native libraries:** validate license, platform support, memory use and format test corpus before committing.
+9. **Supabase cost/retention:** define quota and backup retention once expected user base/usage is known. Local-only mode remains default.
+10. **Non-Android extension support:** iOS cannot execute arbitrary third-party code under normal app-store constraints. Keep OPDS/manifest sources as portable solution; don't promise APK extension parity on iOS.
+11. **Issue identity matching:** variants, printings and collected editions can be complex; validate against real GCD/Metron records before finalizing unique constraints.
+12. **Cloud storage provider choice:** start with user-provided files/OPDS and optional server connectors. Add Google Drive/Dropbox/OneDrive native OAuth integrations only when user need justifies maintenance and provider OAuth verification.
+
+## 38. Glossary
+
+- **Series/run:** A distinct comic-book publication run; not necessarily unique by title.
+- **Issue:** A single periodical issue within a series.
+- **Variant:** Alternate cover/printing edition of an issue.
+- **Annual/special/one-shot:** Special publication that may be associated with a series but should not be forced into regular numbering.
+- **Edition:** A book/collection such as TPB, HC, omnibus or digital edition.
+- **Story arc/event:** A narrative that may cross multiple series.
+- **Reading order:** A curated sequence of issues/chapters across one or more series.
+- **OPDS:** Open Publication Distribution System; a catalog/acquisition protocol for digital publications.
+- **ComicInfo.xml:** Embedded metadata format commonly found in comic archives.
+- **SAF:** Android Storage Access Framework; user-granted URI access to files/folders.
+- **CBZ:** ZIP-compressed comic archive.
+- **CBR:** RAR-compressed comic archive.
+- **CB7:** 7-Zip comic archive.
+- **Outbox sync:** Local event queue uploaded to cloud when network is available.
+- **Metadata provenance:** Record of which provider/user/file supplied a field and under what license/source.
+
+---
+
+## 39. Final instruction to the coding agent
+
+Build the local comic reader and library first. The main app must be excellent without a cloud account, metadata API, source repository or remote server. Then add the catalogue/tracker, followed by OPDS/HTTP sources and the Android APK extension bridge. Preserve the Mihon/Komikku interaction model while designing the underlying entities, reader controls and tracker around Western comics. Keep provider integrations replaceable, preserve user data, verify licenses and signatures, and never claim an integration works until the real feature has been built and tested.
+
+**When in doubt, preserve local reading and tracking, preserve user data, and keep the provider/source dependency optional.**
+
+# Part XI — GitHub distribution, source governance and release engineering
+
+## 40. Distribution model
+
+The intended primary distribution channel is GitHub Releases with direct Android APK downloads. Do not design product requirements around Google Play or Apple's App Store review process. The source repository may be public and the app may be installed manually by users.
+
+This does not remove platform security constraints. Android still enforces package signing and user-controlled installation settings. iOS has no equivalent for arbitrary third-party APK-style source code; keep source support there limited to portable protocols and approved integrations.
+
+### 40.1 Android build variants
+
+Use at least:
+- `debug`: application ID suffix for development, debug signing, test source repo fixtures allowed.
+- `release`: production app ID, release signing, no mock providers or development menus.
+
+Optional `profile` or `preview` only if there is a real distribution need. Do not create many product flavors prematurely.
+
+Release package ID should be selected by the user/project owner before public beta. Until then, use a clearly marked placeholder application ID in project config and never publish a release with an accidental placeholder ID.
+
+### 40.2 Release assets
+
+Each GitHub release should include:
+- Signed APK (universal or ABI split; choose after plugin/native library compatibility tests).
+- SHA-256 checksum file.
+- Release notes/changelog.
+- Version/build number and minimum Android version.
+- Source-code tag and Git commit SHA.
+- License/attribution updates where relevant.
+
+Do not store the Android signing keystore or passwords in the repository. Use GitHub Actions encrypted secrets or an external signing service. Back up signing key and recovery material securely; losing the key can prevent users from updating over an installed release.
+
+### 40.3 GitHub Actions workflow
+
+Required CI workflow on pull request/push:
+1. Checkout repository.
+2. Install pinned Flutter stable and Java/Android SDK toolchain.
+3. `flutter pub get` with lockfile enforced.
+4. Format check.
+5. `flutter analyze`.
+6. Unit/widget tests.
+7. Android debug build.
+8. Optional native Kotlin tests/build if extension runtime changed.
+9. Upload test APK/build logs as CI artifact for debugging, not as public release.
+
+Release workflow on version tag (`vX.Y.Z`):
+1. Verify tag and clean commit.
+2. Run all CI checks.
+3. Build signed release APK.
+4. Generate SHA-256 sums.
+5. Generate software bill of materials/dependency license report if tooling allows.
+6. Attach artifacts to GitHub Release.
+7. Publish release notes.
+
+Avoid exposing signing secrets to pull-request workflows from forks. Do not run untrusted PR code in a privileged signing job.
+
+### 40.4 In-app update checks
+
+An in-app GitHub Release checker is optional P2. If implemented:
+- Check only the official repository configured by the project, with a user-visible update setting.
+- Show version, changelog and release asset details.
+- Verify APK signature matches the installed app before presenting/installing an update.
+- Prefer Android package installer confirmation; do not silently replace the app.
+- Handle GitHub API rate limits and network unavailability.
+- Permit manual download from GitHub Releases.
+- Never fetch executable updates from source repositories or third-party source addon feeds.
+
+## 41. Source repository governance
+
+A Mihon-like source ecosystem becomes a product and community project, not merely an HTTP client. Define governance before accepting public source repositories.
+
+### 41.1 Repository listing policy
+
+A source repository index should contain maintainer identity, repository homepage, contact/report URL, schema version and source entries. Each source entry should declare:
+- source ID and version;
+- supported app/source API version;
+- language and publisher/category labels;
+- platform support;
+- capabilities;
+- source website/homepage;
+- code license and repository URL for native extensions;
+- content warning;
+- signature/checksum information where executable;
+- optional terms/privacy notice.
+
+No repository should be described as “officially verified” unless the project has a clear review procedure and meaning for that label. Use labels such as “user-added”, “community listed”, “project maintained” and “signer trusted” with precise meanings.
+
+### 41.2 Source moderation and safety
+
+- Provide report/remove/block controls.
+- Maintain a denylist mechanism for known malicious or compromised repository signatures, with transparent reason/versioning.
+- Keep a local quarantine state for failed signature, invalid manifest or suspicious permission declarations.
+- Do not conflate content rating/age warnings with malware trust.
+- Preserve source manifest and APK version in diagnostics to reproduce bugs.
+- Community source repo addition is user-controlled; adding a repository does not automatically grant its code trust.
+
+### 41.3 Terms and content provenance
+
+The application should not host comic pages by default. However, “we host no content” or a disclaimer does not automatically resolve rights or liability. The project should:
+- Document that users configure third-party content sources at their discretion.
+- Avoid bundling copyrighted comics or cover art without rights.
+- Avoid bypassing DRM, account restrictions, subscription paywalls or access controls.
+- Follow source provider terms, rate limits and robots/API policies where applicable.
+- Remove/disable a project-maintained adapter if the provider objects or terms prohibit integration.
+- Keep local-file reading independent from source catalog availability.
+- Provide an issue/reporting channel for rights-holder notices and security reports.
+
+The application source code license is a separate decision from comic metadata/artwork/content licenses. The agent must not select a license on behalf of the project owner without explicit direction. Add a `LICENSE` once decided; until then, don't claim the repository is open source under a particular license.
+
+## 42. Build and release acceptance criteria
+
+A GitHub release is ready only when:
+- Release APK installs on a clean supported Android device.
+- Release APK can update an earlier build signed with the same key.
+- No debug menus, fake data or test source repos are enabled by default.
+- Source/API secrets and signing material are absent from app binary and Git history.
+- File import and local reading do not require Google Play services.
+- Release notes describe known limitations and breaking migrations.
+- SHA-256 checksum can be verified.
+- License/notice screen contains required third-party licenses.
+- Source APK runtime is disabled or clearly marked experimental until signer/trust tests pass.
+
+# Part XII — Architecture decision records
+
+Use `docs/decisions/ADR-NNNN-title.md` for major changes. The following baseline decisions should be recorded when project bootstrap occurs.
+
+## ADR-0001: Flutter Android-first, native source bridge
+
+**Status:** Proposed baseline.
+
+**Decision:** Build Flutter UI and shared Dart domain/data layers. Keep Android extension APK loading in a Kotlin module behind typed Flutter platform channels. Portable OPDS and declarative HTTP sources remain cross-platform.
+
+**Reason:** Mihon extensions are Android APKs loaded through Android package/classloader mechanisms; Flutter AOT does not provide a cross-platform arbitrary Dart plugin mechanism.
+
+**Trade-off:** There are two implementation languages and platform-specific source features. This is preferable to pretending APK-style extensions can run unchanged on iOS/desktop.
+
+## ADR-0002: Local-first storage
+
+**Status:** Proposed baseline.
+
+**Decision:** Drift/SQLite is required and must be the authoritative local store. Backend is optional.
+
+**Reason:** Reader must work offline and without accounts.
+
+**Trade-off:** Sync needs an explicit event/outbox architecture, not just remote CRUD calls.
+
+## ADR-0003: Separate catalogue, content and tracker
+
+**Status:** Proposed baseline.
+
+**Decision:** Metadata providers, content sources and tracker backend are separate domain interfaces.
+
+**Reason:** GCD/Metron do not necessarily distribute page content; source archives may lack rich catalogue data; the tracker should survive provider changes.
+
+## ADR-0004: Western comic issue identity
+
+**Status:** Proposed baseline.
+
+**Decision:** Series/run, issue, variant/printing and collected edition are different concepts. Preserve display issue number as text.
+
+**Reason:** Reboots, annuals, variants and numbering overlap make manga-style title+chapter number identity unsafe.
+
+## ADR-0005: No arbitrary downloaded Dart execution in initial app
+
+**Status:** Proposed baseline.
+
+**Decision:** Portable source plugins are declarative HTTP/OPDS manifests. Android APK extensions are separate native runtime. No downloaded Dart bytecode/eval.
+
+**Reason:** Flutter AOT and platform security constraints; downloaded code needs a clear trust model.
+
+## ADR-0006: Metadata provenance and artwork licensing
+
+**Status:** Proposed baseline.
+
+**Decision:** Every third-party metadata/artwork record retains provider/source/license provenance; artwork is handled separately from metadata.
+
+**Reason:** GCD data license and cover-image rights differ; provider API availability does not equal redistribution permission.
+
+---
+
+## 43. Final scope guardrails
+
+Prioritize in this order:
+
+1. Local comic reading must be reliable.
+2. Library management must feel close to Mihon/Komikku.
+3. Series/issue tracking must correctly model Western comics.
+4. Sources and third-party repositories must be flexible and isolated.
+5. Metadata enrichment and events make the tracker valuable.
+6. Cloud sync/backups make the personal library portable.
+7. Community features and advanced automation come later.
+
+Do not let:
+- a single content website dictate the architecture;
+- a single metadata provider dictate the database IDs;
+- source APK failures affect local content;
+- cloud account requirements block local use;
+- publisher or edition assumptions flatten issue variants;
+- beautiful library UI conceal a slow/unreliable reader;
+- a large set of settings delay a working first vertical slice.
+
+The goal is a coherent ecosystem. Every feature must strengthen the core loop:
+
+**Discover or import a comic → identify its series and issue → add it to a personal library → read it → track progress/ownership → continue through a run or event → sync/backup the personal collection.**
