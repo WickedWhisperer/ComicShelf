@@ -48,8 +48,9 @@ class DestinationScreen extends StatelessWidget {
     : this._(
         title: 'More',
         description:
-            'Settings, downloads, reading lists, statistics, backup and '
-            'optional account features will be added in their milestones.',
+            'Settings, downloads, statistics, backup and optional account features '
+            'will be added in later milestones. Your personal reading lists '
+            'and events are available below.',
         icon: Icons.more_horiz,
       );
 
