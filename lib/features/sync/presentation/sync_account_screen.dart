@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../library/data/comic_shelf_database.dart';
 import '../data/supabase_auth_client.dart';
+import '../data/sync_account_link_service.dart';
 
 class SyncAccountScreen extends StatefulWidget {
   const SyncAccountScreen({super.key});
@@ -21,6 +23,12 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
   bool _isRestoring = true;
   String? _message;
   String? _error;
+  String? _linkError;
+  SyncAccountLinkPreview? _linkPreview;
+  SyncAccountLinkChoice _linkChoice =
+      SyncAccountLinkChoice.uploadLocalAndMerge;
+  bool _isLoadingLinkPreview = false;
+  bool _isSavingLinkChoice = false;
 
   @override
   void initState() {
@@ -45,6 +53,7 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
         _session = session;
         _isRestoring = false;
       });
+      if (session != null) await _loadAccountLinkPreview();
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -84,6 +93,7 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
               ? 'Account created. Follow the email confirmation instructions, then sign in.'
               : 'Account created and signed in.';
         });
+        if (session != null) await _loadAccountLinkPreview();
       } else {
         final session = await _client!.signIn(
           email: email,
@@ -92,8 +102,9 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
         if (!mounted) return;
         setState(() {
           _session = session;
-          _message = 'Signed in. Cloud sync is not enabled yet.';
+          _message = 'Signed in. Review the first-sync options below.';
         });
+        await _loadAccountLinkPreview();
       }
     } on SupabaseAuthException catch (error) {
       if (!mounted) return;
@@ -112,6 +123,71 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
       });
     } finally {
       if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _loadAccountLinkPreview() async {
+    final session = _session;
+    final client = _client;
+    if (session == null || client == null) return;
+    setState(() {
+      _isLoadingLinkPreview = true;
+      _linkError = null;
+    });
+    ComicShelfDatabase? database;
+    try {
+      database = await ComicShelfDatabase.open();
+      final service = SyncAccountLinkService(
+        database: database,
+        authClient: client,
+      );
+      final preview = await service.loadPreview();
+      final savedChoice = await service.getSavedChoice(session.userId);
+      if (!mounted) return;
+      setState(() {
+        _linkPreview = preview;
+        _linkChoice =
+            savedChoice ?? SyncAccountLinkChoice.uploadLocalAndMerge;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _linkError =
+            'Could not load the account preview. Check your connection and retry.';
+      });
+    } finally {
+      await database?.close();
+      if (mounted) setState(() => _isLoadingLinkPreview = false);
+    }
+  }
+
+  Future<void> _saveAccountLinkChoice() async {
+    final session = _session;
+    if (session == null) return;
+    setState(() {
+      _isSavingLinkChoice = true;
+      _linkError = null;
+    });
+    ComicShelfDatabase? database;
+    try {
+      database = await ComicShelfDatabase.open();
+      await SyncAccountLinkService(
+        database: database,
+        authClient: _client!,
+      ).saveChoice(userId: session.userId, choice: _linkChoice);
+      if (!mounted) return;
+      setState(() {
+        _message =
+            'First-sync preference saved on this device. No data has been uploaded or downloaded.';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _linkError = 'Could not save this preference. Please try again.';
+      });
+    } finally {
+      await database?.close();
+      if (mounted) setState(() => _isSavingLinkChoice = false);
     }
   }
 
@@ -189,6 +265,21 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
                 _error = null;
               }),
             ),
+          if (_session != null) ...[
+            const SizedBox(height: 20),
+            _AccountLinkPanel(
+              preview: _linkPreview,
+              choice: _linkChoice,
+              isLoading: _isLoadingLinkPreview,
+              isSaving: _isSavingLinkChoice,
+              error: _linkError,
+              onChoiceChanged: (choice) {
+                if (choice != null) setState(() => _linkChoice = choice);
+              },
+              onSave: _saveAccountLinkChoice,
+              onRefresh: _loadAccountLinkPreview,
+            ),
+          ],
           if (_message != null) ...[
             const SizedBox(height: 16),
             Text(
@@ -333,9 +424,9 @@ class _SignedInPanel extends StatelessWidget {
             Text(session.email ?? session.userId),
             const SizedBox(height: 12),
             const Text(
-              'Account authentication is available. Device sync and cloud '
-              'backup are not active until their transport and initial '
-              'account-link flow are implemented.',
+              'Account authentication is available. Review and save a first-sync '
+              'preference below. Data transfer remains disabled until the sync '
+              'transport and typed event handlers are complete.',
             ),
             const SizedBox(height: 12),
             OutlinedButton(
@@ -348,3 +439,130 @@ class _SignedInPanel extends StatelessWidget {
     );
   }
 }
+
+class _AccountLinkPanel extends StatelessWidget {
+  const _AccountLinkPanel({
+    required this.preview,
+    required this.choice,
+    required this.isLoading,
+    required this.isSaving,
+    required this.error,
+    required this.onChoiceChanged,
+    required this.onSave,
+    required this.onRefresh,
+  });
+
+  final SyncAccountLinkPreview? preview;
+  final SyncAccountLinkChoice choice;
+  final bool isLoading;
+  final bool isSaving;
+  final String? error;
+  final ValueChanged<SyncAccountLinkChoice?> onChoiceChanged;
+  final VoidCallback onSave;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('First sync', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 8),
+            const Text(
+              'Review what is currently on this device and in the account '
+              'before choosing how they should be linked.',
+            ),
+            const SizedBox(height: 12),
+            if (isLoading)
+              const Center(child: CircularProgressIndicator())
+            else if (preview == null)
+              OutlinedButton.icon(
+                onPressed: onRefresh,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Load account preview'),
+              )
+            else ...[
+              Text(
+                'This device: ${preview!.localRecordCount} syncable records',
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                preview!.localCounts.entries
+                    .map((entry) => '${_formatCountLabel(entry.key)}: ${entry.value}')
+                    .join(' · '),
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Cloud: ${preview!.cloudEventCount} stored sync events',
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'The cloud number is an event count, not a distinct-record '
+                'count. The current server stores an append-only event log; '
+                'a record-level preview will be available with the projection '
+                'and sync transport.',
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              for (final option in SyncAccountLinkChoice.values)
+                RadioListTile<SyncAccountLinkChoice>(
+                  contentPadding: EdgeInsets.zero,
+                  value: option,
+                  groupValue: choice,
+                  onChanged: isSaving ? null : onChoiceChanged,
+                  title: Text(option.label),
+                  subtitle: Text(option.description),
+                ),
+              FilledButton(
+                onPressed: isSaving ? null : onSave,
+                child: isSaving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Save first-sync preference'),
+              ),
+              TextButton.icon(
+                onPressed: isLoading ? null : onRefresh,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Refresh preview'),
+              ),
+            ],
+            if (error != null) ...[
+              const SizedBox(height: 8),
+              Text(error!, style: TextStyle(color: theme.colorScheme.error)),
+            ],
+            const SizedBox(height: 8),
+            Text(
+              'Saving this choice does not start a transfer. Local records '
+              'remain untouched, and you can change the preference later.',
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _formatCountLabel(String key) => switch (key) {
+    'librarySeries' => 'Series',
+    'libraryIssues' => 'Issues',
+    'seriesStates' => 'Series states',
+    'issueStates' => 'Issue states',
+    'readSessions' => 'Read sessions',
+    'bookmarks' => 'Bookmarks',
+    'readingLists' => 'Lists',
+    'readingListItems' => 'List entries',
+    'categories' => 'Categories',
+    _ => key,
+  };
+}
+
