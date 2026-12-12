@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:path_provider/path_provider.dart';
@@ -129,7 +130,12 @@ class ComicImportService {
         );
       } finally {
         if (cached != null) {
-          await storage.deleteCachedFile(cached.path);
+          try {
+            await storage.deleteCachedFile(cached.path);
+          } catch (_) {
+            final temporaryFile = File(cached.path);
+            if (await temporaryFile.exists()) await temporaryFile.delete();
+          }
         }
         completed++;
         onProgress?.call(completed, documents.length);
@@ -186,6 +192,9 @@ class ComicImportService {
 
   String _friendlyError(Object error) {
     if (error is FormatException) return error.message;
+    if (error is PlatformException) {
+      return error.message ?? 'Android could not read the selected document.';
+    }
     if (error is FileSystemException) {
       return 'The selected document could not be read. Its permission may have been revoked.';
     }
