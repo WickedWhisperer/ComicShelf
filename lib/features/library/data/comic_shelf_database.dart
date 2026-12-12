@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../domain/comic_import_candidate.dart';
 import '../../catalogue/domain/catalogue_models.dart';
+import '../../catalogue/domain/issue_number_sort.dart';
 import '../domain/library_category.dart';
 import '../domain/library_query.dart';
 import '../domain/local_comic.dart';
@@ -526,7 +527,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
         Variable.withString(issue.id),
         Variable.withString(issue.seriesId),
         Variable.withString(issue.displayNumber),
-        Variable<double>(issue.numberSort),
+        Variable<double>(issue.numberSort ?? issueNumberSortValue(issue.displayNumber)),
         Variable<String>(issue.title),
         Variable<String>(issue.coverDate),
         Variable<String>(issue.storeDate),
