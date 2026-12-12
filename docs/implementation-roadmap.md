@@ -169,20 +169,38 @@ Acceptance:
 
 **Branch:** `feat/comic-catalogue`  
 **Milestone:** 3  
-**Commits:**
-1. `feat(catalogue): add publisher, imprint, creator and series models`
-2. `feat(catalogue): add issue, variant, printing and edition identity`
-3. `feat(tracker): add library ownership and reading states`
-4. `feat(tracker): add ratings, notes, grading and purchase details`
-5. `feat(metadata): add manual matching and conflict resolution`
-6. `feat(metadata): add GCD adapter proof-of-concept after API/license validation`
-7. `test(catalogue): cover reboots, annuals, variants and collected editions`
+**Status:** Local-first catalogue/tracker implementation complete; automated validation is running. Physical Android verification remains a manual device gate. Live GCD transport is explicitly deferred to the external-catalogue milestone because this PR only ships a deterministic mapper, not a network client.
 
-Acceptance:
-- Local file can exist without a catalogue match.
-- Reboots and duplicate issue numbers cannot collide.
-- Metadata provenance and user overrides survive refresh.
-- Tracker remains fully local without an account.
+### Implementation record
+
+- Added schema v5 catalogue/tracker tables and schema v6 provider-candidate review storage. The normalized model covers publisher, imprint, creator, series/run, issue, issue variant, edition, edition-to-issue, issue credit, external identifier, metadata field provenance, local-file link, library membership, series/issue tracking, read sessions and competing provider candidate values.
+- Preserved issue display numbers as text and intentionally avoided uniqueness by issue number/title so annuals, suffixes, fractional numbering and reboots remain distinct.
+- Kept local imports independent of catalogue links; matching is an optional relationship, not a requirement for library membership.
+- Added domain models for catalogue entities, variant/edition records and separate series/issue reading and ownership state.
+- Added local catalogue persistence and Browse UI for manual series/issue creation, series library membership, series status, issue read status and ownership status. Issue detail editing also covers rating, personal notes, condition, grade and purchase amount/currency/store.
+- Added a scored manual local-file-to-issue matching sheet from comic detail. Candidates expose score, run identity, publisher, matched fields and mismatches; a high-confidence unique candidate is highlighted but the user confirms the link.
+- Added explainable match scoring with matched fields/mismatches and a conservative auto-match threshold/lead rule.
+- Added field-level metadata merge precedence: user override > ComicInfo > primary provider > secondary provider.
+- Added a versioned GCD v1 payload mapper. It does not make live requests or import cover artwork; GCD's API schema is unstable and cover-art rights are separate from metadata licensing.
+- Added creator directory search, creator detail with issue-credit history, manual issue-credit entry, and a metadata provenance browser showing provider, field, retrieval time, license, confidence and source URL. Added a real field-conflict review workflow: persist provider candidate values, compare each against the current catalogue value, accept a provider value or retain the current value, and mark competing candidates selected/dismissed/superseded.
+- Added schema v1→v6, v2→v6 and v4→v6 migration coverage, including preservation of historical local comic metadata and page-index records; catalogue/tracker persistence, issue-matching, metadata precedence, provider-candidate resolution, GCD mapping, creator-credit and provenance-query tests.
+
+### Remaining acceptance
+
+- [x] Verify schema v1→v6 upgrade on a full historical local-comic/page fixture, preserving existing metadata and page records.
+- [x] Persist competing provider candidate values and provide an explicit field-conflict review/selection workflow.
+- **Deferred to PR 10:** live GCD API transport and a captured live-response fixture. PR 6 intentionally ships only the versioned mapper. The production API is experimental and its response schema is explicitly unstable; no synthetic payload is labelled as a captured response.
+- [x] Add issue-level ratings, notes, grade/condition and purchase-detail editing UI.
+- [x] Add catalogue creator detail/navigation and issue credits UI.
+- [ ] Run formatter, analyzer, all tests and Android debug build on the final PR head after the conflict-review changes.
+- [ ] Verify Browse, matching, creator credits and tracker interactions on physical Android.
+
+### Provider constraints
+
+- GCD API v1 is isolated behind a versioned mapper; its API field schema and response format are explicitly unstable, and anonymous access is documented as limited/testing-only. Live transport and captured-response validation are deferred to PR 10. CC BY-SA 4.0 attribution/provenance must accompany imported data. Cover scans are not assumed licensed for app display or caching.
+- Metron remains optional and requires user-supplied authentication; its adapter is deferred to PR 7/10 and read-only first.
+- Comic Vine is not integrated because its published terms are restrictive for replacement/redistribution use.
+- No provider account is required for local catalogue/tracker functionality.
 
 ## PR 7 — Events and reading orders
 

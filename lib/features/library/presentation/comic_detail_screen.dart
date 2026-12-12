@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/local_comic.dart';
+import '../../catalogue/domain/issue_matcher.dart';
 import 'library_providers.dart';
 
 class ComicDetailScreen extends ConsumerWidget {
@@ -111,6 +112,106 @@ class ComicDetailScreen extends ConsumerWidget {
     summary.dispose();
   }
 
+  Future<void> _matchToCatalogue(
+    BuildContext context,
+    WidgetRef ref,
+    LocalComic comic,
+  ) async {
+    final database = await ref.read(comicShelfDatabaseProvider.future);
+    if (!context.mounted) return;
+
+    final candidates = await database.getCatalogueIssueCandidates();
+    if (!context.mounted) return;
+    if (candidates.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Add catalogue series and issues before matching.'),
+        ),
+      );
+      return;
+    }
+
+    final input = IssueMatchInput(
+      seriesTitle: comic.effectiveSeries,
+      publisher: comic.effectivePublisher,
+      startYear: int.tryParse(comic.effectiveYear ?? ''),
+      volume: comic.effectiveVolume,
+      displayNumber: comic.effectiveIssueNumber,
+      issueTitle: comic.effectiveTitle,
+    );
+    final matchResult = rankIssueMatches(input, candidates);
+    final selected = await showDialog<MatchCandidate>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Match local file to issue'),
+        content: SizedBox(
+          width: 480,
+          height: 420,
+          child: ListView.builder(
+            itemCount: matchResult.rankedCandidates.length,
+            itemBuilder: (context, index) {
+              final match = matchResult.rankedCandidates[index];
+              final issue = match.candidate.issue;
+              final series = match.candidate.series;
+              final isStrongMatch =
+                  matchResult.autoMatch?.candidate.issue.id == issue.id;
+              final run = [
+                if (series.volume != null) 'Vol. ${series.volume}',
+                if (series.startYear != null) series.startYear.toString(),
+                if (match.candidate.publisher != null)
+                  match.candidate.publisher!,
+              ].join(' • ');
+              final explanation = [
+                if (match.matchedFields.isNotEmpty)
+                  'Matched: ${match.matchedFields.join(', ')}',
+                if (match.mismatches.isNotEmpty)
+                  'Differs: ${match.mismatches.join(', ')}',
+              ].join('\n');
+              return ListTile(
+                leading: CircleAvatar(child: Text(match.score.toString())),
+                title: Text('${series.title} #${issue.displayNumber}'),
+                subtitle: Text(
+                  [
+                    if (run.isNotEmpty) run,
+                    if (issue.title != null) issue.title!,
+                    if (isStrongMatch) 'Strong, unique match candidate',
+                    explanation,
+                  ].join('\n'),
+                ),
+                isThreeLine: true,
+                onTap: () => Navigator.pop(dialogContext, match),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (selected == null) return;
+
+    await database.linkLocalComicToIssue(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      localComicId: comic.id,
+      issueId: selected.candidate.issue.id,
+      confidence: selected.score / 100,
+      source: 'manual',
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Linked to ${selected.candidate.series.title} '
+          '#${selected.candidate.issue.displayNumber}.',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final comic = ref.watch(localComicProvider(comicId));
@@ -168,6 +269,11 @@ class ComicDetailScreen extends ConsumerWidget {
                 onPressed: () => context.push('/reader/${item.id}'),
                 icon: const Icon(Icons.menu_book_outlined),
                 label: const Text('Read comic'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _matchToCatalogue(context, ref, item),
+                icon: const Icon(Icons.link),
+                label: const Text('Match to catalogue issue'),
               ),
               const Divider(height: 32),
               Text('Comic metadata', style: theme.textTheme.titleMedium),

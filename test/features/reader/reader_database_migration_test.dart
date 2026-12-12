@@ -6,7 +6,128 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('reader bookmark schema migrations', () {
-    test('upgrades a schema v2 database through v3 to v4', () async {
+    test('upgrades a full historical schema v1 fixture through v6', () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'comic-shelf-schema-v1-',
+      );
+      final database = ComicShelfDatabase(
+        NativeDatabase(
+          File('${directory.path}/comic-shelf.sqlite'),
+          setup: (database) {
+            database.execute('''
+              CREATE TABLE local_comics (
+                id TEXT PRIMARY KEY NOT NULL,
+                source_uri TEXT NOT NULL UNIQUE,
+                file_name TEXT NOT NULL,
+                file_size INTEGER NOT NULL,
+                imported_at INTEGER NOT NULL,
+                page_count INTEGER NOT NULL,
+                cover_path TEXT NOT NULL,
+                sha256 TEXT NOT NULL,
+                series TEXT,
+                title TEXT,
+                issue_number TEXT,
+                volume TEXT,
+                publisher TEXT,
+                summary TEXT,
+                year TEXT,
+                comicinfo_xml TEXT,
+                metadata_warning TEXT
+              )
+            ''');
+            database.execute('''
+              CREATE TABLE comic_pages (
+                id TEXT PRIMARY KEY NOT NULL,
+                comic_id TEXT NOT NULL REFERENCES local_comics(id)
+                  ON DELETE CASCADE,
+                page_index INTEGER NOT NULL,
+                archive_path TEXT NOT NULL,
+                uncompressed_size INTEGER NOT NULL,
+                compressed_size INTEGER NOT NULL,
+                crc32 INTEGER NOT NULL,
+                role TEXT,
+                double_page INTEGER NOT NULL DEFAULT 0,
+                UNIQUE(comic_id, page_index)
+              )
+            ''');
+            database.execute('''
+              INSERT INTO local_comics (
+                id, source_uri, file_name, file_size, imported_at,
+                page_count, cover_path, sha256, series, title,
+                issue_number, publisher, year
+              ) VALUES (
+                'legacy-comic', 'content://legacy/comic', 'legacy.cbz',
+                4096, 100, 2, '/covers/legacy.jpg', 'legacy-hash',
+                'Batman', 'I Am Gotham', '1', 'DC Comics', '2016'
+              )
+            ''');
+            database.execute('''
+              INSERT INTO comic_pages (
+                id, comic_id, page_index, archive_path,
+                uncompressed_size, compressed_size, crc32, role
+              ) VALUES (
+                'legacy-page-0', 'legacy-comic', 0, '001.jpg',
+                2048, 1024, 12345, 'FrontCover'
+              )
+            ''');
+            database.execute('PRAGMA user_version = 1');
+          },
+        ),
+      );
+
+      try {
+        final version = await database
+            .customSelect('PRAGMA user_version')
+            .getSingle();
+        expect(version.data['user_version'], 6);
+
+        final comic = await database
+            .customSelect(
+              "SELECT file_name, series, title, issue_number, publisher, "
+              "year, title_override FROM local_comics "
+              "WHERE id = 'legacy-comic'",
+            )
+            .getSingle();
+        expect(comic.data['file_name'], 'legacy.cbz');
+        expect(comic.data['series'], 'Batman');
+        expect(comic.data['title'], 'I Am Gotham');
+        expect(comic.data['issue_number'], '1');
+        expect(comic.data['publisher'], 'DC Comics');
+        expect(comic.data['year'], '2016');
+        expect(comic.data['title_override'], isNull);
+
+        final page = await database
+            .customSelect(
+              "SELECT archive_path, page_index FROM comic_pages "
+              "WHERE id = 'legacy-page-0'",
+            )
+            .getSingle();
+        expect(page.data['archive_path'], '001.jpg');
+        expect(page.data['page_index'], 0);
+
+        final expectedTables = {
+          'library_categories',
+          'comic_reader_progress',
+          'comic_reader_bookmarks',
+          'publisher',
+          'series',
+          'issue',
+          'metadata_field_provenance',
+          'local_file_link',
+          'metadata_field_candidate',
+        };
+        final tables = await database
+            .customSelect("SELECT name FROM sqlite_master WHERE type = 'table'")
+            .get();
+        final names = tables.map((row) => row.data['name']).toSet();
+        expect(names, containsAll(expectedTables));
+      } finally {
+        await database.close();
+        await directory.delete(recursive: true);
+      }
+    });
+
+    test('upgrades a schema v2 database through v3, v4 and v5 to v6', () async {
       final directory = await Directory.systemTemp.createTemp(
         'comic-shelf-schema-v2-',
       );
@@ -37,7 +158,7 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.data['user_version'], 4);
+        expect(version.data['user_version'], 6);
 
         await database.addReaderBookmark(
           id: 'bookmark-1',
