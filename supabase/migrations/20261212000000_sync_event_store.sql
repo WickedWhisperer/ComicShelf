@@ -58,8 +58,16 @@ alter table public.sync_events enable row level security;
 revoke all on table public.sync_devices from anon, authenticated;
 revoke all on table public.sync_events from anon, authenticated;
 
-grant select, insert, update, delete on table public.sync_devices to authenticated;
-grant select, insert on table public.sync_events to authenticated;
+grant select on table public.sync_devices to authenticated;
+grant insert (user_id, id, label, platform)
+  on table public.sync_devices to authenticated;
+grant update (label, platform)
+  on table public.sync_devices to authenticated;
+grant select on table public.sync_events to authenticated;
+grant insert (
+  user_id, device_id, event_id, entity_type, entity_id,
+  operation, payload, schema_version
+) on table public.sync_events to authenticated;
 
 create policy "Users can read their own sync devices"
   on public.sync_devices for select
@@ -76,11 +84,6 @@ create policy "Users can update their own sync devices"
   to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
-
-create policy "Users can remove their own sync devices"
-  on public.sync_devices for delete
-  to authenticated
-  using ((select auth.uid()) = user_id);
 
 create policy "Users can read their own sync events"
   on public.sync_events for select
