@@ -64,6 +64,95 @@ void main() {
     expect(issueCredits.single['display_name'], 'Chip Zdarsky');
   });
 
+
+  test('provider candidates can be reviewed without losing field provenance', () async {
+    await database.insertSeries(
+      const ComicSeries(
+        id: 'series-conflict',
+        title: 'Batman',
+        sortTitle: 'Batman',
+        startYear: 2016,
+      ),
+    );
+    await database.saveMetadataCandidate(
+      id: 'candidate-1',
+      entityType: 'series',
+      entityId: 'series-conflict',
+      fieldName: 'title',
+      provider: 'gcd',
+      candidateValue: 'Batman: Rebirth',
+      retrievedAt: DateTime.utc(2026, 12, 12),
+      licenseId: 'CC-BY-SA-4.0',
+      sourceUrl: 'https://www.comics.org/api/series/7096/',
+      confidence: 0.92,
+    );
+    await database.saveMetadataCandidate(
+      id: 'candidate-2',
+      entityType: 'series',
+      entityId: 'series-conflict',
+      fieldName: 'title',
+      provider: 'metron',
+      candidateValue: 'Batman (2016)',
+      retrievedAt: DateTime.utc(2026, 12, 12),
+      confidence: 0.88,
+    );
+
+    final pending = await database.getPendingMetadataCandidates();
+    expect(pending, hasLength(2));
+    expect(pending.first['current_value'], 'Batman');
+
+    await database.resolveMetadataCandidate(
+      'candidate-1',
+      useCandidate: true,
+    );
+
+    final selected = await database.customSelect(
+      "SELECT title FROM series WHERE id = 'series-conflict'",
+    ).getSingle();
+    expect(selected.data['title'], 'Batman: Rebirth');
+
+    final remaining = await database.getPendingMetadataCandidates();
+    expect(remaining, isEmpty);
+
+    final statuses = await database.customSelect(
+      "SELECT id, status FROM metadata_field_candidate ORDER BY id",
+    ).get();
+    expect(statuses.map((row) => row.data['status']).toList(), [
+      'selected',
+      'superseded',
+    ]);
+  });
+
+  test('candidate dismissal keeps the current catalogue field unchanged', () async {
+    await database.insertSeries(
+      const ComicSeries(
+        id: 'series-dismiss',
+        title: 'Superman',
+        sortTitle: 'Superman',
+      ),
+    );
+    await database.saveMetadataCandidate(
+      id: 'candidate-dismiss',
+      entityType: 'series',
+      entityId: 'series-dismiss',
+      fieldName: 'title',
+      provider: 'gcd',
+      candidateValue: 'Superman (2025)',
+      retrievedAt: DateTime.utc(2026, 12, 12),
+    );
+
+    await database.resolveMetadataCandidate(
+      'candidate-dismiss',
+      useCandidate: false,
+    );
+
+    final row = await database.customSelect(
+      "SELECT title FROM series WHERE id = 'series-dismiss'",
+    ).getSingle();
+    expect(row.data['title'], 'Superman');
+    expect(await database.getPendingMetadataCandidates(), isEmpty);
+  });
+
   test('metadata provenance can be inspected by entity', () async {
     await database.recordMetadataProvenance(
       id: 'provenance-1',
