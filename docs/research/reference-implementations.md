@@ -115,7 +115,7 @@ Implementation implications:
 - pdfx: https://pub.dev/packages/pdfx
 - file_picker: https://pub.dev/packages/file_picker
 
-The repository requires Dart >=3.14.2. CI is pinned to Flutter 3.50.3 (the Flutter release selected for the required Dart SDK), with flutter_riverpod 3.5.0, go_router 18.2.0, Drift 2.36.0, drift_dev 2.36.0 and build_runner 2.17.1. PR 2 adds archive 4.7.1, image 4.13.1, crypto 3.0.8, path_provider 2.1.6 and xml 7.1.0. The committed lockfile must be regenerated from this exact toolchain and then checked with --enforce-lockfile.
+The repository requires Dart >=3.14.2. CI is pinned to Flutter 3.50.3 (the Flutter release selected for the required Dart SDK), with flutter_riverpod 3.5.0, go_router 18.2.0, Drift 2.36.0, drift_dev 2.36.0 and build_runner 2.17.1. PR 2 adds archive 4.7.1, image 4.13.1, crypto 3.0.8, path_provider 2.1.6 and xml 7.2.0. The committed lockfile must be regenerated from this exact toolchain and then checked with --enforce-lockfile.
 
 
 ## PR 2 — local import implementation research
