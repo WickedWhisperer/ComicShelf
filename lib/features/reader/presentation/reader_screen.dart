@@ -10,6 +10,7 @@ import '../../library/presentation/library_providers.dart';
 import '../domain/comic_document.dart';
 import '../domain/reader_session_controller.dart';
 import '../domain/reader_layout.dart';
+import '../domain/reader_bookmark.dart';
 import 'reader_providers.dart';
 
 class ReaderScreen extends ConsumerStatefulWidget {
@@ -27,6 +28,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   final ScrollController _verticalController = ScrollController();
   ReaderPresentationMode _presentationMode = ReaderPresentationMode.singlePage;
   bool _coverFirst = true;
+  List<ReaderBookmark> _bookmarks = const [];
 
   List<ReaderPageGroup> get _pageGroups {
     final document = _document;
@@ -66,9 +68,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       final document = await ref
           .read(comicDocumentRepositoryProvider)
           .open(widget.comicId);
-      final progress = await (await _databaseFuture!).getReaderProgress(
-        widget.comicId,
-      );
+      final database = await _databaseFuture!;
+      final progress = await database.getReaderProgress(widget.comicId);
+      final bookmarks = await database.getReaderBookmarks(widget.comicId);
       if (!mounted) {
         await document.close();
         return;
@@ -81,6 +83,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       setState(() {
         _document = document;
         _session = session;
+        _bookmarks = bookmarks;
         _pageController = PageController(
           initialPage: session.currentPageIndex,
           keepPage: false,
@@ -113,6 +116,71 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     } finally {
       if (mounted) setState(() => _relinking = false);
     }
+  }
+
+  Future<void> _addBookmark() async {
+    final session = _session;
+    if (session == null) return;
+    final pageIndex = session.currentPageIndex;
+    final database = await _databaseFuture!;
+    final id = '${widget.comicId}-$pageIndex';
+    await database.addReaderBookmark(
+      id: id,
+      comicId: widget.comicId,
+      pageIndex: pageIndex,
+      label: 'Page ${pageIndex + 1}',
+    );
+    final bookmarks = await database.getReaderBookmarks(widget.comicId);
+    if (mounted) setState(() => _bookmarks = bookmarks);
+  }
+
+  Future<void> _removeBookmark(ReaderBookmark bookmark) async {
+    final database = await _databaseFuture!;
+    await database.deleteReaderBookmark(bookmark.id);
+    final bookmarks = await database.getReaderBookmarks(widget.comicId);
+    if (mounted) setState(() => _bookmarks = bookmarks);
+  }
+
+  Future<void> _showBookmarks() async {
+    final selected = await showDialog<ReaderBookmark>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Bookmarks'),
+        content: SizedBox(
+          width: 360,
+          child: _bookmarks.isEmpty
+              ? const Text('No bookmarks yet.')
+              : ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final bookmark in _bookmarks)
+                      ListTile(
+                        title: Text(bookmark.label),
+                        subtitle: Text('Page ${bookmark.pageIndex + 1}'),
+                        onTap: () => Navigator.pop(dialogContext, bookmark),
+                        trailing: IconButton(
+                          tooltip: 'Remove bookmark',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () async {
+                            await _removeBookmark(bookmark);
+                            if (dialogContext.mounted) {
+                              Navigator.pop(dialogContext);
+                            }
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (selected != null && mounted) _goToPage(selected.pageIndex);
   }
 
   void _scheduleProgressSave() {
@@ -438,6 +506,18 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(color: Colors.white),
                             ),
+                          ),
+                          IconButton(
+                            tooltip: 'Add bookmark',
+                            onPressed: _addBookmark,
+                            color: Colors.white,
+                            icon: const Icon(Icons.bookmark_add_outlined),
+                          ),
+                          IconButton(
+                            tooltip: 'Bookmarks',
+                            onPressed: _showBookmarks,
+                            color: Colors.white,
+                            icon: const Icon(Icons.bookmarks_outlined),
                           ),
                           IconButton(
                             tooltip:
