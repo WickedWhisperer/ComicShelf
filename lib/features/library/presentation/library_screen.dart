@@ -18,6 +18,8 @@ class LibraryScreen extends ConsumerStatefulWidget {
 
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   bool _isImporting = false;
+  bool _cancelRequested = false;
+  String? _progressText;
 
   Future<void> _showImportOptions() async {
     final choice = await showModalBottomSheet<String>(
@@ -52,7 +54,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
   Future<void> _startImport(bool chooseFolder) async {
     if (_isImporting) return;
-    setState(() => _isImporting = true);
+    setState(() {
+      _isImporting = true;
+      _cancelRequested = false;
+      _progressText = 'Preparing import…';
+    });
 
     try {
       final storage = AndroidSafStorage();
@@ -62,7 +68,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       if (!mounted || documents.isEmpty) return;
 
       final service = await ref.read(comicImportServiceProvider.future);
-      final scan = await service.scanDocuments(documents);
+      final scan = await service.scanDocuments(
+        documents,
+        onProgress: (completed, total) {
+          if (mounted) {
+            setState(() => _progressText = 'Scanning $completed of $total');
+          }
+        },
+        shouldCancel: () => _cancelRequested,
+      );
       if (!mounted) {
         await service.discardCandidates(scan.candidates);
         return;
@@ -104,7 +118,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         _showMessage('The import could not be completed. Please try the files again.');
       }
     } finally {
-      if (mounted) setState(() => _isImporting = false);
+      if (mounted) {
+        setState(() {
+          _isImporting = false;
+          _progressText = null;
+          _cancelRequested = false;
+        });
+      }
     }
   }
 
@@ -121,6 +141,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (scan.cancelled)
+                  const Text('Scan stopped after the current file. Review the files found so far.'),
                 Text(
                   '$importable ready to import · '
                   '${scan.candidates.length - importable} duplicates',
@@ -207,11 +229,19 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Library'),
+        bottom: _isImporting
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(3),
+                child: LinearProgressIndicator(),
+              )
+            : null,
         actions: [
           IconButton(
-            tooltip: 'Import comics',
-            onPressed: _isImporting ? null : _showImportOptions,
-            icon: const Icon(Icons.add),
+            tooltip: _isImporting ? 'Stop after current file' : 'Import comics',
+            onPressed: _isImporting
+                ? () => setState(() => _cancelRequested = true)
+                : _showImportOptions,
+            icon: Icon(_isImporting ? Icons.close : Icons.add),
           ),
         ],
       ),
@@ -250,7 +280,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
             : const Icon(Icons.add),
-        label: Text(_isImporting ? 'Scanning' : 'Import comics'),
+        label: Text(_isImporting ? (_progressText ?? 'Scanning') : 'Import comics'),
       ),
     );
   }
