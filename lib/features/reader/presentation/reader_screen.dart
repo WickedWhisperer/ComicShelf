@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,11 +69,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         _opening = false;
       });
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _openError = error;
           _opening = false;
         });
+      }
     }
   }
 
@@ -136,14 +136,16 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
   void _nextPage() {
     final session = _session;
-    if (session != null && session.canGoNext)
+    if (session != null && session.canGoNext) {
       _goToPage(session.currentPageIndex + 1);
+    }
   }
 
   void _previousPage() {
     final session = _session;
-    if (session != null && session.canGoPrevious)
+    if (session != null && session.canGoPrevious) {
       _goToPage(session.currentPageIndex - 1);
+    }
   }
 
   void _toggleDirection() {
@@ -495,10 +497,11 @@ class _ReaderPageState extends State<_ReaderPage> {
           ),
         );
       }
-      if (!snapshot.hasData)
+      if (!snapshot.hasData) {
         return const Center(
           child: CircularProgressIndicator(color: Colors.white),
         );
+      }
       return Center(
         child: InteractiveViewer(
           minScale: 1,
