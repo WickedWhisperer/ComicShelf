@@ -29,7 +29,7 @@
 - Treat anonymous quota as limited; queries are user-initiated, not background crawls. Respect 429 responses and avoid automatic retries.
 - For each imported field, retain GCD provider identity, record URL, retrieval time and CC-BY-SA-4.0 license identifier. Attribution/share-alike obligations apply to the database data and derived datasets as required by the license.
 - GCD's cover scans and contributor uploads are not included automatically in metadata reuse rights. Do not download, cache or redistribute GCD cover images under the database license.
-- No live response was captured in this implementation environment. A synthetic test payload must never be described as a captured response. A recorded live fixture remains a release-quality follow-up; CI must use recorded fixtures and never call production GCD.
+- Search follows same-origin GCD pagination for at most three pages, caches results in memory for ten minutes and retries a 429 once using bounded Retry-After backoff. No live response was captured in this implementation environment. A synthetic test payload must never be described as a captured response. A recorded live fixture remains a release-quality follow-up; CI must use recorded fixtures and never call production GCD.
 
 **Current implementation**
 - Optional provider toggle, user-triggered series search, version-isolated mapper, candidate attribution and provenance.
@@ -58,7 +58,7 @@
 **Current implementation**
 - Optional provider toggle, user-supplied bearer token in secure storage and read-only series search.
 - External IDs remain separate from local series IDs.
-- Pagination beyond the first search page, detail hydration, conditional caching and complete rate-header UX remain follow-up work.
+- Search follows at most three pages, hydrates up to ten series details, caches search results in memory and uses Last-Modified/If-Modified-Since for detail refreshes. 429 exceptions include available X-RateLimit headers. Persistent cache and proactive remaining-quota UI remain follow-up work.
 
 ## Open Library
 
