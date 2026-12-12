@@ -366,8 +366,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
   void _onVerticalScroll() {
     if (_presentationMode != ReaderPresentationMode.continuousVertical ||
-        !_verticalController.hasClients)
+        !_verticalController.hasClients) {
       return;
+    }
     final session = _session;
     if (session == null) return;
     final position = _verticalController.position;
@@ -566,7 +567,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                         controller: _verticalController,
                         itemCount: document.pageCount,
                         itemExtent: constraints.maxHeight,
-                        cacheExtent: constraints.maxHeight * 2,
+                        scrollCacheExtent: constraints.maxHeight * 2,
                         itemBuilder: (context, index) => _ReaderPage(
                           key: ValueKey(document.pages[index].stableId),
                           document: document,
