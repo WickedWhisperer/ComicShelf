@@ -7,19 +7,19 @@ enum SyncAccountLinkChoice {
   keepSeparate;
 
   String get label => switch (this) {
-    SyncAccountLinkChoice.uploadLocalAndMerge => 'Upload local and merge',
-    SyncAccountLinkChoice.downloadCloud => 'Download cloud library',
-    SyncAccountLinkChoice.keepSeparate => 'Keep profiles separate',
-  };
+      SyncAccountLinkChoice.uploadLocalAndMerge => 'Upload local and merge',
+      SyncAccountLinkChoice.downloadCloud => 'Download cloud library',
+      SyncAccountLinkChoice.keepSeparate => 'Keep profiles separate',
+    };
 
   String get description => switch (this) {
-    SyncAccountLinkChoice.uploadLocalAndMerge =>
-      'Preserve local records and merge them with the account when sync is enabled.',
-    SyncAccountLinkChoice.downloadCloud =>
-      'Use the account library on this device when sync is enabled.',
-    SyncAccountLinkChoice.keepSeparate =>
-      'Do not link this local profile to the signed-in account.',
-  };
+      SyncAccountLinkChoice.uploadLocalAndMerge =>
+        'Preserve local records and merge them with the account when sync is enabled.',
+      SyncAccountLinkChoice.downloadCloud =>
+        'Use the account library on this device when sync is enabled.',
+      SyncAccountLinkChoice.keepSeparate =>
+        'Do not link this local profile to the signed-in account.',
+    };
 
   static SyncAccountLinkChoice? fromStorage(String? value) {
     for (final choice in values) {
