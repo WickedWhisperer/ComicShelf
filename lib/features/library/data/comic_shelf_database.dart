@@ -726,9 +726,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
       ORDER BY ic.display_order, c.sort_name COLLATE NOCASE''',
       variables: [Variable.withString(issueId)],
     ).get();
-    return rows.map((row) => Map<String, Object?>.from(row.data)).toList(
-      growable: false,
-    );
+    return rows
+        .map((row) => Map<String, Object?>.from(row.data))
+        .toList(growable: false);
   }
 
   Future<List<Map<String, Object?>>> getMetadataProvenance({
