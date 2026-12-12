@@ -22,6 +22,8 @@ A naive direct-to-cloud write path would make user actions dependent on network 
 
 
 9. Define explicit versioned payload codecs per supported personal-data entity. Reject unknown fields and entities; bookmarks use content fingerprints, never local file identity or paths. Remote application must be transactional, idempotent and dependency-aware before transport is enabled.
+10. Persist remote event receipts and per-entity conflict clocks locally. Apply an entity mutation and its receipt in one SQLite transaction, and never enqueue a second local outbox event for a remote mutation.
+11. Persist whether issue read state came from an explicit user action. A manual read/unread action outranks automatic page progress. Defer reading-list-item upserts until events carry a list revision; item-level last-write-wins is not an acceptable substitute.
 
 ## Consequences
 
@@ -29,3 +31,4 @@ A naive direct-to-cloud write path would make user actions dependent on network 
 - Syncable mutations must be migrated incrementally to transactionally enqueue typed events.
 - The first slice provides the local queue, retry scheduling, checkpoint storage, conflict policy and backend event-store schema; it does not yet claim end-to-end cloud sync.
 - Account linking and restore need explicit preview and user choice before the first cloud write.
+- Schema v12 adds remote-apply receipts/clocks and the manual-read-state marker through an additive migration. The first applier slice deliberately defers list-item upserts pending a revisioned payload contract.
