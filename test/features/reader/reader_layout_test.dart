@@ -83,6 +83,60 @@ void main() {
       expect(readerPageGroupIndexForPage(const [], 0), -1);
     });
 
+    test('tap zones navigate in the reading direction', () {
+      expect(
+        readerTapActionForPosition(
+          x: 10,
+          width: 100,
+          direction: PageDirection.leftToRight,
+        ),
+        ReaderTapAction.previousPage,
+      );
+      expect(
+        readerTapActionForPosition(
+          x: 90,
+          width: 100,
+          direction: PageDirection.leftToRight,
+        ),
+        ReaderTapAction.nextPage,
+      );
+      expect(
+        readerTapActionForPosition(
+          x: 10,
+          width: 100,
+          direction: PageDirection.rightToLeft,
+        ),
+        ReaderTapAction.nextPage,
+      );
+      expect(
+        readerTapActionForPosition(
+          x: 90,
+          width: 100,
+          direction: PageDirection.rightToLeft,
+        ),
+        ReaderTapAction.previousPage,
+      );
+    });
+
+    test('center tap toggles controls and zero-width tap is safe', () {
+      expect(
+        readerTapActionForPosition(
+          x: 50,
+          width: 100,
+          direction: PageDirection.leftToRight,
+        ),
+        ReaderTapAction.toggleControls,
+      );
+      expect(
+        readerTapActionForPosition(
+          x: 0,
+          width: 0,
+          direction: PageDirection.leftToRight,
+        ),
+        ReaderTapAction.toggleControls,
+      );
+    });
+
     test('rejects negative page counts', () {
       expect(
         () => buildReaderPageGroups(
