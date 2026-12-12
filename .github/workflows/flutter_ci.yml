@@ -26,6 +26,11 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Temporary test formatter output
+        run: |
+          dart format test/features/sync/supabase_auth_client_test.dart
+          cat test/features/sync/supabase_auth_client_test.dart
+
       - name: Format Dart sources
         run: dart format --output=none --set-exit-if-changed .
 
