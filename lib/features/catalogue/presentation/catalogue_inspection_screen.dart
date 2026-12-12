@@ -297,9 +297,7 @@ class _CatalogueInspectionScreenState
             ).toLocal();
             return ListTile(
               leading: const Icon(Icons.source_outlined),
-              title: Text(
-                '${entry['entity_type']} · ${entry['field_name']}',
-              ),
+              title: Text('${entry['entity_type']} · ${entry['field_name']}'),
               subtitle: Text(
                 [
                   '${entry['provider']}',
