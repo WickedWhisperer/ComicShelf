@@ -2,20 +2,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _Destination {
-  const _Destination({
-    required this.label,
-    required this.icon,
-  });
+  const _Destination({required this.label, required this.icon});
 
   final String label;
   final IconData icon;
 }
 
 const _destinations = [
-  _Destination(
-    label: 'Library',
-    icon: Icons.collections_bookmark_outlined,
-  ),
+  _Destination(label: 'Library', icon: Icons.collections_bookmark_outlined),
   _Destination(label: 'Updates', icon: Icons.update_outlined),
   _Destination(label: 'History', icon: Icons.history),
   _Destination(label: 'Browse', icon: Icons.explore_outlined),
