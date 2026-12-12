@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../library/presentation/library_providers.dart';
 import '../domain/catalogue_models.dart';
+import 'catalogue_inspection_screen.dart';
 import 'catalogue_providers.dart';
 
 class CatalogueScreen extends ConsumerStatefulWidget {
@@ -286,6 +287,87 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
     store.dispose();
   }
 
+  Future<void> _manageIssueCredits(ComicIssue issue) async {
+    final name = TextEditingController();
+    var role = CreatorCreditRole.writer;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text('Add credit to issue #${issue.displayNumber}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: name,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Creator display name',
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<CreatorCreditRole>(
+                value: role,
+                decoration: const InputDecoration(labelText: 'Credit role'),
+                items: CreatorCreditRole.values
+                    .map(
+                      (item) => DropdownMenuItem(
+                        value: item,
+                        child: Text(item.name),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) setDialogState(() => role = value);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Add credit'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved == true && name.text.trim().isNotEmpty) {
+      final database = await ref.read(comicShelfDatabaseProvider.future);
+      final creatorId = DateTime.now().microsecondsSinceEpoch.toString();
+      await database.insertCreator(
+        Creator(
+          id: creatorId,
+          displayName: name.text.trim(),
+          sortName: name.text.trim(),
+        ),
+      );
+      await database.addIssueCredit(
+        issueId: issue.id,
+        creatorId: creatorId,
+        role: role,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Added ${role.name} credit.')),
+        );
+      }
+    }
+    name.dispose();
+  }
+
+  void _openCatalogueDetails() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const CatalogueInspectionScreen(),
+      ),
+    );
+  }
+
   Future<void> _setSeriesStatus(
     ComicSeries series,
     SeriesReadingStatus status,
@@ -319,6 +401,11 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
       appBar: AppBar(
         title: const Text('Comic catalogue'),
         actions: [
+          IconButton(
+            tooltip: 'Creators and metadata sources',
+            onPressed: _openCatalogueDetails,
+            icon: const Icon(Icons.people_alt_outlined),
+          ),
           IconButton(
             tooltip: 'Add series',
             onPressed: _createSeries,
@@ -414,6 +501,7 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
                       onIssueReadStatus: _setIssueReadStatus,
                       onIssueOwnership: _setIssueOwnership,
                       onEditIssue: _editIssueDetails,
+                      onManageCredits: _manageIssueCredits,
                     );
                   },
                 );
@@ -435,6 +523,7 @@ class _SeriesTile extends ConsumerWidget {
     required this.onIssueReadStatus,
     required this.onIssueOwnership,
     required this.onEditIssue,
+    required this.onManageCredits,
   });
 
   final ComicSeries series;
@@ -445,6 +534,7 @@ class _SeriesTile extends ConsumerWidget {
   final Future<void> Function(ComicIssue, IssueOwnershipStatus)
   onIssueOwnership;
   final ValueChanged<ComicIssue> onEditIssue;
+  final Future<void> Function(ComicIssue) onManageCredits;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -535,6 +625,9 @@ class _SeriesTile extends ConsumerWidget {
                             case 'details':
                               onEditIssue(issue);
                               break;
+                            case 'credits':
+                              onManageCredits(issue);
+                              break;
                             case 'read':
                               onIssueReadStatus(issue, IssueReadingStatus.read);
                               break;
@@ -577,6 +670,15 @@ class _SeriesTile extends ConsumerWidget {
                           }
                         },
                         itemBuilder: (context) => const [
+                          PopupMenuItem(
+                            value: 'details',
+                            child: Text('Edit issue details'),
+                          ),
+                          PopupMenuItem(
+                            value: 'credits',
+                            child: Text('Add creator credit'),
+                          ),
+                          PopupMenuDivider(),
                           PopupMenuItem(
                             value: 'read',
                             child: Text('Mark read'),
