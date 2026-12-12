@@ -71,8 +71,9 @@ final sourceSearchProvider =
       final record = records
           .where((item) => item.id == key.sourceId)
           .firstOrNull;
-      if (record == null || !record.isEnabled)
+      if (record == null || !record.isEnabled) {
         throw StateError('Source is unavailable.');
+      }
       final uri = Uri.parse(record.baseUri);
       final token = await AndroidSourceCredentialStore().read(
         record.id,

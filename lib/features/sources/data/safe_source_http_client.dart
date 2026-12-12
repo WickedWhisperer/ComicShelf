@@ -40,8 +40,9 @@ class SafeSourceHttpClient {
       request.headers.set(HttpHeaders.acceptHeader, '*/*');
       for (final entry in headers.entries) {
         if (entry.key.toLowerCase() == 'host' ||
-            entry.key.toLowerCase() == 'content-length')
+            entry.key.toLowerCase() == 'content-length') {
           continue;
+        }
         request.headers.set(entry.key, entry.value);
       }
       final response = await request.close();

@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'comic_source.dart';
+import '../domain/comic_source.dart';
 
 class SourceEndpoint {
   const SourceEndpoint({required this.path, this.query = const {}});
@@ -27,11 +27,13 @@ class DeclarativeSourceManifest {
   final String language;
 
   factory DeclarativeSourceManifest.decode(String input) {
-    if (input.length > 64 * 1024)
+    if (input.length > 64 * 1024) {
       throw const FormatException('Source manifest exceeds 64 KiB.');
+    }
     final decoded = jsonDecode(input);
-    if (decoded is! Map<String, dynamic>)
+    if (decoded is! Map<String, dynamic>) {
       throw const FormatException('Source manifest must be a JSON object.');
+    }
     const allowedKeys = {
       'schemaVersion',
       'id',
@@ -42,10 +44,12 @@ class DeclarativeSourceManifest {
       'capabilities',
       'endpoints',
     };
-    if (decoded.keys.any((key) => !allowedKeys.contains(key)))
+    if (decoded.keys.any((key) => !allowedKeys.contains(key))) {
       throw const FormatException('Source manifest contains unknown fields.');
-    if (decoded['schemaVersion'] != 1)
+    }
+    if (decoded['schemaVersion'] != 1) {
       throw const FormatException('Unsupported source manifest version.');
+    }
     final id = decoded['id'],
         name = decoded['name'],
         baseUrl = decoded['baseUrl'];
@@ -93,19 +97,22 @@ class DeclarativeSourceManifest {
       }
       hosts.add(host.toLowerCase());
     }
-    if (!hosts.contains(baseUri.host.toLowerCase()))
+    if (!hosts.contains(baseUri.host.toLowerCase())) {
       throw const FormatException('The base host must be in allowedHosts.');
+    }
     final capabilities = <ComicSourceCapability>{};
     for (final item in capabilitiesValue) {
-      if (item is! String)
+      if (item is! String) {
         throw const FormatException('Source capabilities must be strings.');
+      }
       final match = ComicSourceCapability.values.where(
         (value) => value.name == item,
       );
-      if (match.isEmpty)
+      if (match.isEmpty) {
         throw const FormatException(
           'Source manifest requests an unknown capability.',
         );
+      }
       capabilities.add(match.first);
     }
     const endpointNames = {'search', 'latest', 'series', 'issues', 'pages'};
@@ -116,8 +123,9 @@ class DeclarativeSourceManifest {
         throw const FormatException('Source endpoint definition is invalid.');
       }
       final value = entry.value as Map<String, dynamic>;
-      if (value.keys.any((key) => key != 'path' && key != 'query'))
+      if (value.keys.any((key) => key != 'path' && key != 'query')) {
         throw const FormatException('Source endpoint contains unknown fields.');
+      }
       final path = value['path'],
           query = value['query'] ?? const <String, dynamic>{};
       if (path is! String ||

@@ -107,10 +107,11 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
           uri.scheme != 'https' ||
           uri.host.isEmpty ||
           uri.userInfo.isNotEmpty) {
-        if (mounted)
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Enter a valid HTTPS OPDS feed URL.')),
           );
+        }
       } else if (name.text.trim().isEmpty) {
         if (mounted)
           ScaffoldMessenger.of(
@@ -333,25 +334,20 @@ class SourceFeedTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sources = ref.watch(sourceRecordsProvider);
     final searches = ref.watch(savedSourceSearchesProvider);
+    final savedSearches = searches.value;
     return sources.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, stack) =>
           Center(child: Text('Could not load source feed: $error')),
       data: (items) => ListView(
         children: [
-          if (searches.valueOrNull?.isNotEmpty ?? false) ...[
+          if (savedSearches?.isNotEmpty ?? false) ...[
             const ListTile(title: Text('Saved searches')),
-            for (final search in searches.valueOrNull!)
+            for (final search in savedSearches!)
               ExpansionTile(
                 leading: const Icon(Icons.bookmark_outline),
                 title: Text(search.query),
                 subtitle: Text(search.sourceName),
-                children: [
-                  _SourceSearchResults(
-                    sourceId: search.sourceId,
-                    query: search.query,
-                  ),
-                ],
                 trailing: IconButton(
                   tooltip: 'Remove saved search',
                   icon: const Icon(Icons.close),
@@ -363,6 +359,12 @@ class SourceFeedTab extends ConsumerWidget {
                     ref.invalidate(savedSourceSearchesProvider);
                   },
                 ),
+                children: [
+                  _SourceSearchResults(
+                    sourceId: search.sourceId,
+                    query: search.query,
+                  ),
+                ],
               ),
           ],
           const ListTile(title: Text('Latest from sources')),

@@ -2,34 +2,33 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../domain/comic_source.dart';
-import 'opds_parser.dart';
-import 'safe_source_http_client.dart';
+import 'opdsparser.dart';
+import 'safe_source_httpclient.dart';
 
 class OpdsComicSource implements ComicSource {
   OpdsComicSource({
     required this.descriptor,
     required this.rootUri,
-    required SafeSourceHttpClient client,
+    required this.client,
     this.headers = const {},
-    OpdsParser parser = const OpdsParser(),
-  }) : _client = client,
-       _parser = parser;
+    this.parser = const OpdsParser(),
+  });
 
   @override
   final ComicSourceDescriptor descriptor;
   final Uri rootUri;
-  final SafeSourceHttpClient _client;
-  final OpdsParser _parser;
+  final SafeSourceHttpClient client;
+  final OpdsParser parser;
   final Map<String, String> headers;
 
   Future<({String body, Uri uri})> _fetch(Uri uri) async {
-    final bytes = await _client.get(uri, headers: headers);
+    final bytes = await client.get(uri, headers: headers);
     return (body: utf8.decode(bytes, allowMalformed: false), uri: uri);
   }
 
   Future<SourcePage<SourceSeries>> _readFeed(Uri uri) async {
     final response = await _fetch(uri);
-    final feed = _parser.parse(response.body, response.uri);
+    final feed = parser.parse(response.body, response.uri);
     return SourcePage(
       items: feed.entries
           .map((entry) {
@@ -62,7 +61,7 @@ class OpdsComicSource implements ComicSource {
   }) async {
     final target = page == null ? rootUri : Uri.parse(page);
     final response = await _fetch(target);
-    final feed = _parser.parse(response.body, response.uri);
+    final feed = parser.parse(response.body, response.uri);
     if (page != null) return _readFeed(target);
     final searchLink = feed.search;
     if (searchLink == null) {
@@ -70,13 +69,13 @@ class OpdsComicSource implements ComicSource {
         'This OPDS catalogue has no search link.',
       );
     }
-    final descriptionBytes = await _client.get(searchLink, headers: headers);
+    final descriptionBytes = await client.get(searchLink, headers: headers);
     final description = utf8.decode(descriptionBytes, allowMalformed: false);
     Uri searchUri;
     try {
-      searchUri = _parser.parseSearchTemplate(description, searchLink, query);
+      searchUri = parser.parseSearchTemplate(description, searchLink, query);
     } on FormatException {
-      _parser.parse(description, searchLink);
+      parser.parse(description, searchLink);
       searchUri = searchLink.replace(
         queryParameters: {...searchLink.queryParameters, 'searchTerms': query},
       );
@@ -87,10 +86,11 @@ class OpdsComicSource implements ComicSource {
   @override
   Future<SourceSeries> getSeries(String seriesId) async {
     final uri = Uri.tryParse(seriesId);
-    if (uri == null || !uri.hasScheme)
+    if (uri == null || !uri.hasScheme) {
       throw const FormatException('OPDS series identifier must be a URL.');
+    }
     final response = await _fetch(uri);
-    final feed = _parser.parse(response.body, response.uri);
+    final feed = parser.parse(response.body, response.uri);
     if (feed.entries.isNotEmpty) {
       final entry = feed.entries.first;
       return SourceSeries(
@@ -119,7 +119,7 @@ class OpdsComicSource implements ComicSource {
   }) async {
     final uri = page == null ? Uri.parse(seriesId) : Uri.parse(page);
     final response = await _fetch(uri);
-    final feed = _parser.parse(response.body, response.uri);
+    final feed = parser.parse(response.body, response.uri);
     return SourcePage(
       items: feed.entries
           .map((entry) {
@@ -145,8 +145,9 @@ class OpdsComicSource implements ComicSource {
   @override
   Future<List<SourcePageDescriptor>> getPages(String issueId) async {
     final uri = Uri.tryParse(issueId);
-    if (uri == null || !uri.hasScheme)
+    if (uri == null || !uri.hasScheme) {
       throw const FormatException('OPDS issue identifier must be a URL.');
+    }
     return [
       SourcePageDescriptor(
         index: 0,
@@ -158,5 +159,5 @@ class OpdsComicSource implements ComicSource {
 
   @override
   Future<Uint8List> downloadPage(SourcePageDescriptor page) =>
-      _client.get(page.uri, headers: headers);
+      client.get(page.uri, headers: headers);
 }

@@ -2,25 +2,26 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../domain/comic_source.dart';
-import 'safe_source_http_client.dart';
+import 'safe_source_httpclient.dart';
 import 'source_manifest.dart';
 
 class DeclarativeHttpComicSource implements ComicSource {
   DeclarativeHttpComicSource({
     required this.manifest,
-    required SafeSourceHttpClient client,
+    required this.client,
     this.headers = const {},
-  }) : _client = client;
+  });
   final DeclarativeSourceManifest manifest;
-  final SafeSourceHttpClient _client;
+  final SafeSourceHttpClient client;
   final Map<String, String> headers;
   @override
   ComicSourceDescriptor get descriptor => manifest.descriptor;
 
   Uri _endpoint(String name, Map<String, String> values) {
     final endpoint = manifest.endpoints[name];
-    if (endpoint == null)
+    if (endpoint == null) {
       throw StateError('Source does not provide the $name endpoint.');
+    }
     final query = <String, String>{};
     for (final entry in endpoint.query.entries) {
       final value = values[entry.value];
@@ -32,17 +33,19 @@ class DeclarativeHttpComicSource implements ComicSource {
   }
 
   Future<Map<String, dynamic>> _json(Uri uri) async {
-    final bytes = await _client.get(uri, headers: headers);
+    final bytes = await client.get(uri, headers: headers);
     final decoded = jsonDecode(utf8.decode(bytes, allowMalformed: false));
-    if (decoded is! Map<String, dynamic>)
+    if (decoded is! Map<String, dynamic>) {
       throw const FormatException('Source response must be a JSON object.');
+    }
     return decoded;
   }
 
   String _requiredString(Map<String, dynamic> value, String key) {
     final item = value[key];
-    if (item is! String || item.trim().isEmpty)
+    if (item is! String || item.trim().isEmpty) {
       throw FormatException('Source response is missing $key.');
+    }
     return item;
   }
 
@@ -61,10 +64,11 @@ class DeclarativeHttpComicSource implements ComicSource {
 
   SourcePage<SourceSeries> _seriesPage(Map<String, dynamic> json) {
     final rawItems = json['items'];
-    if (rawItems is! List || rawItems.length > 200)
+    if (rawItems is! List || rawItems.length > 200) {
       throw const FormatException(
         'Source series response has an invalid items array.',
       );
+    }
     final items = <SourceSeries>[];
     for (final raw in rawItems) {
       if (raw is! Map<String, dynamic>) continue;
@@ -99,10 +103,11 @@ class DeclarativeHttpComicSource implements ComicSource {
     String seriesId,
   ) {
     final rawItems = json['items'];
-    if (rawItems is! List || rawItems.length > 200)
+    if (rawItems is! List || rawItems.length > 200) {
       throw const FormatException(
         'Source issue response has an invalid items array.',
       );
+    }
     final items = <SourceIssue>[];
     for (final raw in rawItems) {
       if (raw is! Map<String, dynamic>) continue;
@@ -140,8 +145,9 @@ class DeclarativeHttpComicSource implements ComicSource {
     String query, {
     String? page,
   }) async {
-    if (!descriptor.capabilities.contains(ComicSourceCapability.search))
+    if (!descriptor.capabilities.contains(ComicSourceCapability.search)) {
       throw StateError('Search is not supported by this source.');
+    }
     return _seriesPage(
       await _json(
         page == null
@@ -153,8 +159,9 @@ class DeclarativeHttpComicSource implements ComicSource {
 
   @override
   Future<SourcePage<SourceSeries>> latestSeries({String? page}) async {
-    if (!descriptor.capabilities.contains(ComicSourceCapability.latest))
+    if (!descriptor.capabilities.contains(ComicSourceCapability.latest)) {
       throw StateError('Latest listings are not supported by this source.');
+    }
     return _seriesPage(
       await _json(
         page == null ? _endpoint('latest', const {}) : _safeItemUri(page),
@@ -195,10 +202,11 @@ class DeclarativeHttpComicSource implements ComicSource {
   Future<List<SourcePageDescriptor>> getPages(String issueId) async {
     final json = await _json(_endpoint('pages', {'issueId': issueId}));
     final rawItems = json['items'];
-    if (rawItems is! List || rawItems.length > 500)
+    if (rawItems is! List || rawItems.length > 500) {
       throw const FormatException(
         'Source page response has an invalid items array.',
       );
+    }
     final pages = <SourcePageDescriptor>[];
     for (var index = 0; index < rawItems.length; index++) {
       final raw = rawItems[index];
@@ -218,5 +226,5 @@ class DeclarativeHttpComicSource implements ComicSource {
 
   @override
   Future<Uint8List> downloadPage(SourcePageDescriptor page) =>
-      _client.get(page.uri, headers: headers);
+      client.get(page.uri, headers: headers);
 }

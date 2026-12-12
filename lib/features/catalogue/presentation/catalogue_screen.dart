@@ -407,7 +407,7 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
   Widget build(BuildContext context) {
     final seriesAsync = ref.watch(catalogueSeriesProvider(_query));
     return Scaffold(
-      appBar: showAppBar
+      appBar: widget.showAppBar
           ? AppBar(
               title: const Text('Comic catalogue'),
               actions: [
