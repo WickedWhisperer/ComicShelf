@@ -386,7 +386,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     for (final path in covers) {
       try {
         final file = File(path);
-        if (file.existsSync()) file.deleteSync();
+        if (file.existsSync()) { file.deleteSync(); }
       } catch (_) {}
     }
     setState(() { _selectedIds.clear(); _selectionMode = false; });
@@ -833,7 +833,7 @@ class _LibraryError extends StatelessWidget {
 }
 
 String _formatFileSize(int bytes) {
-  if (bytes < 1024) return '$bytes B';
-  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  if (bytes < 1024) { return '$bytes B'; }
+  if (bytes < 1024 * 1024) { return '${(bytes / 1024).toStringAsFixed(1)} KB'; }
   return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }
