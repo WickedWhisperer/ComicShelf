@@ -23,6 +23,7 @@ class GcdMetadataAdapter {
     final endYear = _integer(json['year_ended']);
 
     return GcdMappedSeries(
+      publisherName: publisher,
       series: ComicSeries(
         id: localId,
         title: name,
@@ -116,6 +117,7 @@ class GcdMappedSeries {
   });
 
   final ComicSeries series;
+  final String? publisherName;
   final String externalId;
   final String licenseId;
   final String adapterVersion;
