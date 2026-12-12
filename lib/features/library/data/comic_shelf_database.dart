@@ -911,6 +911,14 @@ class ComicShelfDatabase extends GeneratedDatabase {
     };
   }
 
+  Future<List<String>> getLocalComicIssueLinks(String comicId) async {
+    final rows = await customSelect(
+      "SELECT target_id FROM local_file_link WHERE local_comic_id = ? AND target_type = 'issue'",
+      variables: [Variable.withString(comicId)],
+    ).get();
+    return rows.map((row) => row.data['target_id'] as String).toList();
+  }
+
   Future<List<LocalComic>> getLibrary({
     LibraryQuery query = const LibraryQuery(),
   }) async {
