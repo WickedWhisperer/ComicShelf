@@ -131,7 +131,8 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error = 'Sign-out could not reach the service. Local credentials were cleared.';
+        _error =
+            'Sign-out could not reach the service. Local credentials were cleared.';
         _session = null;
       });
     } finally {
@@ -190,11 +191,17 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
             ),
           if (_message != null) ...[
             const SizedBox(height: 16),
-            Text(_message!, style: TextStyle(color: theme.colorScheme.primary)),
+            Text(
+              _message!,
+              style: TextStyle(color: theme.colorScheme.primary),
+            ),
           ],
           if (_error != null) ...[
             const SizedBox(height: 16),
-            Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+            Text(
+              _error!,
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
           ],
         ],
       ),
@@ -221,7 +228,8 @@ class _ConfigurationNotice extends StatelessWidget {
             ),
             SizedBox(height: 8),
             Text(
-              'Example: flutter run --dart-define=SUPABASE_URL=https://your-project.supabase.co '
+              'Example: flutter run '
+              '--dart-define=SUPABASE_URL=https://your-project.supabase.co '
               '--dart-define=SUPABASE_PUBLISHABLE_KEY=your-publishable-key',
             ),
           ],
