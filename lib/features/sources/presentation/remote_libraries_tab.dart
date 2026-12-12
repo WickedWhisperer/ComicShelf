@@ -162,7 +162,7 @@ class _RemoteLibrariesTabState extends ConsumerState<RemoteLibrariesTab> {
             key.text.trim(),
           );
           ref.invalidate(sourceRecordsProvider);
-          _showMessage('Connected to ' + name.text.trim() + '.');
+          _showMessage('Connected to ${name.text.trim()}.');
         } catch (error) {
           _showMessage('Could not connect: $error');
         } finally {
