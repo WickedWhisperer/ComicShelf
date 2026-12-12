@@ -17,7 +17,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
@@ -46,7 +46,14 @@ class ComicShelfDatabase extends GeneratedDatabase {
               summary TEXT,
               year TEXT,
               comicinfo_xml TEXT,
-              metadata_warning TEXT
+              metadata_warning TEXT,
+              title_override TEXT,
+              series_override TEXT,
+              issue_number_override TEXT,
+              volume_override TEXT,
+              publisher_override TEXT,
+              summary_override TEXT,
+              year_override TEXT
             )
           ''');
           await customStatement('''
@@ -72,6 +79,67 @@ class ComicShelfDatabase extends GeneratedDatabase {
           await customStatement(
             'CREATE INDEX local_comics_sha256 ON local_comics(sha256)',
           );
+          await customStatement('''
+            CREATE TABLE library_categories (
+              id TEXT PRIMARY KEY NOT NULL,
+              name TEXT NOT NULL,
+              position INTEGER NOT NULL,
+              is_hidden INTEGER NOT NULL DEFAULT 0,
+              created_at INTEGER NOT NULL
+            )
+          ''');
+          await customStatement(
+            'CREATE UNIQUE INDEX library_categories_name ON library_categories(lower(name))',
+          );
+          await customStatement('''
+            CREATE TABLE comic_category_assignments (
+              comic_id TEXT NOT NULL REFERENCES local_comics(id) ON DELETE CASCADE,
+              category_id TEXT NOT NULL REFERENCES library_categories(id) ON DELETE CASCADE,
+              PRIMARY KEY(comic_id, category_id)
+            )
+          ''');
+          await customStatement('''
+            CREATE TABLE library_preferences (
+              preference_key TEXT PRIMARY KEY NOT NULL,
+              preference_value TEXT NOT NULL
+            )
+          ''');
+        },
+        onUpgrade: (migrator, from, to) async {
+          if (from < 2) {
+            await customStatement('ALTER TABLE local_comics ADD COLUMN title_override TEXT');
+            await customStatement('ALTER TABLE local_comics ADD COLUMN series_override TEXT');
+            await customStatement('ALTER TABLE local_comics ADD COLUMN issue_number_override TEXT');
+            await customStatement('ALTER TABLE local_comics ADD COLUMN volume_override TEXT');
+            await customStatement('ALTER TABLE local_comics ADD COLUMN publisher_override TEXT');
+            await customStatement('ALTER TABLE local_comics ADD COLUMN summary_override TEXT');
+            await customStatement('ALTER TABLE local_comics ADD COLUMN year_override TEXT');
+            await customStatement('''
+              CREATE TABLE library_categories (
+                id TEXT PRIMARY KEY NOT NULL,
+                name TEXT NOT NULL,
+                position INTEGER NOT NULL,
+                is_hidden INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL
+              )
+            ''');
+            await customStatement(
+              'CREATE UNIQUE INDEX library_categories_name ON library_categories(lower(name))',
+            );
+            await customStatement('''
+              CREATE TABLE comic_category_assignments (
+                comic_id TEXT NOT NULL REFERENCES local_comics(id) ON DELETE CASCADE,
+                category_id TEXT NOT NULL REFERENCES library_categories(id) ON DELETE CASCADE,
+                PRIMARY KEY(comic_id, category_id)
+              )
+            ''');
+            await customStatement('''
+              CREATE TABLE library_preferences (
+                preference_key TEXT PRIMARY KEY NOT NULL,
+                preference_value TEXT NOT NULL
+              )
+            ''');
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
@@ -79,32 +147,250 @@ class ComicShelfDatabase extends GeneratedDatabase {
         },
       );
 
-  Future<List<LocalComic>> getLibrary() async {
+  Future<List<LocalComic>> getLibrary({LibraryQuery query = const LibraryQuery()}) async {
+    final clauses = <String>[];
+    final variables = <Variable>[];
+
+    if (query.categoryId != null) {
+      clauses.add('''
+        EXISTS (
+          SELECT 1 FROM comic_category_assignments a
+          WHERE a.comic_id = c.id AND a.category_id = ?
+        )
+      ''');
+      variables.add(Variable.withString(query.categoryId!));
+    }
+    final search = query.search?.trim();
+    if (search != null && search.isNotEmpty) {
+      clauses.add('''
+        (
+          instr(lower(coalesce(c.title_override, c.title, '')), lower(?)) > 0 OR
+          instr(lower(coalesce(c.series_override, c.series, '')), lower(?)) > 0 OR
+          instr(lower(coalesce(c.issue_number_override, c.issue_number, '')), lower(?)) > 0 OR
+          instr(lower(coalesce(c.publisher_override, c.publisher, '')), lower(?)) > 0 OR
+          instr(lower(c.file_name), lower(?)) > 0
+        )
+      ''');
+      for (var i = 0; i < 5; i++) {
+        variables.add(Variable.withString(search));
+      }
+    }
+    if (query.publisher != null && query.publisher!.trim().isNotEmpty) {
+      clauses.add('lower(coalesce(c.publisher_override, c.publisher, "")) = lower(?)');
+      variables.add(Variable.withString(query.publisher!.trim()));
+    }
+    if (query.year != null && query.year!.trim().isNotEmpty) {
+      clauses.add('coalesce(c.year_override, c.year, "") = ?');
+      variables.add(Variable.withString(query.year!.trim()));
+    }
+    if (query.hasMetadata != null) {
+      const metadataExpression = '''
+        (
+          nullif(trim(coalesce(c.series_override, c.series, '')), '') IS NOT NULL OR
+          nullif(trim(coalesce(c.title_override, c.title, '')), '') IS NOT NULL OR
+          nullif(trim(coalesce(c.publisher_override, c.publisher, '')), '') IS NOT NULL OR
+          nullif(trim(coalesce(c.issue_number_override, c.issue_number, '')), '') IS NOT NULL
+        )
+      ''';
+      clauses.add(query.hasMetadata! ? metadataExpression : 'NOT $metadataExpression');
+    }
+
+    final orderBy = switch (query.sort) {
+      LibrarySort.title =>
+        "coalesce(c.series_override, c.series, c.title_override, c.title, c.file_name) COLLATE NOCASE",
+      LibrarySort.dateAdded => 'c.imported_at',
+      LibrarySort.publisher =>
+        "coalesce(c.publisher_override, c.publisher, '') COLLATE NOCASE",
+      LibrarySort.series =>
+        "coalesce(c.series_override, c.series, c.title_override, c.title, c.file_name) COLLATE NOCASE",
+      LibrarySort.issueNumber =>
+        "coalesce(c.issue_number_override, c.issue_number, '') COLLATE NOCASE",
+      LibrarySort.year => "coalesce(c.year_override, c.year, '')",
+      LibrarySort.fileSize => 'c.file_size',
+    };
+    final direction = query.descending ? 'DESC' : 'ASC';
+    final where = clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}';
     final rows = await customSelect(
-      'SELECT * FROM local_comics ORDER BY imported_at DESC, file_name COLLATE NOCASE',
+      'SELECT c.* FROM local_comics c $where ORDER BY $orderBy $direction, c.file_name COLLATE NOCASE',
+      variables: variables,
     ).get();
-    return rows.map((row) {
-      final data = row.data;
-      return LocalComic(
-        id: data['id'] as String,
-        sourceUri: data['source_uri'] as String,
-        fileName: data['file_name'] as String,
-        fileSize: data['file_size'] as int,
-        importedAt: DateTime.fromMillisecondsSinceEpoch(
-          data['imported_at'] as int,
-        ),
-        pageCount: data['page_count'] as int,
-        coverPath: data['cover_path'] as String,
-        sha256: data['sha256'] as String,
-        series: data['series'] as String?,
-        title: data['title'] as String?,
-        issueNumber: data['issue_number'] as String?,
-        volume: data['volume'] as String?,
-        publisher: data['publisher'] as String?,
-        summary: data['summary'] as String?,
-        year: data['year'] as String?,
+    return rows.map(_mapComic).toList(growable: false);
+  }
+
+  Future<LocalComic?> getComicById(String id) async {
+    final rows = await customSelect(
+      'SELECT * FROM local_comics WHERE id = ? LIMIT 1',
+      variables: [Variable.withString(id)],
+    ).get();
+    return rows.isEmpty ? null : _mapComic(rows.single);
+  }
+
+  LocalComic _mapComic(QueryRow row) {
+    final data = row.data;
+    return LocalComic(
+      id: data['id'] as String,
+      sourceUri: data['source_uri'] as String,
+      fileName: data['file_name'] as String,
+      fileSize: data['file_size'] as int,
+      importedAt: DateTime.fromMillisecondsSinceEpoch(data['imported_at'] as int),
+      pageCount: data['page_count'] as int,
+      coverPath: data['cover_path'] as String,
+      sha256: data['sha256'] as String?,
+      series: data['series'] as String?,
+      title: data['title'] as String?,
+      issueNumber: data['issue_number'] as String?,
+      volume: data['volume'] as String?,
+      publisher: data['publisher'] as String?,
+      summary: data['summary'] as String?,
+      year: data['year'] as String?,
+      titleOverride: data['title_override'] as String?,
+      seriesOverride: data['series_override'] as String?,
+      issueNumberOverride: data['issue_number_override'] as String?,
+      volumeOverride: data['volume_override'] as String?,
+      publisherOverride: data['publisher_override'] as String?,
+      summaryOverride: data['summary_override'] as String?,
+      yearOverride: data['year_override'] as String?,
+    );
+  }
+
+  Future<List<LibraryCategory>> getCategories() async {
+    final rows = await customSelect('''
+      SELECT c.id, c.name, c.position, c.is_hidden, COUNT(a.comic_id) AS item_count
+      FROM library_categories c
+      LEFT JOIN comic_category_assignments a ON a.category_id = c.id
+      GROUP BY c.id
+      ORDER BY c.position ASC, c.name COLLATE NOCASE ASC
+    ''').get();
+    return rows.map((row) => LibraryCategory(
+      id: row.data['id'] as String,
+      name: row.data['name'] as String,
+      position: row.data['position'] as int,
+      hidden: (row.data['is_hidden'] as int) == 1,
+      itemCount: row.data['item_count'] as int,
+    )).toList(growable: false);
+  }
+
+  Future<String> createCategory(String name) async {
+    final normalized = name.trim();
+    if (normalized.isEmpty) throw ArgumentError('Category name cannot be empty.');
+    final row = await customSelect(
+      'SELECT coalesce(max(position), -1) + 1 AS next_position FROM library_categories',
+    ).getSingle();
+    final id = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+    await customInsert(
+      'INSERT INTO library_categories (id, name, position, created_at) VALUES (?, ?, ?, ?)',
+      variables: [
+        Variable.withString(id),
+        Variable.withString(normalized),
+        Variable.withInt(row.data['next_position'] as int),
+        Variable.withInt(DateTime.now().millisecondsSinceEpoch),
+      ],
+    );
+    return id;
+  }
+
+  Future<void> renameCategory(String id, String name) async {
+    final normalized = name.trim();
+    if (normalized.isEmpty) throw ArgumentError('Category name cannot be empty.');
+    await customUpdate(
+      'UPDATE library_categories SET name = ? WHERE id = ?',
+      variables: [Variable.withString(normalized), Variable.withString(id)],
+    );
+  }
+
+  Future<void> setCategoryHidden(String id, bool hidden) async {
+    await customUpdate(
+      'UPDATE library_categories SET is_hidden = ? WHERE id = ?',
+      variables: [Variable.withInt(hidden ? 1 : 0), Variable.withString(id)],
+    );
+  }
+
+  Future<void> deleteCategory(String id) async {
+    await customStatement('DELETE FROM library_categories WHERE id = ?', [id]);
+  }
+
+  Future<void> updateComicCategories(String comicId, List<String> categoryIds) async {
+    await transaction(() async {
+      await customStatement(
+        'DELETE FROM comic_category_assignments WHERE comic_id = ?',
+        [comicId],
       );
-    }).toList(growable: false);
+      for (final categoryId in categoryIds.toSet()) {
+        await customInsert(
+          'INSERT INTO comic_category_assignments (comic_id, category_id) VALUES (?, ?)',
+          variables: [
+            Variable.withString(comicId),
+            Variable.withString(categoryId),
+          ],
+        );
+      }
+    });
+  }
+
+  Future<void> updateMetadataOverrides({
+    required String comicId,
+    required String? title,
+    required String? series,
+    required String? issueNumber,
+    required String? volume,
+    required String? publisher,
+    required String? summary,
+    required String? year,
+  }) async {
+    await customUpdate(
+      '''
+        UPDATE local_comics SET
+          title_override = ?, series_override = ?, issue_number_override = ?,
+          volume_override = ?, publisher_override = ?, summary_override = ?,
+          year_override = ?
+        WHERE id = ?
+      ''',
+      variables: [
+        Variable<String>(title?.trim().isEmpty == true ? null : title?.trim()),
+        Variable<String>(series?.trim().isEmpty == true ? null : series?.trim()),
+        Variable<String>(issueNumber?.trim().isEmpty == true ? null : issueNumber?.trim()),
+        Variable<String>(volume?.trim().isEmpty == true ? null : volume?.trim()),
+        Variable<String>(publisher?.trim().isEmpty == true ? null : publisher?.trim()),
+        Variable<String>(summary?.trim().isEmpty == true ? null : summary?.trim()),
+        Variable<String>(year?.trim().isEmpty == true ? null : year?.trim()),
+        Variable.withString(comicId),
+      ],
+    );
+  }
+
+  Future<List<String>> removeComicsFromLibrary(List<String> comicIds) async {
+    if (comicIds.isEmpty) return const [];
+    final placeholders = List.filled(comicIds.length, '?').join(', ');
+    return transaction(() async {
+      final rows = await customSelect(
+        'SELECT cover_path FROM local_comics WHERE id IN ($placeholders)',
+        variables: comicIds.map((id) => Variable.withString(id)).toList(),
+      ).get();
+      await customStatement(
+        'DELETE FROM local_comics WHERE id IN ($placeholders)',
+        comicIds,
+      );
+      return rows.map((row) => row.data['cover_path'] as String).toList();
+    });
+  }
+
+  Future<void> saveLibraryPreference(String key, String value) async {
+    await customInsert(
+      '''
+        INSERT INTO library_preferences (preference_key, preference_value)
+        VALUES (?, ?)
+        ON CONFLICT(preference_key) DO UPDATE SET preference_value = excluded.preference_value
+      ''',
+      variables: [Variable.withString(key), Variable.withString(value)],
+    );
+  }
+
+  Future<String?> getLibraryPreference(String key) async {
+    final rows = await customSelect(
+      'SELECT preference_value FROM library_preferences WHERE preference_key = ?',
+      variables: [Variable.withString(key)],
+    ).get();
+    return rows.isEmpty ? null : rows.single.data['preference_value'] as String;
   }
 
   Future<bool> containsSourceUri(String uri) async {
