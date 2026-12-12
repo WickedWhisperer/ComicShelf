@@ -233,7 +233,7 @@ void main() {
     expect(transport.getRequests.single.uri.path, '/rest/v1/sync_events');
     expect(
       transport.getRequests.single.headers['Authorization'],
-      '***',
+      'Bearer access-token',
     );
     expect(transport.getRequests.single.headers['Prefer'], 'count=exact');
     client.dispose();
