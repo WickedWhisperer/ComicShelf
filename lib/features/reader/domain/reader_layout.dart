@@ -62,10 +62,7 @@ List<ReaderPageGroup> buildReaderPageGroups({
 ///
 /// A missing page returns -1. This lets mode changes preserve the reader's
 /// source-page identity even when the number of visible groups changes.
-int readerPageGroupIndexForPage(
-  List<ReaderPageGroup> groups,
-  int pageIndex,
-) {
+int readerPageGroupIndexForPage(List<ReaderPageGroup> groups, int pageIndex) {
   return groups.indexWhere((group) => group.pageIndices.contains(pageIndex));
 }
 

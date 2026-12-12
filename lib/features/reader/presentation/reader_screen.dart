@@ -405,10 +405,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
               if (page.doublePage) page.pageIndex,
           },
         );
-        final groupIndex = readerPageGroupIndexForPage(
-          groups,
-          currentPage,
-        );
+        final groupIndex = readerPageGroupIndexForPage(groups, currentPage);
         _pageController = PageController(
           initialPage: groupIndex < 0 ? 0 : groupIndex,
           keepPage: false,
