@@ -15,7 +15,8 @@ class ComicInfoParser {
     final upper = xml.toUpperCase();
     if (upper.contains('<!DOCTYPE') || upper.contains('<!ENTITY')) {
       return const ComicInfoParseResult(
-        warning: 'ComicInfo.xml contains a prohibited DTD or entity declaration.',
+        warning:
+            'ComicInfo.xml contains a prohibited DTD or entity declaration.',
       );
     }
 

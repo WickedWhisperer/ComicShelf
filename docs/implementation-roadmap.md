@@ -5,7 +5,7 @@ The master project specification's milestone order is binding. Each PR should de
 ## PR 1 — Foundation and app shell
 
 **Branch:** `feat/milestone-0-foundation`  
-**Status:** Opened as PR #1  
+**Status:** Merged into `main` (PR #1).  
 **Scope:** repository agent contract, architecture decisions, Riverpod/go_router/Drift selection, adaptive five-tab shell, light/dark theme, Android min SDK 26 and Flutter CI.
 
 Intended commit grouping:
@@ -26,7 +26,7 @@ Acceptance:
 ## PR 2 — Local import and archive indexing
 
 **Branch:** `feat/local-comic-import`  
-**Status:** Open PR #2 — https://github.com/WickedWhisperer/ComicShelf/pull/2 (stacked on PR #1); CI validation pending.  
+**Status:** Open PR #2 — https://github.com/WickedWhisperer/ComicShelf/pull/2 (based on `main`); Android Kotlin scanner compile error fixed and latest CI run green. Lockfile enforcement remains a pre-merge follow-up.  
 **Milestone:** 1 — local import/indexing foundation (the reader remains PR 4).  
 **Scope boundary:** CBZ/ZIP files selected individually or discovered under a selected folder. Raw image-folder reading, PDF, CBR/RAR and page rendering are not claimed here.
 
@@ -70,40 +70,46 @@ The current branch keeps implementation changes separated by concern. The logica
 - [x] Generate a local cover thumbnail and persist local comic/page records.
 - [x] Detect duplicate source URIs and identical file hashes.
 - [x] Keep batch processing sequential, move archive/XML/cover work to a worker on native platforms, and allow cancellation between files.
-- [ ] Commit the lockfile resolved by CI and restore `flutter pub get --enforce-lockfile` (tracked before merge).
-- [ ] Pass formatter, analyzer, parser/archive/database/widget tests and Android debug APK CI.
+- [x] Commit the lockfile resolved by CI and restore `flutter pub get --enforce-lockfile`.
+- [x] Pass formatter, analyzer, parser/archive/database/widget tests and Android debug APK CI (PR 4 run 48955133513).
 - [ ] Complete Android device verification for local file providers, cloud providers, folder grants and revoked permissions.
 
 ### Known limitations carried into later PRs
 
-- No reader UI or page-provider implementation yet; this is PR 4.
+- The first local CBZ reader and page-provider implementation is delivered in PR 4; continuous mode, spreads, crop/rotation and bookmarks remain PR 5.
 - The import UI currently lists imported files; grid/list modes, categories, filters and metadata editing are PR 3.
 - The selected folder is a container for CBZ/ZIP discovery, not yet a raw image-folder comic document.
-- Page bytes are not extracted on import. Per-page decode/CRC failure handling belongs to the reader.
-- A provider may revoke or lose a grant; reauthorization UX must be implemented with the reader/open-document flow.
+- Page bytes remain lazy-loaded by the reader; a damaged page displays a recoverable page-level error.
+- The reader can relink a revoked source grant after SHA-256 verification; physical Android provider verification remains outstanding.
 
 ## PR 3 — Library management and comic detail
+ 
+**Implementation record**
+- Added schema v2 migration for manual categories, category membership, display preferences and user metadata override columns.
+- Added SQL-backed search, publisher/year filters and sort modes for the imported local records.
+- Added category create/rename/hide/delete data operations and bulk category assignment/removal.
+- Added compact/comfortable/cover-only grid and list display modes with adaptive columns, category tabs, selection overlays and contextual actions.
+- Added local comic detail and metadata editing. User edits are stored separately from ComicInfo metadata.
+- Added tests for category membership/counts, hidden state, search, filtering, sorting and metadata override precedence.
+- Added ADR-0008 explaining why tracker-derived system categories remain deferred until PR 6.
 
-**Branch:** `feat/library-management`  
-**Milestone:** 1  
-**Commits:**
-1. `feat(library): add grid and list presentation modes`
-2. `feat(library): add categories, sort and filter state`
-3. `feat(library): add search and continue-reading query`
-4. `feat(library): add multi-select and bulk actions`
-5. `feat(comic): add local item details and metadata editor`
-6. `test(library): cover filters, sorting, categories and bulk operations`
-
-Acceptance:
-- Grid/list density, category tabs, sorting, filters, search and bulk operations work on persisted data.
-- Hidden categories are respected.
-- Empty, loading and error states are real and accessible.
-- User overrides are not overwritten by imported metadata.
+**Current acceptance**
+- [x] Grid/list modes and cover-first library presentation.
+- [x] User-created categories, category counts, hidden-category data state and category assignment.
+- [x] SQL-backed title/file/issue/publisher search and publisher/year filters.
+- [x] Sort by title, date added, publisher, series, issue number, year and file size.
+- [x] Multi-select, category assignment/removal and safe remove-from-library behavior.
+- [x] Local comic detail and user metadata overrides separate from imported metadata.
+- [x] UI controls for hide/show/rename/delete categories; persist display mode, sort and selected category.
+- [x] CI: formatting, analysis, tests and Android debug APK build passed (run 48951265955).
+- [ ] Verify schema v1-to-v2 migration with an on-disk fixture.
+- [ ] Verify SAF, responsive layouts and category/detail interactions on physical Android devices.
 
 ## PR 4 — Reliable CBZ reader vertical slice
 
 **Branch:** `feat/cbz-reader`  
 **Milestone:** 1  
+**Status:** This review is based on the merged PR 3 feature branch; PR 3 had been merged into feat/local-comic-import rather than main, so its library changes are included in this promotion to main.  
 **Commits:**
 1. `feat(reader): define ComicDocument and PageProvider contracts`
 2. `feat(reader): add isolated CBZ page decoder and bounded cache`
@@ -112,12 +118,25 @@ Acceptance:
 5. `feat(reader): persist page progress and resume position`
 6. `test(reader): add document, page ordering and progress tests`
 
-Acceptance:
-- Open an imported CBZ from Library and read it end-to-end.
-- Page decode is asynchronous/off-main-isolate; memory/cache limits are enforced.
-- Progress survives app restart and is keyed to the original page index.
-- Back returns to the previous Library route and tab.
-- Corrupt pages show recoverable errors rather than crashing the reader.
+**Implementation record**
+- Added the format-independent ComicDocument contract and local CBZ document adapter.
+- Added isolate-based ZIP entry decoding, image pixel/page-size limits, viewport downscaling and a document-scoped LRU cache.
+- Added immersive single-page navigation with LTR/RTL, fit-screen/width/height/original-size modes, pinch zoom, tap zones, previous/next controls and page seeking.
+- Added schema v3 comic_reader_progress persistence and resume from the original page index.
+- Added source archive size/SHA-256 verification and checksum-gated SAF relinking for revoked grants.
+- Added reader-session, bounded-cache, generated-CBZ decoding and database progress tests.
+- Restored strict lockfile enforcement and a non-mutating formatter CI check.
+
+**Acceptance**
+- [x] Open an imported CBZ from Library and read it end-to-end.
+- [x] Decode pages off the UI isolate with page-size, decoded-pixel and cache bounds.
+- [x] Persist and restore progress by original page index.
+- [x] Return through the previous comic detail/library route without losing the library branch.
+- [x] Show recoverable page errors for corrupt/unsupported page content.
+- [x] Support LTR default, optional RTL, fit modes, pinch zoom, tap zones and page seeking.
+- [x] Verify the original archive checksum and provide checksum-gated source relinking.
+- [ ] Add an on-disk schema v2-to-v3 migration fixture test.
+- [ ] Verify SAF relinking, real CBZ files and reader gestures on physical Android devices.
 
 ## PR 5 — Reader modes and polish
 

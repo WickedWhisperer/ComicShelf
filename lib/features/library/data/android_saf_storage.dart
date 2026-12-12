@@ -47,9 +47,7 @@ class CachedSafDocument {
 }
 
 class AndroidSafStorage {
-  static const MethodChannel _channel = MethodChannel(
-    'com.comicshelf/storage',
-  );
+  static const MethodChannel _channel = MethodChannel('com.comicshelf/storage');
 
   Future<List<SafDocument>> pickComicFiles() async {
     final result = await _channel.invokeListMethod<Object?>('pickComicFiles');
@@ -75,10 +73,7 @@ class AndroidSafStorage {
   }) async {
     final result = await _channel.invokeMapMethod<Object?, Object?>(
       'copyUriToCache',
-      {
-        'uri': document.uri,
-        'maximumBytes': maximumBytes,
-      },
+      {'uri': document.uri, 'maximumBytes': maximumBytes},
     );
     if (result == null) {
       throw PlatformException(

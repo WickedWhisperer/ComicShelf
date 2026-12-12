@@ -11,7 +11,9 @@ void main() {
   late ComicArchiveIndexer indexer;
 
   setUp(() async {
-    temporaryDirectory = await Directory.systemTemp.createTemp('comic-shelf-test-');
+    temporaryDirectory = await Directory.systemTemp.createTemp(
+      'comic-shelf-test-',
+    );
     coverDirectory = Directory('${temporaryDirectory.path}/covers');
     indexer = ComicArchiveIndexer(coverDirectory: coverDirectory);
   });
@@ -26,19 +28,13 @@ void main() {
     final encoded = ZipEncoder().encode(archive);
     final archiveFile = File('${temporaryDirectory.path}/fixture.cbz');
     await archiveFile.writeAsBytes(encoded);
-    return indexer.index(
-      archivePath: archiveFile.path,
-      comicId: 'test-comic',
-    );
+    return indexer.index(archivePath: archiveFile.path, comicId: 'test-comic');
   }
 
   Future<ComicArchiveIndex> indexBytes(List<int> bytes) async {
     final archiveFile = File('${temporaryDirectory.path}/fixture.cbz');
     await archiveFile.writeAsBytes(bytes);
-    return indexer.index(
-      archivePath: archiveFile.path,
-      comicId: 'test-comic',
-    );
+    return indexer.index(archivePath: archiveFile.path, comicId: 'test-comic');
   }
 
   List<int> tinyPng() {
@@ -46,15 +42,15 @@ void main() {
     return image.encodePng(bitmap);
   }
 
-  test('indexes a CBZ in natural order and uses ComicInfo page order', () async {
-    final archive = Archive()
-      ..addFile(ArchiveFile.bytes('1.png', tinyPng()))
-      ..addFile(ArchiveFile.bytes('10.png', tinyPng()))
-      ..addFile(ArchiveFile.bytes('2.png', tinyPng()))
-      ..addFile(
-        ArchiveFile.string(
-          'ComicInfo.xml',
-          '''
+  test(
+    'indexes a CBZ in natural order and uses ComicInfo page order',
+    () async {
+      final archive = Archive()
+        ..addFile(ArchiveFile.bytes('1.png', tinyPng()))
+        ..addFile(ArchiveFile.bytes('10.png', tinyPng()))
+        ..addFile(ArchiveFile.bytes('2.png', tinyPng()))
+        ..addFile(
+          ArchiveFile.string('ComicInfo.xml', '''
             <ComicInfo>
               <Series>Example Series</Series>
               <Number>7</Number>
@@ -64,38 +60,41 @@ void main() {
                 <Page Image="1" Type="Story" />
               </Pages>
             </ComicInfo>
-          ''',
-        ),
-      );
+          '''),
+        );
 
-    final result = await indexArchive(archive);
+      final result = await indexArchive(archive);
 
-    expect(result.pages, hasLength(3));
-    expect(result.pages.map((page) => page.archivePath), [
-      '2.png',
-      '1.png',
-      '10.png',
-    ]);
-    expect(result.pages.first.role, 'FrontCover');
-    expect(result.metadata?.series, 'Example Series');
-    expect(result.metadata?.issueNumber, '7');
-    expect(await File(result.coverPath).exists(), isTrue);
-  });
+      expect(result.pages, hasLength(3));
+      expect(result.pages.map((page) => page.archivePath), [
+        '2.png',
+        '1.png',
+        '10.png',
+      ]);
+      expect(result.pages.first.role, 'FrontCover');
+      expect(result.metadata?.series, 'Example Series');
+      expect(result.metadata?.issueNumber, '7');
+      expect(await File(result.coverPath).exists(), isTrue);
+    },
+  );
 
-  test('uses natural numeric filename order when ComicInfo order is absent', () async {
-    final archive = Archive()
-      ..addFile(ArchiveFile.bytes('1.png', tinyPng()))
-      ..addFile(ArchiveFile.bytes('10.png', tinyPng()))
-      ..addFile(ArchiveFile.bytes('2.png', tinyPng()));
+  test(
+    'uses natural numeric filename order when ComicInfo order is absent',
+    () async {
+      final archive = Archive()
+        ..addFile(ArchiveFile.bytes('1.png', tinyPng()))
+        ..addFile(ArchiveFile.bytes('10.png', tinyPng()))
+        ..addFile(ArchiveFile.bytes('2.png', tinyPng()));
 
-    final result = await indexArchive(archive);
+      final result = await indexArchive(archive);
 
-    expect(result.pages.map((page) => page.archivePath), [
-      '1.png',
-      '2.png',
-      '10.png',
-    ]);
-  });
+      expect(result.pages.map((page) => page.archivePath), [
+        '1.png',
+        '2.png',
+        '10.png',
+      ]);
+    },
+  );
 
   test('rejects path traversal entries before any extraction', () async {
     final archive = Archive()
@@ -105,27 +104,35 @@ void main() {
     await expectLater(indexArchive(archive), throwsA(isA<FormatException>()));
   });
 
-  test('rejects symbolic links even when they point inside the archive', () async {
-    final archive = Archive()
-      ..addFile(ArchiveFile.symlink('linked-page.png', '1.png'))
-      ..addFile(ArchiveFile.bytes('1.png', tinyPng()));
+  test(
+    'rejects symbolic links even when they point inside the archive',
+    () async {
+      final archive = Archive()
+        ..addFile(ArchiveFile.symlink('linked-page.png', '1.png'))
+        ..addFile(ArchiveFile.bytes('1.png', tinyPng()));
 
-    await expectLater(indexArchive(archive), throwsA(isA<FormatException>()));
-  });
+      await expectLater(indexArchive(archive), throwsA(isA<FormatException>()));
+    },
+  );
 
-  test('rejects a high-ratio compressed archive before decoding page data', () async {
-    final archive = Archive()
-      ..addFile(
-        ArchiveFile.bytes('1.png', List<int>.filled(2 * 1024 * 1024, 0)),
-      );
+  test(
+    'rejects a high-ratio compressed archive before decoding page data',
+    () async {
+      final archive = Archive()
+        ..addFile(
+          ArchiveFile.bytes('1.png', List<int>.filled(2 * 1024 * 1024, 0)),
+        );
 
-    await expectLater(indexArchive(archive), throwsA(isA<FormatException>()));
-  });
+      await expectLater(indexArchive(archive), throwsA(isA<FormatException>()));
+    },
+  );
 
   test('keeps a readable archive when ComicInfo.xml is malformed', () async {
     final archive = Archive()
       ..addFile(ArchiveFile.bytes('1.png', tinyPng()))
-      ..addFile(ArchiveFile.string('ComicInfo.xml', '<ComicInfo><Series>broken'));
+      ..addFile(
+        ArchiveFile.string('ComicInfo.xml', '<ComicInfo><Series>broken'),
+      );
 
     final result = await indexArchive(archive);
 
@@ -134,16 +141,18 @@ void main() {
     expect(result.warning, contains('malformed'));
   });
 
-  test('rejects a truncated ZIP instead of accepting a partial index', () async {
-    final archive = Archive()
-      ..addFile(ArchiveFile.bytes('1.png', tinyPng()));
-    final encoded = ZipEncoder().encode(archive);
+  test(
+    'rejects a truncated ZIP instead of accepting a partial index',
+    () async {
+      final archive = Archive()..addFile(ArchiveFile.bytes('1.png', tinyPng()));
+      final encoded = ZipEncoder().encode(archive);
 
-    await expectLater(
-      indexBytes(encoded.sublist(0, encoded.length - 10)),
-      throwsA(anything),
-    );
-  });
+      await expectLater(
+        indexBytes(encoded.sublist(0, encoded.length - 10)),
+        throwsA(anything),
+      );
+    },
+  );
 
   test('rejects archives with no supported raster image signatures', () async {
     final archive = Archive()
@@ -151,5 +160,4 @@ void main() {
 
     await expectLater(indexArchive(archive), throwsA(isA<FormatException>()));
   });
-
 }

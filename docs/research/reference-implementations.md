@@ -173,3 +173,26 @@ References:
 - Path traversal, absolute paths, drive-letter paths, symlinks and NUL-containing names rejected.
 - Page images identified by signatures, not extensions.
 - The archive is never extracted wholesale during import.
+
+
+## Library management implementation notes
+
+PR 3 adapts Mihon's category pager, display modes, contextual selection toolbar and cover badges to a local-file collection. ComicShelf deliberately does not copy Mihon's manga-specific chapter/unread semantics: before PR 4 there is no reading progress, and before PR 6 there is no canonical series/issue tracker. Current badges therefore identify local availability only. The initial local filters are restricted to actual imported metadata (publisher, year, metadata presence); progress, bookmarks, update and source filters appear only when those data providers exist. User metadata overrides are stored separately from embedded ComicInfo values. References: Mihon `LibraryTab.kt`, `LibraryContent.kt`, `LibraryPager.kt`, `CommonMangaItem.kt` and `LibraryToolbar.kt` listed above.
+
+
+## PR 4 — CBZ reader implementation research
+
+The first reader adapter reuses the archive 4.7.1 and image 4.13.1 dependencies already selected in PR 2; no new package is required. ZipDecoder.decodeStream supports ZIP validation and ArchiveFile.readBytes reads the selected entry. Page decoding uses the image package's decoder pixel budget and decodes only frame zero for animated raster files. The Flutter worker-isolate boundary is used for archive decompression, image decoding and viewport downscaling. The UI receives bounded encoded bytes rather than a full-resolution decoded image.
+
+References:
+- Flutter isolates and background work: https://docs.flutter.dev/perf/isolates
+- Flutter background parsing: https://docs.flutter.dev/cookbook/networking/background-parsing
+- archive 4.7.1: https://pub.dev/packages/archive/versions/4.7.1
+- archive ZipDecoder API: https://pub.dev/documentation/archive/latest/archive/ZipDecoder-class.html
+- archive ArchiveFile API: https://pub.dev/documentation/archive/latest/archive/ArchiveFile-class.html
+- image 4.13.1: https://pub.dev/packages/image/versions/4.13.1
+- image decoder pixel limits and performance: https://github.com/brendan-duncan/image/blob/main/doc/performance.md
+- Mihon reader settings: https://mihon.app/docs/guides/reader-settings
+- Mihon reader loader/viewer references: https://github.com/mihonapp/mihon/tree/main/app/src/main/java/eu/kanade/tachiyomi/ui/reader/loader and https://github.com/mihonapp/mihon/tree/main/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer
+
+The initial Western-comic reader defaults to left-to-right, offers a right-to-left override, single-page paging, fit-screen/width/height/original-size modes, pinch zoom and a page slider. Continuous scroll, double-page spreads, split-wide-pages, crop, rotation, bookmarks and PDF/CBR adapters remain PR 5 or later.

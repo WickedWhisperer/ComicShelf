@@ -47,130 +47,152 @@ class ComicArchiveIndexer {
     final file = File(archivePath);
     final fileLength = await file.length();
     if (fileLength < 22 || fileLength > maximumArchiveBytes) {
-      throw const FormatException('The archive is empty or exceeds the 512 MiB import limit.');
+      throw const FormatException(
+        'The archive is empty or exceeds the 512 MiB import limit.',
+      );
     }
 
     final signature = await _readSignature(file);
     if (!_isZipSignature(signature)) {
-      throw const FormatException('The selected file is not a supported ZIP/CBZ archive.');
+      throw const FormatException(
+        'The selected file is not a supported ZIP/CBZ archive.',
+      );
     }
 
     final input = InputFileStream(archivePath);
     try {
       final archive = ZipDecoder().decodeStream(input, throwOnError: true);
       if (archive.files.isEmpty) {
-      throw const FormatException('The ZIP archive contains no entries.');
-    }
-    if (archive.files.length > maximumEntries) {
-      throw const FormatException('The archive contains too many entries.');
-    }
-
-    var expandedTotal = 0;
-    final imageEntries = <ArchiveFile>[];
-    ArchiveFile? comicInfoEntry;
-
-    for (final entry in archive.files) {
-      _validateEntryPath(entry);
-      if (entry.isSymbolicLink) {
-        throw const FormatException('Symbolic links are not allowed in comic archives.');
+        throw const FormatException('The ZIP archive contains no entries.');
       }
-      if (!entry.isFile || _isOperatingSystemMetadata(entry.name)) continue;
-
-      final expandedSize = entry.size;
-      final compressedSize = entry.rawContent is ZipFile
-          ? (entry.rawContent! as ZipFile).compressedSize
-          : expandedSize;
-      if (expandedSize < 0 || expandedSize > maximumEntryBytes) {
-        throw const FormatException('An archive entry exceeds the 128 MiB entry limit.');
-      }
-      expandedTotal += expandedSize;
-      if (expandedTotal > maximumExpandedBytes) {
-        throw const FormatException('The archive expands beyond the 2 GiB safety limit.');
-      }
-      if (expandedSize > 1024 * 1024 &&
-          (compressedSize == 0 ||
-              expandedSize / compressedSize > maximumCompressionRatio)) {
-        throw const FormatException('The archive contains an implausible compression ratio.');
+      if (archive.files.length > maximumEntries) {
+        throw const FormatException('The archive contains too many entries.');
       }
 
-      if (entry.name.toLowerCase() == 'comicinfo.xml') {
-        if (expandedSize > maximumMetadataBytes) {
-          throw const FormatException('ComicInfo.xml exceeds the 1 MiB metadata limit.');
+      var expandedTotal = 0;
+      final imageEntries = <ArchiveFile>[];
+      ArchiveFile? comicInfoEntry;
+
+      for (final entry in archive.files) {
+        _validateEntryPath(entry);
+        if (entry.isSymbolicLink) {
+          throw const FormatException(
+            'Symbolic links are not allowed in comic archives.',
+          );
         }
-        comicInfoEntry ??= entry;
-        continue;
+        if (!entry.isFile || _isOperatingSystemMetadata(entry.name)) continue;
+
+        final expandedSize = entry.size;
+        final compressedSize = entry.rawContent is ZipFile
+            ? (entry.rawContent! as ZipFile).compressedSize
+            : expandedSize;
+        if (expandedSize < 0 || expandedSize > maximumEntryBytes) {
+          throw const FormatException(
+            'An archive entry exceeds the 128 MiB entry limit.',
+          );
+        }
+        expandedTotal += expandedSize;
+        if (expandedTotal > maximumExpandedBytes) {
+          throw const FormatException(
+            'The archive expands beyond the 2 GiB safety limit.',
+          );
+        }
+        if (expandedSize > 1024 * 1024 &&
+            (compressedSize == 0 ||
+                expandedSize / compressedSize > maximumCompressionRatio)) {
+          throw const FormatException(
+            'The archive contains an implausible compression ratio.',
+          );
+        }
+
+        if (entry.name.toLowerCase() == 'comicinfo.xml') {
+          if (expandedSize > maximumMetadataBytes) {
+            throw const FormatException(
+              'ComicInfo.xml exceeds the 1 MiB metadata limit.',
+            );
+          }
+          comicInfoEntry ??= entry;
+          continue;
+        }
+
+        if (await _hasSupportedImageSignature(entry)) {
+          imageEntries.add(entry);
+        }
       }
 
-      if (await _hasSupportedImageSignature(entry)) {
-        imageEntries.add(entry);
+      if (imageEntries.isEmpty) {
+        throw const FormatException(
+          'No supported comic page images were found in the archive.',
+        );
       }
-    }
 
-    if (imageEntries.isEmpty) {
-      throw const FormatException('No supported comic page images were found in the archive.');
-    }
+      final parseResult = comicInfoEntry == null
+          ? const ComicInfoParseResult()
+          : _parseComicInfo(comicInfoEntry);
 
-    final parseResult = comicInfoEntry == null
-        ? const ComicInfoParseResult()
-        : _parseComicInfo(comicInfoEntry);
+      final pageOrder = _resolvePageOrder(imageEntries, parseResult.metadata);
+      final pageEntries = <ComicPageIndexEntry>[];
 
-    final pageOrder = _resolvePageOrder(imageEntries, parseResult.metadata);
-    final pageEntries = <ComicPageIndexEntry>[];
+      for (var index = 0; index < pageOrder.length; index++) {
+        final ordered = pageOrder[index];
+        final entry = ordered.entry;
+        pageEntries.add(
+          ComicPageIndexEntry(
+            index: index,
+            archivePath: entry.name,
+            uncompressedSize: entry.size,
+            compressedSize: entry.rawContent is ZipFile
+                ? (entry.rawContent! as ZipFile).compressedSize
+                : entry.size,
+            crc32: entry.crc32 ?? 0,
+            stableKey: crypto.sha256
+                .convert(
+                  utf8.encode(
+                    '$comicId|${entry.name}|${entry.size}|${entry.crc32 ?? 0}',
+                  ),
+                )
+                .toString(),
+            role: ordered.pageInfo?.type,
+            doublePage: ordered.pageInfo?.doublePage ?? false,
+          ),
+        );
+      }
 
-    for (var index = 0; index < pageOrder.length; index++) {
-      final ordered = pageOrder[index];
-      final entry = ordered.entry;
-      pageEntries.add(
-        ComicPageIndexEntry(
-          index: index,
-          archivePath: entry.name,
-          uncompressedSize: entry.size,
-          compressedSize: entry.rawContent is ZipFile
-              ? (entry.rawContent! as ZipFile).compressedSize
-              : entry.size,
-          crc32: entry.crc32 ?? 0,
-          stableKey: crypto.sha256
-              .convert(utf8.encode(
-                '$comicId|${entry.name}|${entry.size}|${entry.crc32 ?? 0}',
-              ))
-              .toString(),
-          role: ordered.pageInfo?.type,
-          doublePage: ordered.pageInfo?.doublePage ?? false,
-        ),
+      final cover = _selectCover(pageOrder);
+      final coverBytes = cover.entry.readBytes();
+      if (coverBytes == null ||
+          coverBytes.isEmpty ||
+          coverBytes.length > maximumCoverBytes) {
+        throw const FormatException(
+          'The comic cover is invalid or exceeds the 32 MiB limit.',
+        );
+      }
+
+      final decodedCover = _decodeCover(coverBytes);
+      if (decodedCover == null) {
+        throw const FormatException(
+          'The selected cover image could not be decoded.',
+        );
+      }
+      final thumbnail = image.copyResize(
+        decodedCover,
+        width: 360,
+        interpolation: image.Interpolation.average,
       );
-    }
+      await coverDirectory.create(recursive: true);
+      final coverPath = '${coverDirectory.path}/$comicId.jpg';
+      await File(coverPath)
+          .writeAsBytes(image.encodeJpg(thumbnail, quality: 82), flush: true);
 
-    final cover = _selectCover(pageOrder);
-    final coverBytes = cover.entry.readBytes();
-    if (coverBytes == null ||
-        coverBytes.isEmpty ||
-        coverBytes.length > maximumCoverBytes) {
-      throw const FormatException('The comic cover is invalid or exceeds the 32 MiB limit.');
-    }
-
-    final decodedCover = _decodeCover(coverBytes);
-    if (decodedCover == null) {
-      throw const FormatException('The selected cover image could not be decoded.');
-    }
-    final thumbnail = image.copyResize(
-      decodedCover,
-      width: 360,
-      interpolation: image.Interpolation.average,
-    );
-    await coverDirectory.create(recursive: true);
-    final coverPath = '${coverDirectory.path}/$comicId.jpg';
-    await File(coverPath).writeAsBytes(
-      image.encodeJpg(thumbnail, quality: 82),
-      flush: true,
-    );
-
-    final warnings = <String>[];
-    if (parseResult.warning != null) warnings.add(parseResult.warning!);
-    if (parseResult.metadata != null &&
-        parseResult.metadata!.pages.isNotEmpty &&
-        !_hasValidPageOrder(parseResult.metadata!, imageEntries.length)) {
-      warnings.add('Some ComicInfo page references did not match archive images.');
-    }
+      final warnings = <String>[];
+      if (parseResult.warning != null) warnings.add(parseResult.warning!);
+      if (parseResult.metadata != null &&
+          parseResult.metadata!.pages.isNotEmpty &&
+          !_hasValidPageOrder(parseResult.metadata!, imageEntries.length)) {
+        warnings.add(
+          'Some ComicInfo page references did not match archive images.',
+        );
+      }
 
       return ComicArchiveIndex(
         pages: List.unmodifiable(pageEntries),
@@ -314,7 +336,8 @@ class ComicArchiveIndexer {
         bytes.sublist(offset, offset + 4),
         allowInvalid: true,
       );
-      final chunkSize = bytes[offset + 4] |
+      final chunkSize =
+          bytes[offset + 4] |
           (bytes[offset + 5] << 8) |
           (bytes[offset + 6] << 16) |
           (bytes[offset + 7] << 24);
@@ -322,11 +345,13 @@ class ComicArchiveIndexer {
       if (chunkSize < 0 || dataStart + chunkSize > bytes.length) return null;
 
       if (chunkType == 'VP8X' && chunkSize >= 10) {
-        final width = 1 +
+        final width =
+            1 +
             bytes[dataStart + 4] +
             (bytes[dataStart + 5] << 8) +
             (bytes[dataStart + 6] << 16);
-        final height = 1 +
+        final height =
+            1 +
             bytes[dataStart + 7] +
             (bytes[dataStart + 8] << 8) +
             (bytes[dataStart + 9] << 16);
@@ -340,20 +365,18 @@ class ComicArchiveIndexer {
             bytes[frameStart + 2] != 0x2a) {
           return null;
         }
-        final width = (bytes[frameStart + 3] |
-                (bytes[frameStart + 4] << 8)) &
-            0x3fff;
-        final height = (bytes[frameStart + 5] |
-                (bytes[frameStart + 6] << 8)) &
-            0x3fff;
+        final width =
+            (bytes[frameStart + 3] | (bytes[frameStart + 4] << 8)) & 0x3fff;
+        final height =
+            (bytes[frameStart + 5] | (bytes[frameStart + 6] << 8)) & 0x3fff;
         return (width, height);
       }
 
       if (chunkType == 'VP8L' && chunkSize >= 5 && bytes[dataStart] == 0x2f) {
-        final width = 1 +
-            bytes[dataStart + 1] +
-            ((bytes[dataStart + 2] & 0x3f) << 8);
-        final height = 1 +
+        final width =
+            1 + bytes[dataStart + 1] + ((bytes[dataStart + 2] & 0x3f) << 8);
+        final height =
+            1 +
             ((bytes[dataStart + 2] >> 6) |
                 (bytes[dataStart + 3] << 2) |
                 ((bytes[dataStart + 4] & 0x0f) << 10));

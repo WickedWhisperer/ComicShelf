@@ -56,7 +56,9 @@ void main() {
   });
 
   test('does not treat a different root element as ComicInfo', () {
-    final result = parser.parse('<ComicBook><Series>Not metadata</Series></ComicBook>');
+    final result = parser.parse(
+      '<ComicBook><Series>Not metadata</Series></ComicBook>',
+    );
 
     expect(result.metadata, isNull);
     expect(result.warning, contains('unexpected root'));
