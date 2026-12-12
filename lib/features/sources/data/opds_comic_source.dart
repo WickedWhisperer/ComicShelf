@@ -26,12 +26,14 @@ class OpdsComicSource implements ComicSource {
     final response = await _fetch(uri);
     final feed = _parser.parse(response.body, response.uri);
     return SourcePage(
-      items: feed.entries.map((entry) => SourceSeries(
-        id: target.toString(), sourceId: descriptor.id, title: entry.title,
-        uri: entry.alternate?.href ?? entry.acquisition?.href ?? uri,
-        description: entry.subtitle, coverUri: entry.cover?.href,
-        language: descriptor.language,
-      )).toList(growable: false),
+      items: feed.entries.map((entry) {
+        final target = entry.alternate?.href ?? entry.acquisition?.href ?? uri;
+        return SourceSeries(
+          id: target.toString(), sourceId: descriptor.id, title: entry.title,
+          uri: target, description: entry.subtitle, coverUri: entry.cover?.href,
+          language: descriptor.language,
+        );
+      }).toList(growable: false),
       nextPage: feed.next?.toString(), previousPage: feed.previous?.toString(),
     );
   }
@@ -78,7 +80,7 @@ class OpdsComicSource implements ComicSource {
         coverUri: entry.cover?.href, language: descriptor.language,
       );
     }
-    return SourceSeries(id: feed.id ?? seriesId, sourceId: descriptor.id,
+    return SourceSeries(id: uri.toString(), sourceId: descriptor.id,
       title: feed.title, uri: uri, language: descriptor.language);
   }
 

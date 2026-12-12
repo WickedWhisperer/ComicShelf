@@ -25,6 +25,8 @@ final sourceLatestProvider = FutureProvider.family<SourcePage<SourceSeries>, Str
   }
   final uri = Uri.parse(record.baseUri);
   final token = await AndroidSourceCredentialStore().read(record.id, 'bearer');
+  final client = SafeSourceHttpClient(allowedHosts: {uri.host.toLowerCase()});
+  ref.onDispose(client.close);
   final source = OpdsComicSource(
     descriptor: ComicSourceDescriptor(
       id: record.id, name: record.name, baseUri: uri,
@@ -55,7 +57,7 @@ final sourceSearchProvider = FutureProvider.family<SourcePage<SourceSeries>, Sou
       capabilities: const {ComicSourceCapability.search, ComicSourceCapability.latest},
     ),
     rootUri: uri,
-    client: SafeSourceHttpClient(allowedHosts: {uri.host.toLowerCase()}),
+    client: client,
     headers: token == null || token.isEmpty ? const {} : {'Authorization': 'Bearer $token'},
   );
   return source.searchSeries(key.query);

@@ -14,7 +14,9 @@ class SafeSourceHttpClient {
     this.maximumResponseBytes = 2 * 1024 * 1024,
     this.maximumRedirects = 3,
     HttpClient? client,
-  }) : _client = client ?? HttpClient();
+  }) : _client = client ?? HttpClient() {
+    _client.connectionTimeout = const Duration(seconds: 15);
+  }
 
   final Set<String> allowedHosts;
   final int maximumResponseBytes;
@@ -53,7 +55,7 @@ class SafeSourceHttpClient {
       }
       final output = BytesBuilder(copy: false);
       var received = 0;
-      await for (final chunk in response) {
+      await for (final chunk in response.timeout(const Duration(seconds: 20))) {
         received += chunk.length;
         if (received > maximumResponseBytes) {
           response.detachSocket().then((socket) => socket.destroy());
