@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../domain/comic_source.dart';
-import 'safe_source_httpclient.dart';
+import 'safe_source_http_client.dart';
 import 'source_manifest.dart';
 
 class DeclarativeHttpComicSource implements ComicSource {

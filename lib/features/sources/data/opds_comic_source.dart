@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../domain/comic_source.dart';
-import 'opdsparser.dart';
-import 'safe_source_httpclient.dart';
+import 'opds_parser.dart';
+import 'safe_source_http_client.dart';
 
 class OpdsComicSource implements ComicSource {
   OpdsComicSource({

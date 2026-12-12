@@ -113,14 +113,15 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
           );
         }
       } else if (name.text.trim().isEmpty) {
-        if (mounted)
+        if (mounted) {
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(const SnackBar(content: Text('Enter a source name.')));
+        }
       } else {
         final id = 'opds-\${DateTime.now().microsecondsSinceEpoch}';
         final database = await ref.read(comicShelfDatabaseProvider.future);
-        await database.addSourceRecord(
+        final savedId = await database.addSourceRecord(
           id: id,
           name: name.text.trim(),
           kind: 'opds',
@@ -128,7 +129,7 @@ class _SourcesTabState extends ConsumerState<SourcesTab> {
         );
         if (token.text.trim().isNotEmpty) {
           await AndroidSourceCredentialStore().write(
-            id,
+            savedId,
             'bearer',
             token.text.trim(),
           );
