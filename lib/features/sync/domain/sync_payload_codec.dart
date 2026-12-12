@@ -83,10 +83,13 @@ class LibrarySeriesPayload extends SyncEntityPayload {
   };
 
   factory LibrarySeriesPayload.fromJson(Map<String, Object?> json) {
-    _requireKeys(
-      json,
-      const {'seriesId', 'categoryId', 'addedAt', 'sortOrder', 'pinned'},
-    );
+    _requireKeys(json, const {
+      'seriesId',
+      'categoryId',
+      'addedAt',
+      'sortOrder',
+      'pinned',
+    });
     return LibrarySeriesPayload(
       seriesId: _string(json, 'seriesId'),
       categoryId: _nullableString(json, 'categoryId'),
@@ -159,17 +162,14 @@ class UserSeriesStatePayload extends SyncEntityPayload {
   };
 
   factory UserSeriesStatePayload.fromJson(Map<String, Object?> json) {
-    _requireKeys(
-      json,
-      const {
-        'readingStatus',
-        'startedAt',
-        'completedAt',
-        'rating',
-        'notes',
-        'updatedAt',
-      },
-    );
+    _requireKeys(json, const {
+      'readingStatus',
+      'startedAt',
+      'completedAt',
+      'rating',
+      'notes',
+      'updatedAt',
+    });
     return UserSeriesStatePayload(
       readingStatus: _enumValue(
         json,
@@ -249,32 +249,25 @@ class UserIssueStatePayload extends SyncEntityPayload {
   };
 
   factory UserIssueStatePayload.fromJson(Map<String, Object?> json) {
-    _requireKeys(
-      json,
-      const {
-        'readStatus',
-        'currentPage',
-        'progress',
-        'readAt',
-        'rating',
-        'notes',
-        'ownershipStatus',
-        'ownedFormat',
-        'condition',
-        'grade',
-        'purchasePriceMinor',
-        'purchaseCurrency',
-        'purchaseStore',
-        'purchaseDate',
-        'updatedAt',
-        'readStateIsManual',
-      },
-    );
-    final currency = _nullableString(
-      json,
+    _requireKeys(json, const {
+      'readStatus',
+      'currentPage',
+      'progress',
+      'readAt',
+      'rating',
+      'notes',
+      'ownershipStatus',
+      'ownedFormat',
+      'condition',
+      'grade',
+      'purchasePriceMinor',
       'purchaseCurrency',
-      maxLength: 3,
-    );
+      'purchaseStore',
+      'purchaseDate',
+      'updatedAt',
+      'readStateIsManual',
+    });
+    final currency = _nullableString(json, 'purchaseCurrency', maxLength: 3);
     if (currency != null && !RegExp(r'^[A-Z]{3}$').hasMatch(currency)) {
       throw const FormatException('Invalid purchase currency code.');
     }
@@ -301,11 +294,7 @@ class UserIssueStatePayload extends SyncEntityPayload {
       ),
       condition: _nullableString(json, 'condition', maxLength: 200),
       grade: _nullableString(json, 'grade', maxLength: 100),
-      purchasePriceMinor: _nullableInteger(
-        json,
-        'purchasePriceMinor',
-        min: 0,
-      ),
+      purchasePriceMinor: _nullableInteger(json, 'purchasePriceMinor', min: 0),
       purchaseCurrency: currency,
       purchaseStore: _nullableString(json, 'purchaseStore', maxLength: 300),
       purchaseDate: _nullableString(json, 'purchaseDate', maxLength: 32),
@@ -346,17 +335,14 @@ class ReadSessionPayload extends SyncEntityPayload {
   };
 
   factory ReadSessionPayload.fromJson(Map<String, Object?> json) {
-    _requireKeys(
-      json,
-      const {
-        'issueId',
-        'startedAt',
-        'endedAt',
-        'startPage',
-        'endPage',
-        'durationSeconds',
-      },
-    );
+    _requireKeys(json, const {
+      'issueId',
+      'startedAt',
+      'endedAt',
+      'startPage',
+      'endPage',
+      'durationSeconds',
+    });
     return ReadSessionPayload(
       issueId: _string(json, 'issueId'),
       startedAt: _timestamp(json, 'startedAt'),
@@ -399,17 +385,14 @@ class ReadingListPayload extends SyncEntityPayload {
   };
 
   factory ReadingListPayload.fromJson(Map<String, Object?> json) {
-    _requireKeys(
-      json,
-      const {
-        'title',
-        'description',
-        'listType',
-        'storyArcId',
-        'createdAt',
-        'updatedAt',
-      },
-    );
+    _requireKeys(json, const {
+      'title',
+      'description',
+      'listType',
+      'storyArcId',
+      'createdAt',
+      'updatedAt',
+    });
     return ReadingListPayload(
       title: _string(json, 'title', maxLength: 300),
       description: _nullableString(json, 'description', maxLength: 10000),
@@ -468,21 +451,18 @@ class ReadingListItemPayload extends SyncEntityPayload {
   };
 
   factory ReadingListItemPayload.fromJson(Map<String, Object?> json) {
-    _requireKeys(
-      json,
-      const {
-        'readingListId',
-        'issueId',
-        'seriesId',
-        'seriesTitleSnapshot',
-        'displayNumberSnapshot',
-        'issueTitleSnapshot',
-        'role',
-        'isOptional',
-        'sequenceIndex',
-        'notes',
-      },
-    );
+    _requireKeys(json, const {
+      'readingListId',
+      'issueId',
+      'seriesId',
+      'seriesTitleSnapshot',
+      'displayNumberSnapshot',
+      'issueTitleSnapshot',
+      'role',
+      'isOptional',
+      'sequenceIndex',
+      'notes',
+    });
     return ReadingListItemPayload(
       readingListId: _string(json, 'readingListId'),
       issueId: _nullableString(json, 'issueId'),
@@ -539,10 +519,12 @@ class ComicBookmarkPayload extends SyncEntityPayload {
   };
 
   factory ComicBookmarkPayload.fromJson(Map<String, Object?> json) {
-    _requireKeys(
-      json,
-      const {'contentSha256', 'pageIndex', 'label', 'createdAt'},
-    );
+    _requireKeys(json, const {
+      'contentSha256',
+      'pageIndex',
+      'label',
+      'createdAt',
+    });
     final fingerprint = _string(json, 'contentSha256', maxLength: 64);
     if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(fingerprint)) {
       throw const FormatException('Invalid comic content SHA-256 fingerprint.');
@@ -591,7 +573,9 @@ class SyncPayloadCodecRegistry {
     }
     if (event.operation == SyncOperation.delete) {
       if (event.payload.isNotEmpty) {
-        throw const FormatException('Delete events must have an empty payload.');
+        throw const FormatException(
+          'Delete events must have an empty payload.',
+        );
       }
       return SyncDeletePayload(event.entityType);
     }
@@ -601,7 +585,9 @@ class SyncPayloadCodecRegistry {
 
   void _requireVersion(int version) {
     if (version != 1) {
-      throw FormatException('Unsupported sync payload schema version: $version');
+      throw FormatException(
+        'Unsupported sync payload schema version: $version',
+      );
     }
   }
 }
@@ -691,10 +677,7 @@ double _number(
   required double max,
 }) {
   final value = json[key];
-  if (value is! num ||
-      !value.isFinite ||
-      value < min ||
-      value > max) {
+  if (value is! num || !value.isFinite || value < min || value > max) {
     throw FormatException('Invalid sync number field: $key');
   }
   return value.toDouble();
@@ -710,11 +693,7 @@ double? _nullableNumber(
   return _number(json, key, min: min, max: max);
 }
 
-String _enumValue(
-  Map<String, Object?> json,
-  String key,
-  Set<String> allowed,
-) {
+String _enumValue(Map<String, Object?> json, String key, Set<String> allowed) {
   final value = _string(json, key);
   if (!allowed.contains(value)) {
     throw FormatException('Unsupported sync enum value: $key');
