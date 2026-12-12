@@ -131,7 +131,7 @@ class ComicArchiveIndexer {
           crc32: entry.crc32 ?? 0,
           stableKey: crypto.sha256
               .convert(utf8.encode(
-                '${entry.name}|${entry.size}|${entry.crc32 ?? 0}',
+                '$comicId|${entry.name}|${entry.size}|${entry.crc32 ?? 0}',
               ))
               .toString(),
           role: ordered.pageInfo?.type,
@@ -371,6 +371,9 @@ class ComicArchiveIndexer {
   _OrderedArchivePage _selectCover(List<_OrderedArchivePage> pages) {
     for (final page in pages) {
       if (page.pageInfo?.type?.toLowerCase() == 'frontcover') return page;
+    }
+    for (final page in pages) {
+      if (page.pageInfo?.type?.toLowerCase() != 'delete') return page;
     }
     return pages.first;
   }
