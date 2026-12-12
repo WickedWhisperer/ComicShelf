@@ -5,7 +5,7 @@ The master project specification's milestone order is binding. Each PR should de
 ## PR 1 — Foundation and app shell
 
 **Branch:** `feat/milestone-0-foundation`  
-**Status:** In progress  
+**Status:** Opened as PR #1  
 **Scope:** repository agent contract, architecture decisions, Riverpod/go_router/Drift selection, adaptive five-tab shell, light/dark theme, Android min SDK 26 and Flutter CI.
 
 Intended commit grouping:
@@ -26,22 +26,61 @@ Acceptance:
 ## PR 2 — Local import and archive indexing
 
 **Branch:** `feat/local-comic-import`  
-**Milestone:** 1  
-**Commits:**
-1. `feat(db): add local library schema and migration v1`
-2. `feat(files): add SAF URI selection and persistent grants`
-3. `feat(archive): add bounded CBZ/ZIP indexing and safe entry validation`
-4. `feat(metadata): parse ComicInfo.xml with provenance`
-5. `feat(library): add import review, duplicate detection and cover extraction`
-6. `test(import): add archive fixtures, corrupt-file and permission tests`
+**Status:** Implementation in progress; stacked on PR #1.  
+**Milestone:** 1 — local import/indexing foundation (the reader remains PR 4).  
+**Scope boundary:** CBZ/ZIP files selected individually or discovered under a selected folder. Raw image-folder reading, PDF, CBR/RAR and page rendering are not claimed here.
 
-Acceptance:
-- Import CBZ/ZIP and folders selected by the user.
-- Persist document URI grants where Android permits.
-- Natural page ordering, image validation, path traversal rejection, archive bomb/resource limits.
-- ComicInfo values remain raw-preserved; issue number remains text.
-- Import never blocks the UI isolate and can recover from revoked/missing URIs.
-- Imported files appear in a real local library with restart persistence.
+### Commit plan and implementation record
+
+The current branch keeps implementation changes separated by concern. The logical commit groups are:
+
+1. **Dependency and CI bootstrap**
+   - Add `archive`, `crypto`, `image`, `path_provider` and `xml`.
+   - Resolve and commit the exact lockfile, then restore strict lockfile enforcement before PR completion.
+2. **Domain and metadata contracts**
+   - Add local comic, import candidate, page-index and ComicInfo metadata models.
+   - Add a defensive ComicInfo parser that preserves unknown tags and raw XML.
+3. **Android SAF storage**
+   - Add a Kotlin bridge for `ACTION_OPEN_DOCUMENT` and `ACTION_OPEN_DOCUMENT_TREE`.
+   - Persist read grants when offered; enumerate selected folders with depth/count limits.
+   - Copy selected URIs to app-private cache with a streaming 512 MiB ceiling; never relocate the source file.
+4. **CBZ/ZIP indexing and safety**
+   - Use file-backed `InputFileStream` and `ZipDecoder.decodeStream`.
+   - Validate ZIP signatures, entry names, symlinks, declared sizes, compression ratios and raster signatures.
+   - Use ComicInfo image indexes against archive order; fall back to natural numeric sorting.
+   - Generate bounded cover thumbnails without extracting every page.
+5. **Drift persistence and import workflow**
+   - Add version-1 local comics/page-index tables and transactional writes.
+   - Detect duplicates by URI and streaming SHA-256.
+   - Add scan progress, cancel-between-files behavior, import review and a persisted Library list.
+6. **Tests and documentation**
+   - Add parser, archive-indexer, database and widget tests.
+   - Add ADR-0007 and update reference research and architecture.
+
+### Acceptance
+
+- [x] Select multiple CBZ/ZIP files using Android SAF.
+- [x] Select a folder and recursively discover CBZ/ZIP files within explicit bounds.
+- [x] Persist read URI grants when Android/provider allows them; surface a warning otherwise.
+- [x] Copy selected content to a temporary private cache with a strict input-size cap; delete the cache after scan.
+- [x] Reject unsafe archive paths, symbolic links, unsupported signatures and unreasonable declared expansion.
+- [x] Identify JPEG, PNG, GIF, WebP and BMP pages by bytes, not suffix alone.
+- [x] Preserve ComicInfo fields/raw XML; keep issue numbers as text.
+- [x] Use archive-order ComicInfo indexes when valid and natural numeric ordering as fallback.
+- [x] Generate a local cover thumbnail and persist local comic/page records.
+- [x] Detect duplicate source URIs and identical file hashes.
+- [x] Keep batch processing sequential, move archive/XML/cover work to a worker on native platforms, and allow cancellation between files.
+- [ ] Regenerate and commit `pubspec.lock`; restore `flutter pub get --enforce-lockfile`.
+- [ ] Pass formatter, analyzer, parser/archive/database/widget tests and Android debug APK CI.
+- [ ] Complete Android device verification for local file providers, cloud providers, folder grants and revoked permissions.
+
+### Known limitations carried into later PRs
+
+- No reader UI or page-provider implementation yet; this is PR 4.
+- The import UI currently lists imported files; grid/list modes, categories, filters and metadata editing are PR 3.
+- The selected folder is a container for CBZ/ZIP discovery, not yet a raw image-folder comic document.
+- Page bytes are not extracted on import. Per-page decode/CRC failure handling belongs to the reader.
+- A provider may revoke or lose a grant; reauthorization UX must be implemented with the reader/open-document flow.
 
 ## PR 3 — Library management and comic detail
 
