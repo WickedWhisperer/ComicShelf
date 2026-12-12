@@ -49,10 +49,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final db = await ref.read(comicShelfDatabaseProvider.future);
-      final saved = await db.getLibraryPreference('displayMode');
-      if (mounted && saved != null && ['compactGrid', 'comfortableGrid', 'coverOnly', 'list'].contains(saved)) {
-        setState(() => _displayMode = saved);
+      try {
+        final db = await ref.read(comicShelfDatabaseProvider.future);
+        final saved = await db.getLibraryPreference('displayMode');
+        if (mounted && saved != null && ['compactGrid', 'comfortableGrid', 'coverOnly', 'list'].contains(saved)) {
+          setState(() => _displayMode = saved);
+        }
+      } catch (_) {
+        // The default display mode remains usable if a platform preference read fails.
       }
     });
   }

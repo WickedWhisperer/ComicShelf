@@ -21,7 +21,8 @@ void main() {
     expect(find.text('Your library starts here'), findsOneWidget);
 
     await tester.tap(find.text('Browse'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('Browse'), findsWidgets);
     expect(find.textContaining('Discover catalogue entries'), findsOneWidget);

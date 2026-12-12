@@ -178,11 +178,11 @@ class ComicShelfDatabase extends GeneratedDatabase {
       }
     }
     if (query.publisher != null && query.publisher!.trim().isNotEmpty) {
-      clauses.add('lower(coalesce(c.publisher_override, c.publisher, "")) = lower(?)');
+      clauses.add("""lower(coalesce(c.publisher_override, c.publisher, '')) = lower(?)""");
       variables.add(Variable.withString(query.publisher!.trim()));
     }
     if (query.year != null && query.year!.trim().isNotEmpty) {
-      clauses.add('coalesce(c.year_override, c.year, "") = ?');
+      clauses.add("""coalesce(c.year_override, c.year, '') = ?""");
       variables.add(Variable.withString(query.year!.trim()));
     }
     if (query.hasMetadata != null) {
