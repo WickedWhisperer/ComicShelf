@@ -155,7 +155,12 @@ class ComicVaultBackupCodec {
       throw const FormatException('The selected ComicVault file is empty or too large.');
     }
 
-    final archive = ZipDecoder().decodeBytes(bytes);
+    late Archive archive;
+    try {
+      archive = ZipDecoder().decodeBytes(bytes);
+    } on ArchiveException {
+      throw const FormatException('The ComicVault archive is corrupt.');
+    }
     if (archive.files.isEmpty || archive.files.length > maximumSections + 1) {
       throw const FormatException('The ComicVault archive has an invalid file count.');
     }
@@ -170,6 +175,11 @@ class ComicVaultBackupCodec {
           path.contains('\\u0000') ||
           files.containsKey(path)) {
         throw const FormatException('The ComicVault archive contains an unsafe entry.');
+      }
+      if (entry.size < 0 ||
+          entry.size > maximumSectionBytes ||
+          expandedBytes + entry.size > maximumExpandedBytes) {
+        throw const FormatException('The ComicVault archive expands beyond its size limit.');
       }
       final content = entry.readBytes();
       if (content == null) {
