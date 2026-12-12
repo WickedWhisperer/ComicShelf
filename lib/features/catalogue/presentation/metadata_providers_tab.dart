@@ -367,7 +367,7 @@ Future<void> _queueMetadataCandidate(
     context: context,
     builder: (context) => const _MetadataSeriesPickerDialog(),
   );
-  if (selectedSeries == null) return;
+  if (!context.mounted || selectedSeries == null) return;
 
   final fields = <String, String>{
     'title': candidate.title,
