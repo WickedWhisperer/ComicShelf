@@ -57,7 +57,7 @@ class ComicArchiveIndexer {
 
     final input = InputFileStream(archivePath);
     try {
-      final archive = ZipDecoder().decodeStream(input);
+      final archive = ZipDecoder().decodeStream(input, throwOnError: true);
       if (archive.files.isEmpty) {
       throw const FormatException('The ZIP archive contains no entries.');
     }
