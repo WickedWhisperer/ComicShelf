@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:path_provider/path_provider.dart';
 
@@ -21,8 +23,10 @@ class ComicImportService {
   final ComicShelfDatabase database;
 
   Future<ComicImportScanResult> scanDocuments(
-    List<SafDocument> documents,
-  ) async {
+    List<SafDocument> documents, {
+    void Function(int completed, int total)? onProgress,
+    bool Function()? shouldCancel,
+  }) async {
     final candidates = <ComicImportCandidate>[];
     final failures = <ComicImportFailure>[];
     final supportDirectory = await getApplicationSupportDirectory();
@@ -31,7 +35,13 @@ class ComicImportService {
 
     // Scan sequentially. A large import batch must not create an unbounded
     // number of archive decoders or decompression tasks.
+    var completed = 0;
+    var cancelled = false;
     for (final document in documents) {
+      if (shouldCancel?.call() ?? false) {
+        cancelled = true;
+        break;
+      }
       CachedSafDocument? cached;
       String? generatedCover;
       try {
@@ -77,9 +87,14 @@ class ComicImportService {
         }
 
         final id = _newId();
-        final index = await indexer.index(
-          archivePath: cached.path,
-          comicId: id,
+        final index = await compute(
+          _indexArchiveInWorker,
+          _ArchiveIndexRequest(
+            archivePath: cached.path,
+            comicId: id,
+            coverDirectoryPath: coverDirectory.path,
+          ),
+          debugLabel: 'ComicShelf CBZ archive indexing',
         );
         generatedCover = index.coverPath;
         var warning = index.warning;
@@ -117,12 +132,15 @@ class ComicImportService {
         if (cached != null) {
           await storage.deleteCachedFile(cached.path);
         }
+        completed++;
+        onProgress?.call(completed, documents.length);
       }
     }
 
     return ComicImportScanResult(
       candidates: List.unmodifiable(candidates),
       failures: List.unmodifiable(failures),
+      cancelled: cancelled,
     );
   }
 
@@ -182,4 +200,27 @@ class ComicImportService {
         .join();
     return '${DateTime.now().microsecondsSinceEpoch}-$suffix';
   }
+}
+
+class _ArchiveIndexRequest {
+  const _ArchiveIndexRequest({
+    required this.archivePath,
+    required this.comicId,
+    required this.coverDirectoryPath,
+  });
+
+  final String archivePath;
+  final String comicId;
+  final String coverDirectoryPath;
+}
+
+Future<ComicArchiveIndex> _indexArchiveInWorker(
+  _ArchiveIndexRequest request,
+) {
+  return ComicArchiveIndexer(
+    coverDirectory: Directory(request.coverDirectoryPath),
+  ).index(
+    archivePath: request.archivePath,
+    comicId: request.comicId,
+  );
 }
