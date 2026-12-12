@@ -815,6 +815,88 @@ class ComicShelfDatabase extends GeneratedDatabase {
     }).toList(growable: false);
   }
 
+  Future<List<ComicIssue>> getIssuesForSeries(String seriesId) async {
+    final rows = await customSelect(
+      'SELECT * FROM issue WHERE series_id = ? ORDER BY coalesce(number_sort, 1e9), display_number COLLATE NOCASE',
+      variables: [Variable.withString(seriesId)],
+    ).get();
+    return rows.map((row) {
+      final data = row.data;
+      return ComicIssue(
+        id: data['id'] as String,
+        seriesId: data['series_id'] as String,
+        displayNumber: data['display_number'] as String,
+        numberSort: data['number_sort'] as double?,
+        title: data['title'] as String?,
+        coverDate: data['cover_date'] as String?,
+        storeDate: data['store_date'] as String?,
+        releaseDate: data['release_date'] as String?,
+        volume: data['volume'] as String?,
+        barcode: data['barcode'] as String?,
+        description: data['description'] as String?,
+        pageCount: data['page_count'] as int?,
+        publicationStatus: data['publication_status'] as String,
+      );
+    }).toList(growable: false);
+  }
+
+  Future<void> setSeriesReadingStatus(
+    String seriesId,
+    SeriesReadingStatus status,
+  ) async {
+    await customInsert(
+      '''INSERT INTO user_series_state (series_id, reading_status, updated_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(series_id) DO UPDATE SET
+        reading_status = excluded.reading_status,
+        updated_at = excluded.updated_at''',
+      variables: [
+        Variable.withString(seriesId),
+        Variable.withString(status.name),
+        Variable.withInt(DateTime.now().millisecondsSinceEpoch),
+      ],
+    );
+  }
+
+  Future<void> setIssueReadStatus(
+    String issueId,
+    IssueReadingStatus status,
+  ) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await customInsert(
+      '''INSERT INTO user_issue_state (issue_id, read_status, read_at, updated_at)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(issue_id) DO UPDATE SET
+        read_status = excluded.read_status,
+        read_at = excluded.read_at,
+        updated_at = excluded.updated_at''',
+      variables: [
+        Variable.withString(issueId),
+        Variable.withString(status.name),
+        Variable<int>(status == IssueReadingStatus.read ? now : null),
+        Variable.withInt(now),
+      ],
+    );
+  }
+
+  Future<void> setIssueOwnershipStatus(
+    String issueId,
+    IssueOwnershipStatus status,
+  ) async {
+    await customInsert(
+      '''INSERT INTO user_issue_state (issue_id, ownership_status, updated_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(issue_id) DO UPDATE SET
+        ownership_status = excluded.ownership_status,
+        updated_at = excluded.updated_at''',
+      variables: [
+        Variable.withString(issueId),
+        Variable.withString(status.name),
+        Variable.withInt(DateTime.now().millisecondsSinceEpoch),
+      ],
+    );
+  }
+
   Future<List<LocalComic>> getLibrary({
     LibraryQuery query = const LibraryQuery(),
   }) async {
