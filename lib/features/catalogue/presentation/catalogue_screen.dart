@@ -150,6 +150,144 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
     ).showSnackBar(SnackBar(content: Text('${series.title} added to Library')));
   }
 
+
+  Future<void> _editIssueDetails(ComicIssue issue) async {
+    final database = await ref.read(comicShelfDatabaseProvider.future);
+    final current = await database.getIssueTrackingState(issue.id);
+    if (!mounted) return;
+
+    final rating = TextEditingController(
+      text: current.rating?.toString() ?? '',
+    );
+    final notes = TextEditingController(text: current.notes ?? '');
+    final condition = TextEditingController(text: current.condition ?? '');
+    final grade = TextEditingController(text: current.grade ?? '');
+    final price = TextEditingController(
+      text: current.purchasePriceMinor?.toString() ?? '',
+    );
+    final currency = TextEditingController(
+      text: current.purchaseCurrency ?? '',
+    );
+    final store = TextEditingController(text: current.purchaseStore ?? '');
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Issue #${issue.displayNumber} details'),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: rating,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Rating (0–10)',
+                  ),
+                ),
+                TextField(
+                  controller: notes,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: const InputDecoration(labelText: 'Personal notes'),
+                ),
+                TextField(
+                  controller: condition,
+                  decoration: const InputDecoration(
+                    labelText: 'Physical condition (optional)',
+                  ),
+                ),
+                TextField(
+                  controller: grade,
+                  decoration: const InputDecoration(
+                    labelText: 'Grade (optional)',
+                  ),
+                ),
+                TextField(
+                  controller: price,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Purchase price in minor units (optional)',
+                  ),
+                ),
+                TextField(
+                  controller: currency,
+                  decoration: const InputDecoration(
+                    labelText: 'Currency code (optional)',
+                  ),
+                ),
+                TextField(
+                  controller: store,
+                  decoration: const InputDecoration(
+                    labelText: 'Purchase store (optional)',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+
+    if (result == true) {
+      final parsedRating = double.tryParse(rating.text.trim());
+      final parsedPrice = int.tryParse(price.text.trim());
+      if (parsedRating != null &&
+          (parsedRating < 0 || parsedRating > 10)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Rating must be between 0 and 10.')),
+        );
+      } else {
+        await database.saveIssueTrackingState(
+          IssueTrackingState(
+            issueId: issue.id,
+            readStatus: current.readStatus,
+            currentPage: current.currentPage,
+            progress: current.progress,
+            readAt: current.readAt,
+            rating: parsedRating,
+            notes: notes.text.trim().isEmpty ? null : notes.text.trim(),
+            ownershipStatus: current.ownershipStatus,
+            ownedFormat: current.ownedFormat,
+            condition: condition.text.trim().isEmpty
+                ? null
+                : condition.text.trim(),
+            grade: grade.text.trim().isEmpty ? null : grade.text.trim(),
+            purchasePriceMinor: parsedPrice,
+            purchaseCurrency: currency.text.trim().isEmpty
+                ? null
+                : currency.text.trim().toUpperCase(),
+            purchaseStore: store.text.trim().isEmpty ? null : store.text.trim(),
+            purchaseDate: current.purchaseDate,
+          ),
+        );
+        ref.invalidate(catalogueIssuesProvider(issue.seriesId));
+      }
+    }
+
+    rating.dispose();
+    notes.dispose();
+    condition.dispose();
+    grade.dispose();
+    price.dispose();
+    currency.dispose();
+    store.dispose();
+  }
+
+
   Future<void> _setSeriesStatus(
     ComicSeries series,
     SeriesReadingStatus status,
@@ -277,6 +415,7 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
                           _setSeriesStatus(item, status),
                       onIssueReadStatus: _setIssueReadStatus,
                       onIssueOwnership: _setIssueOwnership,
+                      onEditIssue: _editIssueDetails,
                     );
                   },
                 );
@@ -297,6 +436,7 @@ class _SeriesTile extends ConsumerWidget {
     required this.onStatusChanged,
     required this.onIssueReadStatus,
     required this.onIssueOwnership,
+    required this.onEditIssue,
   });
 
   final ComicSeries series;
@@ -393,6 +533,9 @@ class _SeriesTile extends ConsumerWidget {
                         tooltip: 'Update issue',
                         onSelected: (action) {
                           switch (action) {
+                            case 'details':
+                              onEditIssue(issue);
+                              break;
                             case 'read':
                               onIssueReadStatus(issue, IssueReadingStatus.read);
                               break;
