@@ -273,7 +273,7 @@ class _MetadataSearchResults extends ConsumerWidget {
           for (final entry in batch.errors.entries)
             ListTile(
               leading: const Icon(Icons.warning_amber_outlined),
-              title: Text(entry.key + ' lookup failed'),
+              title: Text('${entry.key} lookup failed'),
               subtitle: Text(entry.value),
             ),
           for (final item in batch.candidates)
@@ -284,8 +284,8 @@ class _MetadataSearchResults extends ConsumerWidget {
                   item.providerId,
                   if (item.publisher != null) item.publisher!,
                   if (item.startYear != null) item.startYear.toString(),
-                  if (item.displayNumber != null) '#' + item.displayNumber!,
-                  if (item.isbn != null) 'ISBN ' + item.isbn!,
+                  if (item.displayNumber != null) '#${item.displayNumber}',
+                  if (item.isbn != null) 'ISBN ${item.isbn}',
                   if (item.publicationDate != null) item.publicationDate!,
                   if (item.pageCount != null) '${item.pageCount} pages',
                   if (item.licenseId != null) item.licenseId!,
@@ -297,11 +297,19 @@ class _MetadataSearchResults extends ConsumerWidget {
                 builder: (dialogContext) => AlertDialog(
                   title: Text(item.title),
                   content: SelectableText(
-                    '${'Provider: ' + item.providerId + '\nExternal ID: ' + item.externalId + '\nSource: ' + item.sourceUrl + '\nLicense: ' + (item.licenseId ?? 'Not specified') + '\nAttribution: ' + (item.attribution ?? item.providerId) + '\nRetrieved: ' + item.retrievedAt.toIso8601String() + '\nAPI/mapping: ' + (item.apiVersion ?? 'unspecified') + ' / ' + (item.mappingVersion ?? 'unspecified') + '\nPublication date: ' + (item.publicationDate ?? 'Not supplied')}\nPage count: ${item.pageCount?.toString() ?? 'Not supplied'}\nArtwork: ' +
-                        (item.artworkProvenance == null
-                            ? 'No external artwork supplied; use a local archive cover or separately licensed image.'
-                            : item.artworkProvenance!.source) +
-                        '\n\nThis is a lookup candidate only. It has not been imported or assigned a local catalogue ID.',
+                    [
+                      'Provider: ${item.providerId}',
+                      'Source: ${item.sourceUrl}',
+                      'License: ${item.licenseId ?? 'Not specified'}',
+                      'Attribution: ${item.attribution ?? item.providerId}',
+                      'Retrieved: ${item.retrievedAt.toIso8601String()}',
+                      'API/mapping: ${item.apiVersion ?? 'unspecified'} / ${item.mappingVersion ?? 'unspecified'}',
+                      'Publication date: ${item.publicationDate ?? 'Not supplied'}',
+                      'Page count: ${item.pageCount?.toString() ?? 'Not supplied'}',
+                      'Artwork: ${item.artworkProvenance == null ? 'No external artwork supplied; use a local archive cover or separately licensed image.' : item.artworkProvenance!.source}',
+                      '',
+                      'This is a lookup candidate only. It has not been imported or assigned a local catalogue ID.',
+                    ].join('\n'),
                   ),
                   actions: [
                     if (item.kind == MetadataRecordKind.collectedEdition)
@@ -421,9 +429,7 @@ Future<void> _queueMetadataCandidate(
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Added ${fields.length} metadata field(s) to review for ' +
-              selectedSeries.title +
-              '.',
+          'Added ${fields.length} metadata field(s) to review for ${selectedSeries.title}.',
         ),
       ),
     );
@@ -504,7 +510,7 @@ class _MetadataSeriesPickerDialogState
                         title: Text(item.title),
                         subtitle: Text(
                           [
-                            if (item.volume != null) 'Vol. ' + item.volume!,
+                            if (item.volume != null) 'Vol. ${item.volume}',
                             if (item.startYear != null)
                               item.startYear.toString(),
                           ].join(' · '),
