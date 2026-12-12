@@ -783,8 +783,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
     String? sourceProvider,
     String? sourceUrl,
   }) async {
-    if (title.trim().isEmpty)
+    if (title.trim().isEmpty) {
       throw ArgumentError('Event title cannot be empty.');
+    }
     final now = DateTime.now().millisecondsSinceEpoch;
     await customInsert(
       '''INSERT INTO story_arc (
@@ -873,10 +874,12 @@ class ComicShelfDatabase extends GeneratedDatabase {
     String? storyArcId,
   }) async {
     const types = {'custom', 'event', 'pull', 'wishlist'};
-    if (!types.contains(listType))
+    if (!types.contains(listType)) {
       throw ArgumentError('Invalid reading list type.');
-    if (title.trim().isEmpty)
+    }
+    if (title.trim().isEmpty) {
       throw ArgumentError('List title cannot be empty.');
+    }
     final now = DateTime.now().millisecondsSinceEpoch;
     await customInsert(
       '''INSERT INTO reading_list (
