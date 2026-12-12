@@ -49,7 +49,10 @@ class _ExtensionManagerTabState extends ConsumerState<ExtensionManagerTab> {
       await _loadTrustedSigners();
     } on MissingPluginException {
       if (mounted) {
-        setState(() => _error = 'APK extension inspection is available on Android only.');
+        setState(
+          () =>
+              _error = 'APK extension inspection is available on Android only.',
+        );
       }
     } on PlatformException catch (error) {
       if (mounted) {
@@ -202,8 +205,14 @@ class _ExtensionManagerTabState extends ConsumerState<ExtensionManagerTab> {
               ),
             ),
           ),
-          _detail('Version', inspection['versionName']?.toString() ?? 'Unknown'),
-          _detail('Source API', inspection['apiVersion']?.toString() ?? 'Missing'),
+          _detail(
+            'Version',
+            inspection['versionName']?.toString() ?? 'Unknown',
+          ),
+          _detail(
+            'Source API',
+            inspection['apiVersion']?.toString() ?? 'Missing',
+          ),
           _detail('Language', inspection['language']?.toString() ?? 'und'),
           _detail(
             'Capabilities',
@@ -216,7 +225,9 @@ class _ExtensionManagerTabState extends ConsumerState<ExtensionManagerTab> {
           if (!compatible)
             const ListTile(
               leading: Icon(Icons.warning_amber_outlined),
-              title: Text('This APK does not declare the supported ComicShelf source API.'),
+              title: Text(
+                'This APK does not declare the supported ComicShelf source API.',
+              ),
             ),
           const SizedBox(height: 8),
           const Text(
@@ -243,7 +254,9 @@ class _ExtensionManagerTabState extends ConsumerState<ExtensionManagerTab> {
                     )
                   : IconButton(
                       tooltip: 'Trust signer',
-                      onPressed: compatible ? () => _trustSigner(fingerprint) : null,
+                      onPressed: compatible
+                          ? () => _trustSigner(fingerprint)
+                          : null,
                       icon: const Icon(Icons.verified_user_outlined),
                     ),
             ),
