@@ -2,9 +2,29 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
 
 import '../../library/data/android_saf_storage.dart';
 import '../../library/data/comic_shelf_database.dart';
+
+class BackupExportResult {
+  const BackupExportResult({
+    required this.fileName,
+    required this.sizeBytes,
+    required this.createdAt,
+    required this.scope,
+    required this.statusSaved,
+  });
+
+  static const scope =
+      'Catalogue, library, tracking, bookmarks, reading lists, settings and source repositories';
+
+  final String fileName;
+  final int sizeBytes;
+  final DateTime createdAt;
+  final String scope;
+  final bool statusSaved;
+}
 
 /// Creates a metadata-only backup. Comic bytes, SAF URIs, file paths,
 /// credentials and sync transport state are deliberately excluded.
@@ -24,7 +44,10 @@ class ComicVaultBackupExporter {
   final AndroidSafStorage storage;
   final DateTime Function() clock;
 
-  Future<Uint8List> buildArchive({required String appVersion}) async {
+  Future<Uint8List> buildArchive({
+    required String appVersion,
+    DateTime? createdAt,
+  }) async {
     final datasets = <String, Object?>{};
 
     Future<void> add(String path, String sql) async {
@@ -221,11 +244,26 @@ class ComicVaultBackupExporter {
     datasets['data/lists.json'] = lists;
     datasets['data/settings.json'] = settings;
 
+    final datasetBytes = <String, List<int>>{};
+    final checksums = <String, String>{};
+    var totalBytes = 0;
+    for (final entry in datasets.entries) {
+      final bytes = utf8.encode(jsonEncode(entry.value));
+      totalBytes += bytes.length;
+      if (totalBytes > maximumBytes) {
+        throw const FormatException(
+          'Backup exceeds the 64 MiB uncompressed size limit.',
+        );
+      }
+      datasetBytes[entry.key] = bytes;
+      checksums[entry.key] = sha256.convert(bytes).toString();
+    }
+
     final manifestBytes = utf8.encode(
       jsonEncode({
         'format': 'comicvault-backup',
         'formatVersion': formatVersion,
-        'createdAt': clock().toUtc().toIso8601String(),
+        'createdAt': (createdAt ?? clock()).toUtc().toIso8601String(),
         'appVersion': appVersion,
         'databaseSchemaVersion': database.schemaVersion,
         'includes': [
@@ -250,21 +288,20 @@ class ComicVaultBackupExporter {
           'syncOutbox',
           'syncCheckpoints',
         ],
+        'checksums': checksums,
       }),
     );
+    totalBytes += manifestBytes.length;
+    if (totalBytes > maximumBytes) {
+      throw const FormatException(
+        'Backup exceeds the 64 MiB uncompressed size limit.',
+      );
+    }
 
     final archive = Archive()
       ..addFile(ArchiveFile.bytes('manifest.json', manifestBytes));
-    var totalBytes = manifestBytes.length;
-    for (final entry in datasets.entries) {
-      final bytes = utf8.encode(jsonEncode(entry.value));
-      totalBytes += bytes.length;
-      if (totalBytes > maximumBytes) {
-        throw const FormatException(
-          'Backup exceeds the 64 MiB uncompressed size limit.',
-        );
-      }
-      archive.addFile(ArchiveFile.bytes(entry.key, bytes));
+    for (final entry in datasetBytes.entries) {
+      archive.addFile(ArchiveFile.bytes(entry.key, entry.value));
     }
 
     final encoded = ZipEncoder().encode(archive);
@@ -276,12 +313,49 @@ class ComicVaultBackupExporter {
     return Uint8List.fromList(encoded);
   }
 
-  Future<bool> exportToUserSelectedFile({required String appVersion}) async {
-    final bytes = await buildArchive(appVersion: appVersion);
-    final timestamp = clock().toUtc().toIso8601String().replaceAll(':', '-');
-    return storage.saveBackup(
-      bytes,
-      fileName: 'ComicShelf-$timestamp.comicvault',
+  Future<BackupExportResult?> exportToUserSelectedFile({
+    required String appVersion,
+  }) async {
+    final createdAt = clock().toUtc();
+    final bytes = await buildArchive(
+      appVersion: appVersion,
+      createdAt: createdAt,
+    );
+    final timestamp = createdAt.toIso8601String().replaceAll(':', '-');
+    final fileName = 'ComicShelf-$timestamp.comicvault';
+    final saved = await storage.saveBackup(bytes, fileName: fileName);
+    if (!saved) return null;
+
+    var statusSaved = true;
+    try {
+      await database.transaction(() async {
+        await database.saveLibraryPreference(
+          'backup.lastExportAt',
+          createdAt.toIso8601String(),
+        );
+        await database.saveLibraryPreference(
+          'backup.lastExportSizeBytes',
+          bytes.length.toString(),
+        );
+        await database.saveLibraryPreference(
+          'backup.lastExportScope',
+          BackupExportResult.scope,
+        );
+        await database.saveLibraryPreference(
+          'backup.lastExportFileName',
+          fileName,
+        );
+      });
+    } catch (_) {
+      statusSaved = false;
+    }
+
+    return BackupExportResult(
+      fileName: fileName,
+      sizeBytes: bytes.length,
+      createdAt: createdAt,
+      scope: BackupExportResult.scope,
+      statusSaved: statusSaved,
     );
   }
 }
