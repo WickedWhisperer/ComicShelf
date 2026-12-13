@@ -107,10 +107,12 @@ void main() {
       final copy = (await database.getUnresolvedSyncConflictCopies()).single;
       await database.markSyncConflictCopyResolved(copy.id);
       expect(await database.getUnresolvedSyncConflictCopies(), isEmpty);
-      final rows = await database.customSelect(
-        "SELECT status FROM sync_conflict_copy WHERE id = ?",
-        variables: [Variable.withString(copy.id)],
-      ).getSingle();
+      final rows = await database
+          .customSelect(
+            "SELECT status FROM sync_conflict_copy WHERE id = ?",
+            variables: [Variable.withString(copy.id)],
+          )
+          .getSingle();
       expect(rows.data['status'], 'resolved');
       expect(result.hasConflict, isTrue);
     },
