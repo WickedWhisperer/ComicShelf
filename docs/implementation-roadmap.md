@@ -596,12 +596,12 @@ Acceptance:
 
 **Validation gates**
 - [ ] Confirm the final PR head passes locked dependency resolution, Dart format, Flutter analyze, full tests and Android debug APK build.
-- [ ] Verify restore UI exposes Merge/Replace only after preview, displays the planned changes and requires a final mode-specific confirmation before calling the applier.
+- [x] Add Merge/Replace planning controls, planned-change summary, conflict gating and explicit mode-specific confirmation before calling the transactional applier.
 - [ ] Exercise export and restore through Android SAF on a physical device using a real backup and a non-empty library, covering both Merge and Replace.
 - [ ] Verify local comic bytes, page rows, SAF URIs/permissions, unmatched local file state, sync transport tables and credentials remain untouched.
 - [ ] Keep the PR in draft until dependent preview/export device checks and restore apply checks are complete.
 
 **Next slice**
-- Complete user-facing Merge/Replace confirmation and apply-result/error handling if not already wired.
+- Add widget coverage for Merge/Replace planning, conflict gating, confirmation cancellation and apply-result/error states.
 - Run the complete automated workflow on the final head.
 - Perform physical-device backup/export/preview/restore validation before promoting the stacked backup PRs.
