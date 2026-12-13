@@ -1,7 +1,10 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
 import 'package:comic_shelf/features/backup/data/comicvault_backup_exporter.dart';
+import 'package:comic_shelf/features/library/data/android_saf_storage.dart';
 import 'package:comic_shelf/features/library/data/comic_shelf_database.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,6 +76,11 @@ void main() {
     expect(manifest['format'], 'comicvault-backup');
     expect(manifest['formatVersion'], 1);
     expect(manifest['databaseSchemaVersion'], database.schemaVersion);
+    final checksums = manifest['checksums'] as Map<String, dynamic>;
+    expect(
+      checksums['data/series.json'],
+      sha256.convert(utf8.encode(files['data/series.json']!)).toString(),
+    );
     expect(files['data/series.json'], contains('Example Series'));
     expect(files['data/tracking.json'], contains('owned'));
     expect(files['data/tracking.json'], contains('abc123'));
@@ -96,4 +104,70 @@ void main() {
     expect(allContents, isNot(contains('event-1')));
     expect(files.containsKey('data/comic_pages.json'), isFalse);
   });
+
+  test('persists last backup time, size, filename and scope after export', () async {
+    final storage = _FakeAndroidSafStorage();
+    final createdAt = DateTime.utc(2026, 12, 13, 10);
+
+    final result = await ComicVaultBackupExporter(
+      database: database,
+      storage: storage,
+      clock: () => createdAt,
+    ).exportToUserSelectedFile(appVersion: '1.0.0+1');
+
+    expect(result, isNotNull);
+    expect(result!.createdAt, createdAt);
+    expect(result.sizeBytes, storage.savedBytes!.length);
+    expect(result.fileName, storage.savedFileName);
+    expect(storage.savedFileName, endsWith('.comicvault'));
+    expect(
+      await database.getLibraryPreference('backup.lastExportAt'),
+      createdAt.toIso8601String(),
+    );
+    expect(
+      await database.getLibraryPreference('backup.lastExportSizeBytes'),
+      storage.savedBytes!.length.toString(),
+    );
+    expect(
+      await database.getLibraryPreference('backup.lastExportScope'),
+      BackupExportResult.scope,
+    );
+    expect(
+      await database.getLibraryPreference('backup.lastExportFileName'),
+      storage.savedFileName,
+    );
+  });
+
+  test('does not record a backup when the user cancels destination selection', () async {
+    final storage = _FakeAndroidSafStorage(shouldSave: false);
+
+    final result = await ComicVaultBackupExporter(
+      database: database,
+      storage: storage,
+    ).exportToUserSelectedFile(appVersion: '1.0.0+1');
+
+    expect(result, isNull);
+    expect(
+      await database.getLibraryPreference('backup.lastExportAt'),
+      isNull,
+    );
+  });
+}
+
+class _FakeAndroidSafStorage extends AndroidSafStorage {
+  _FakeAndroidSafStorage({this.shouldSave = true});
+
+  final bool shouldSave;
+  Uint8List? savedBytes;
+  String? savedFileName;
+
+  @override
+  Future<bool> saveBackup(
+    Uint8List bytes, {
+    required String fileName,
+  }) async {
+    savedBytes = bytes;
+    savedFileName = fileName;
+    return shouldSave;
+  }
 }
