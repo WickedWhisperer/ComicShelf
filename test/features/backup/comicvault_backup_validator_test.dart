@@ -201,4 +201,3 @@ Object _emptyDataset(String path) {
       return <Object?>[];
   }
 }
-Formatted 2 files (2 changed) in 0.01 seconds.
