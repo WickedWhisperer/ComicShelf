@@ -116,9 +116,10 @@ void main() {
     ).exportToUserSelectedFile(appVersion: '1.0.0+1');
 
     expect(result, isNotNull);
-    expect(result!.createdAt, createdAt);
-    expect(result.sizeBytes, storage.savedBytes!.length);
-    expect(result.fileName, storage.savedFileName);
+    final exportResult = result!;
+    expect(exportResult.createdAt, createdAt);
+    expect(exportResult.sizeBytes, storage.savedBytes!.length);
+    expect(exportResult.fileName, storage.savedFileName);
     expect(storage.savedFileName, endsWith('.comicvault'));
     expect(
       await database.getLibraryPreference('backup.lastExportAt'),
