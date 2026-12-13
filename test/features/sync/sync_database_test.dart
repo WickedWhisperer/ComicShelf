@@ -143,7 +143,7 @@ void main() {
     );
 
     final pending = await database.getPendingSyncEvents(
-      now: DateTime.utc(2026, 12, 13),
+      now: DateTime.utc(2027, 1, 1),
     );
     final event = pending.single.event;
     expect(event.entityType, 'user_series_state');
@@ -187,7 +187,7 @@ void main() {
     );
 
     final pending = await database.getPendingSyncEvents(
-      now: DateTime.utc(2026, 12, 13),
+      now: DateTime.utc(2027, 1, 1),
     );
     final event = pending.single.event;
     expect(event.entityType, 'user_issue_state');
