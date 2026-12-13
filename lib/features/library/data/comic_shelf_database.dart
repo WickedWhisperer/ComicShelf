@@ -25,7 +25,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
@@ -236,6 +236,11 @@ class ComicShelfDatabase extends GeneratedDatabase {
       }
       if (from < 12) {
         await _createRemoteApplyTables();
+      }
+      if (from < 13) {
+        await customStatement(
+          'ALTER TABLE reading_list ADD COLUMN revision INTEGER NOT NULL DEFAULT 0',
+        );
       }
     },
     beforeOpen: (details) async {
@@ -548,7 +553,8 @@ class ComicShelfDatabase extends GeneratedDatabase {
         list_type TEXT NOT NULL DEFAULT 'custom',
         story_arc_id TEXT REFERENCES story_arc(id) ON DELETE SET NULL,
         created_at INTEGER NOT NULL,
-        updated_at INTEGER NOT NULL
+        updated_at INTEGER NOT NULL,
+        revision INTEGER NOT NULL DEFAULT 0
       )
     ''');
     await customStatement(
