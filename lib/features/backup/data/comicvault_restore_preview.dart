@@ -42,10 +42,8 @@ class ComicVaultRestorePreview {
   int get ambiguousRecords =>
       datasets.fold(0, (total, item) => total + item.ambiguousRecords);
 
-  int get unmatchedFileRecords => datasets.fold(
-    0,
-    (total, item) => total + item.unmatchedFileRecords,
-  );
+  int get unmatchedFileRecords =>
+      datasets.fold(0, (total, item) => total + item.unmatchedFileRecords);
 
   bool get hasAmbiguousFileMatches => ambiguousRecords > 0;
 }
@@ -205,10 +203,12 @@ class ComicVaultRestorePreviewBuilder {
     };
     final ambiguousHashes = <String>{};
     if (identity.backupFields.contains('contentSha256')) {
-      final duplicateHashes = await database.customSelect(
-        'SELECT sha256 FROM local_comics WHERE sha256 IS NOT NULL '
-        'AND sha256 <> \'\' GROUP BY sha256 HAVING COUNT(*) > 1',
-      ).get();
+      final duplicateHashes = await database
+          .customSelect(
+            'SELECT sha256 FROM local_comics WHERE sha256 IS NOT NULL '
+            'AND sha256 <> \'\' GROUP BY sha256 HAVING COUNT(*) > 1',
+          )
+          .get();
       ambiguousHashes.addAll(
         duplicateHashes.map((row) => row.data['sha256'] as String),
       );
@@ -242,7 +242,8 @@ class ComicVaultRestorePreviewBuilder {
       path: path,
       backupRecords: backupRows.length,
       existingRecords: existingCount,
-      newRecords: backupRows.length -
+      newRecords:
+          backupRows.length -
           existingCount -
           ambiguousCount -
           unmatchedFileCount,
