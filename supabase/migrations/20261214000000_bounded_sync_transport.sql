@@ -22,11 +22,18 @@ begin
   end if;
 
   if p_device_id is null
-     or jsonb_typeof(p_events) is distinct from 'array'
-     or jsonb_array_length(p_events) < 1
+     or jsonb_typeof(p_events) is distinct from 'array' then
+    raise exception 'invalid_sync_batch' using errcode = '22023';
+  end if;
+
+  if jsonb_array_length(p_events) < 1
      or jsonb_array_length(p_events) > 50 then
     raise exception 'invalid_sync_batch' using errcode = '22023';
   end if;
+
+  -- Serialize per-user pushes and pulls so a page cursor cannot skip an
+  -- earlier identity value that is still uncommitted in another transaction.
+  perform pg_advisory_xact_lock(hashtextextended(v_user_id::text, 0));
 
   if not exists (
     select 1 from public.devices d
@@ -115,6 +122,9 @@ begin
      or p_limit > 100 then
     raise exception 'invalid_sync_cursor_or_limit' using errcode = '22023';
   end if;
+
+  -- Wait for any in-flight push by this user before choosing a high-water mark.
+  perform pg_advisory_xact_lock(hashtextextended(v_user_id::text, 0));
 
   if not exists (
     select 1 from public.devices d
