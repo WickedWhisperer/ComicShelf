@@ -89,13 +89,14 @@ void main() {
   test(
     'blocks sync when no explicit first-link choice has been saved',
     () async {
-    await expectLater(
-      runSync(),
-      throwsA(isA<SyncAccountLinkRequiredException>()),
-    );
+      await expectLater(
+        runSync(),
+        throwsA(isA<SyncAccountLinkRequiredException>()),
+      );
 
-    expect(http.requestCount, 0);
-  });
+      expect(http.requestCount, 0);
+    },
+  );
 
   test('keep-separate choice blocks sync before device registration', () async {
     await database.saveSyncAccountLinkChoice(
@@ -114,18 +115,19 @@ void main() {
   test(
     'download-cloud choice fails closed until safe restore is available',
     () async {
-    await database.saveSyncAccountLinkChoice(
-      userId: userId,
-      choice: SyncAccountLinkChoice.downloadCloud.name,
-    );
+      await database.saveSyncAccountLinkChoice(
+        userId: userId,
+        choice: SyncAccountLinkChoice.downloadCloud.name,
+      );
 
-    await expectLater(
-      runSync(),
-      throwsA(isA<SyncAccountLinkModeUnavailableException>()),
-    );
+      await expectLater(
+        runSync(),
+        throwsA(isA<SyncAccountLinkModeUnavailableException>()),
+      );
 
-    expect(http.requestCount, 0);
-  });
+      expect(http.requestCount, 0);
+    },
+  );
 
   test('upload-and-merge is the only choice accepted by the policy', () async {
     expect(
