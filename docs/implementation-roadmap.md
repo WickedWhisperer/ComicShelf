@@ -495,3 +495,30 @@ Acceptance:
 
 **Remaining physical-device gate**
 - Run the refresh-token, offline/online, account-switch and concurrent-edit flows on two real Android devices or emulators. The in-memory integration tests are not a substitute for physical-device verification.
+
+## PR 20 — Manual metadata-only ComicVault export
+
+**Branch:** `feat/comicvault-backup-export`  
+**Base:** `test/sync-two-device-recovery` (PR #19)  
+**Milestone:** 7 — Sync, accounts and backup.
+
+**Implemented in this slice**
+- Extract a bounded, deterministic database snapshot from the local Drift database.
+- Write the version-1 `.comicvault` ZIP layout with a manifest and JSON datasets for catalogue, user library, tracking, reading lists, bookmarks, settings and source repositories.
+- Preserve local file associations through content SHA-256 fingerprints without exporting SAF URIs, absolute paths, cover cache paths or archive page paths.
+- Exclude comic archives/page bytes, sync outbox/checkpoints, credentials, OAuth tokens and account secrets.
+- Strip source URL user-info, query and fragment components before exporting repository definitions.
+- Cap each dataset at 200,000 rows and the uncompressed/compressed archive at 64 MiB.
+- Add Android Storage Access Framework `ACTION_CREATE_DOCUMENT` export through the existing storage method channel.
+- Add a Backup & restore entry under More and an explicit metadata-only explanation.
+
+**Validation gates**
+- [ ] Flutter format, analyze, full tests and Android debug APK build pass.
+- [ ] Verify a generated archive with the test fixture and confirm excluded paths/tokens are absent.
+- [ ] Verify the Android document picker writes to a user-selected local/cloud document provider on a physical device.
+
+**Next slice**
+- Add strict archive/manifest/schema validation, restore preview and duplicate detection.
+- Implement explicit merge/replace through a staged transactional restore with rollback.
+- Never silently replace a populated local library.
+
