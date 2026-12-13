@@ -90,6 +90,50 @@ void main() {
     );
   });
 
+
+  test('rejects declared expansion above the limit before ZIP decoding', () {
+    final archive = _buildArchive();
+    final centralSignature = [0x50, 0x4b, 0x01, 0x02];
+    var centralOffset = -1;
+    for (var index = 0; index <= archive.length - 4; index++) {
+      if (archive[index] == centralSignature[0] &&
+          archive[index + 1] == centralSignature[1] &&
+          archive[index + 2] == centralSignature[2] &&
+          archive[index + 3] == centralSignature[3]) {
+        centralOffset = index;
+        break;
+      }
+    }
+    expect(centralOffset, isNonNegative);
+    final mutated = Uint8List.fromList(archive);
+    final expandedSize = ComicVaultBackupValidator.maximumUncompressedBytes + 1;
+    for (var byte = 0; byte < 4; byte++) {
+      mutated[centralOffset + 24 + byte] =
+          (expandedSize >> (byte * 8)) & 0xff;
+    }
+
+    expect(
+      () => validator.validate(mutated),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('rejects an implausible compression ratio', () {
+    final repetitiveMetadata = List.filled(500000, 'x').join();
+    expect(
+      () => validator.validate(
+        _buildArchive(
+          datasetOverrides: {
+            'data/publishers.json': [
+              {'id': 'publisher-1', 'name': repetitiveMetadata},
+            ],
+          },
+        ),
+      ),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
   test('rejects a dataset above the row limit', () {
     final tooManyRows = List<Map<String, Object?>>.generate(
       ComicVaultBackupValidator.maximumRowsPerDataset + 1,
