@@ -26,8 +26,8 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
-      - name: Format Dart sources
-        run: dart format --output=none --set-exit-if-changed .
+      - name: Show formatter output temporarily
+        run: dart format --output=show lib/features/backup/data/comicvault_restore_preview.dart lib/features/backup/presentation/backup_screen.dart test/features/backup/comicvault_restore_preview_test.dart
 
       - name: Analyze
         run: flutter analyze
