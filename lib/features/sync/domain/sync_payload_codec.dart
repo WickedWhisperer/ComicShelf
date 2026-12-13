@@ -197,8 +197,7 @@ class UserSeriesStatePayload extends SyncEntityPayload {
           ? _nullableStringMap(
               json,
               'baseValues',
-              allowedFields: const {'notes'},
-              maxLength: 10000,
+              fieldLimits: const {'notes': 10000},
             )
           : const {},
     );
@@ -334,13 +333,12 @@ class UserIssueStatePayload extends SyncEntityPayload {
           ? _nullableStringMap(
               json,
               'baseValues',
-              allowedFields: const {
-                'notes',
-                'condition',
-                'grade',
-                'purchaseStore',
+              fieldLimits: const {
+                'notes': 10000,
+                'condition': 200,
+                'grade': 100,
+                'purchaseStore': 300,
               },
-              maxLength: 10000,
             )
           : const {},
     );
@@ -845,8 +843,7 @@ void _requireVersionedKeys(
 Map<String, String?> _nullableStringMap(
   Map<String, Object?> json,
   String key, {
-  required Set<String> allowedFields,
-  required int maxLength,
+  required Map<String, int> fieldLimits,
 }) {
   final raw = json[key];
   if (raw is! Map) {
@@ -854,12 +851,13 @@ Map<String, String?> _nullableStringMap(
   }
   final result = <String, String?>{};
   for (final entry in raw.entries) {
-    if (entry.key is! String || !allowedFields.contains(entry.key)) {
+    if (entry.key is! String || !fieldLimits.containsKey(entry.key)) {
       throw FormatException(
         'Unsupported sync field-base key: ' + entry.key.toString(),
       );
     }
     final value = entry.value;
+    final maxLength = fieldLimits[entry.key as String]!;
     if (value != null && (value is! String || value.length > maxLength)) {
       throw FormatException(
         'Invalid sync field-base value: ' + entry.key.toString(),
@@ -867,8 +865,8 @@ Map<String, String?> _nullableStringMap(
     }
     result[entry.key as String] = value as String?;
   }
-  if (result.keys.toSet().length != allowedFields.length ||
-      !allowedFields.every(result.containsKey)) {
+  if (result.keys.toSet().length != fieldLimits.length ||
+      !fieldLimits.keys.every(result.containsKey)) {
     throw FormatException('Incomplete sync field-base map: ' + key);
   }
   return result;
