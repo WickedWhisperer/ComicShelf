@@ -123,7 +123,13 @@ extension SyncConflictCopyStore on ComicShelfDatabase {
   void _validateConflictTarget(String entityType, String fieldName) {
     const allowedFields = {
       'user_series_state': {'notes'},
-      'user_issue_state': {'notes', 'condition', 'grade', 'purchase_store'},
+      'user_issue_state': {
+        'notes',
+        'condition',
+        'grade',
+        'purchase_store',
+        'purchaseStore',
+      },
       'local_comics': {
         'title_override',
         'series_override',

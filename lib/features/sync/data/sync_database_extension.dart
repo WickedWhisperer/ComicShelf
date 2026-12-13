@@ -86,6 +86,7 @@ extension SyncDatabaseExtension on ComicShelfDatabase {
           (currentValue != null && currentValue is! String)) {
         throw const FormatException('Invalid text field base value.');
       }
+      if (baseValue == currentValue) continue;
 
       await customInsert(
         '''

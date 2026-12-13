@@ -143,6 +143,31 @@ void main() {
     expect(copy.winningValue, 'Remote replacement');
   });
 
+  test('accepts the schema-v2 purchaseStore field name', () async {
+    final result = await database.mergeAndStoreTextConflict(
+      entityType: 'user_issue_state',
+      entityId: 'issue-1',
+      fieldName: 'purchaseStore',
+      local: mutation(
+        value: 'Local Store',
+        at: DateTime.utc(2026, 12, 12, 1),
+        eventId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        deviceId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      ),
+      remote: mutation(
+        value: 'Remote Store',
+        at: DateTime.utc(2026, 12, 12, 2),
+        eventId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        deviceId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      ),
+    );
+
+    expect(result.hasConflict, isTrue);
+    final copy = (await database.getUnresolvedSyncConflictCopies()).single;
+    expect(copy.fieldName, 'purchaseStore');
+    expect(copy.losingValue, 'Local Store');
+  });
+
   test('rejects fields outside the allowlist', () async {
     expect(
       () => database.mergeAndStoreTextConflict(
