@@ -26,6 +26,10 @@ A naive direct-to-cloud write path would make user actions dependent on network 
 11. Persist whether issue read state came from an explicit user action. A manual read/unread action outranks automatic page progress. Do not apply per-item reading-list upserts or deletes independently. A complete `reading_list_revision` snapshot is the reorder conflict unit; apply only strictly newer revisions atomically, and defer missing dependencies without recording a receipt.
 12. Store losing concurrent text edits in a local conflict-copy table, separate from canonical values and the sync outbox. Keep the copy until the user resolves or dismisses it; never sync local conflict copies as a second canonical record.
 
+## Versioned text conflict payloads
+
+Schema v2 preserves the existing typed entity contract while adding explicit prior-value snapshots for allowlisted text fields on series/issue user state. Schema v1 remains readable and does not require base values. V2 codec validation is implemented, but local write-path capture and transactional remote conflict-copy integration must be completed before this policy is end-to-end.
+
 ## Consequences
 
 - Local-only behavior remains unchanged when sync is unconfigured or unavailable.
