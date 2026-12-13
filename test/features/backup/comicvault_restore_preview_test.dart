@@ -77,4 +77,32 @@ void main() {
     expect(publisherPreview.existingRecords, 0);
     expect(publisherPreview.newRecords, 1);
   });
+
+  test('rejects duplicate stable identities inside the backup', () async {
+    final bytes = await ComicVaultBackupExporter(database: database)
+        .buildArchive(appVersion: '1.0.0+1');
+    final validation = ComicVaultBackupValidator(
+      supportedDatabaseSchemaVersion: database.schemaVersion,
+    ).validate(bytes);
+    final datasets = Map<String, Object?>.from(validation.datasets);
+    final publishers = List<Map<String, Object?>>.from(
+      datasets['data/publishers.json']! as List,
+    );
+    publishers.add({'id': 'duplicate-publisher', 'name': 'First'});
+    publishers.add({'id': 'duplicate-publisher', 'name': 'Second'});
+    datasets['data/publishers.json'] = publishers;
+    final invalidValidation = ComicVaultBackupValidation(
+      manifest: validation.manifest,
+      datasets: datasets,
+      datasetRecordCounts: validation.datasetRecordCounts,
+      totalRecords: validation.totalRecords + 2,
+    );
+
+    await expectLater(
+      ComicVaultRestorePreviewBuilder(database: database).build(
+        invalidValidation,
+      ),
+      throwsA(isA<FormatException>()),
+    );
+  });
 }
