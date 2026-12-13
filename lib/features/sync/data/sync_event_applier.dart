@@ -222,6 +222,12 @@ extension SyncEventApplier on ComicShelfDatabase {
         deviceId: event.deviceId,
         eventId: event.eventId,
       );
+      final remoteWins = _isRemoteTextMutationLater(
+        event,
+        local.occurredAt,
+        local.deviceId,
+        local.eventId,
+      );
       final result = await mergeAndStoreTextConflict(
         entityType: event.entityType,
         entityId: event.entityId,
@@ -231,7 +237,7 @@ extension SyncEventApplier on ComicShelfDatabase {
       );
       payload[fieldName] = result.value;
 
-      if (result.value == remoteValue) {
+      if (remoteWins) {
         await _writeTextFieldClock(
           event: event,
           fieldName: fieldName,
@@ -240,6 +246,19 @@ extension SyncEventApplier on ComicShelfDatabase {
         );
       }
     }
+  }
+
+  bool _isRemoteTextMutationLater(
+    SyncEvent event,
+    DateTime localAt,
+    String localDeviceId,
+    String localEventId,
+  ) {
+    final timeOrder = event.createdAt.compareTo(localAt);
+    if (timeOrder != 0) return timeOrder > 0;
+    final deviceOrder = event.deviceId.compareTo(localDeviceId);
+    if (deviceOrder != 0) return deviceOrder > 0;
+    return event.eventId.compareTo(localEventId) > 0;
   }
 
   Future<void> _writeTextFieldClock({
