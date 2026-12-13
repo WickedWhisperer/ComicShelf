@@ -20,6 +20,7 @@ class MainActivity : FlutterActivity() {
         const val PICK_FILES_REQUEST = 7410
         const val PICK_FOLDER_REQUEST = 7411
         const val PICK_EXTENSION_APK_REQUEST = 7412
+        const val SAVE_BACKUP_REQUEST = 7413
         const val MAX_FOLDER_RESULTS = 2000
         const val MAX_FOLDER_VISITED_DOCUMENTS = 10000
         const val MAX_FOLDER_DEPTH = 16
@@ -187,6 +188,7 @@ class MainActivity : FlutterActivity() {
         result: MethodChannel.Result
     ) {
         if (pendingPickerResult != null) {
+            if (requestCode == SAVE_BACKUP_REQUEST) pendingBackupBytes = null
             result.error("picker_busy", "A document picker is already open.", null)
             return
         }
