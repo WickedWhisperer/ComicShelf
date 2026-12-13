@@ -170,6 +170,46 @@ void main() {
     );
   });
 
+  test('bounds encoded reading-list revision payload size', () {
+    final item = {
+      'id': 'entry',
+      'issueId': null,
+      'seriesId': null,
+      'seriesTitleSnapshot': 'Series',
+      'displayNumberSnapshot': '1',
+      'issueTitleSnapshot': null,
+      'role': 'main',
+      'isOptional': false,
+      'sequenceIndex': 0,
+      'notes': 'x' * 10000,
+    };
+    final oversized = {
+      'revision': 1,
+      'items': List.generate(
+        30,
+        (index) => {...item, 'id': 'entry-$index', 'sequenceIndex': index},
+      ),
+    };
+
+    expect(
+      () => registry.decodeEvent(eventFor('reading_list_revision', oversized)),
+      throwsFormatException,
+    );
+  });
+
+  test('reading-list revision snapshots cannot be deleted', () {
+    expect(
+      () => registry.decodeEvent(
+        eventFor(
+          'reading_list_revision',
+          const {},
+          operation: SyncOperation.delete,
+        ),
+      ),
+      throwsFormatException,
+    );
+  });
+
   test('delete events have an empty payload and retain their entity type', () {
     final decoded = registry.decodeEvent(
       eventFor('library_category', const {}, operation: SyncOperation.delete),
