@@ -85,6 +85,8 @@ class ComicVaultRestorePlanner {
     'library_issue',
     'library_preferences',
     'library_series',
+    'metadata_field_candidate',
+    'metadata_field_provenance',
     'metadata_provider_config',
     'publisher',
     'read_session',
