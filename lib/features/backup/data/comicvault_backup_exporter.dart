@@ -16,7 +16,7 @@ class BackupExportResult {
     required this.statusSaved,
   });
 
-  static const scope =
+  static const defaultScope =
       'Catalogue, library, tracking, bookmarks, reading lists, settings and source repositories';
 
   final String fileName;
@@ -339,7 +339,7 @@ class ComicVaultBackupExporter {
         );
         await database.saveLibraryPreference(
           'backup.lastExportScope',
-          BackupExportResult.scope,
+          BackupExportResult.defaultScope,
         );
         await database.saveLibraryPreference(
           'backup.lastExportFileName',
@@ -354,7 +354,7 @@ class ComicVaultBackupExporter {
       fileName: fileName,
       sizeBytes: bytes.length,
       createdAt: createdAt,
-      scope: BackupExportResult.scope,
+      scope: BackupExportResult.defaultScope,
       statusSaved: statusSaved,
     );
   }
