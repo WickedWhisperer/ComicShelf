@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:drift/drift.dart';
 
 import '../../library/data/comic_shelf_database.dart';
@@ -136,7 +134,8 @@ extension SyncConflictCopyStore on ComicShelfDatabase {
         'year_override',
       },
     };
-    if (!allowedFields[entityType]!.contains(fieldName)) {
+    final fields = allowedFields[entityType];
+    if (fields == null || !fields.contains(fieldName)) {
       throw ArgumentError('Unsupported sync text-conflict target.');
     }
   }
