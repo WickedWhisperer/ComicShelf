@@ -173,7 +173,7 @@ void main() {
       final decoded = registry.decodeEvent(
         eventFor(payload.entityType, encoded, schemaVersion: 2),
       );
-      expect(decoded.toJson()['baseValues'], payload.baseValues);
+      expect(decoded.toJson()['baseValues'], payload.toJson()['baseValues']);
     }
   });
 
