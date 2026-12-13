@@ -10,6 +10,7 @@ class ComicVaultDatasetPreview {
     required this.existingRecords,
     required this.newRecords,
     required this.ambiguousRecords,
+    required this.unmatchedFileRecords,
   });
 
   final String path;
@@ -17,6 +18,7 @@ class ComicVaultDatasetPreview {
   final int existingRecords;
   final int newRecords;
   final int ambiguousRecords;
+  final int unmatchedFileRecords;
 }
 
 class ComicVaultRestorePreview {
@@ -39,6 +41,11 @@ class ComicVaultRestorePreview {
 
   int get ambiguousRecords =>
       datasets.fold(0, (total, item) => total + item.ambiguousRecords);
+
+  int get unmatchedFileRecords => datasets.fold(
+    0,
+    (total, item) => total + item.unmatchedFileRecords,
+  );
 
   bool get hasAmbiguousFileMatches => ambiguousRecords > 0;
 }
@@ -209,6 +216,7 @@ class ComicVaultRestorePreviewBuilder {
     final backupKeys = <String>{};
     var existingCount = 0;
     var ambiguousCount = 0;
+    var unmatchedFileCount = 0;
     for (final raw in backupRows) {
       final row = raw as Map<String, dynamic>;
       final keyValues = [for (final field in identity.backupFields) row[field]];
@@ -226,14 +234,20 @@ class ComicVaultRestorePreviewBuilder {
         ambiguousCount++;
       } else if (existingKeys.contains(key)) {
         existingCount++;
+      } else if (identity.backupFields.contains('contentSha256')) {
+        unmatchedFileCount++;
       }
     }
     return ComicVaultDatasetPreview(
       path: path,
       backupRecords: backupRows.length,
       existingRecords: existingCount,
-      newRecords: backupRows.length - existingCount - ambiguousCount,
+      newRecords: backupRows.length -
+          existingCount -
+          ambiguousCount -
+          unmatchedFileCount,
       ambiguousRecords: ambiguousCount,
+      unmatchedFileRecords: unmatchedFileCount,
     );
   }
 

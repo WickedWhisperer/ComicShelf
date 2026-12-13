@@ -348,6 +348,14 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                         ),
                         trailing: Text('${dataset.backupRecords}'),
                       ),
+                    if (preview.unmatchedFileRecords > 0) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        '${preview.unmatchedFileRecords} file-specific records '
+                        'have no matching local comic. They will not create '
+                        'local comic entries.',
+                      ),
+                    ],
                     if (preview.hasAmbiguousFileMatches) ...[
                       const SizedBox(height: 8),
                       Text(
