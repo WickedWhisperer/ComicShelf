@@ -149,7 +149,6 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     }
   }
 
-
   Future<void> _prepareRestore(ComicVaultRestoreMode mode) async {
     final preview = _preview;
     if (preview == null) return;
@@ -160,10 +159,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     });
     try {
       final database = await ref.read(comicShelfDatabaseProvider.future);
-      final plan = await ComicVaultRestorePlanner(database: database).build(
-        preview,
-        mode: mode,
-      );
+      final plan = await ComicVaultRestorePlanner(database: database)
+          .build(preview, mode: mode);
       if (!mounted) return;
       setState(() => _restorePlan = plan);
     } catch (error) {
@@ -182,7 +179,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        title: Text(isReplace ? 'Confirm replace restore' : 'Confirm merge restore'),
+        title: Text(
+          isReplace ? 'Confirm replace restore' : 'Confirm merge restore',
+        ),
         content: Text(
           isReplace
               ? 'Replace the backup-managed catalogue, tracking, reading lists, source definitions and settings. Local comic files and page data will not be deleted. Unmatched local comics and their file-specific state will be preserved. For files matched by SHA-256, backup overrides, reading progress, bookmarks and links replace the current values.'
@@ -208,11 +207,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     });
     try {
       final database = await ref.read(comicShelfDatabaseProvider.future);
-      final result = await ComicVaultRestoreApplier(database: database).apply(
-        plan,
-        confirmedMode: plan.mode,
-        userConfirmed: true,
-      );
+      final result = await ComicVaultRestoreApplier(database: database)
+          .apply(plan, confirmedMode: plan.mode, userConfirmed: true);
       if (!mounted) return;
       setState(() {
         _preview = null;
@@ -469,22 +465,30 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                       runSpacing: 8,
                       children: [
                         FilledButton.tonalIcon(
-                          onPressed: _planningRestore || _restoring || _loadingPreview
+                          onPressed:
+                              _planningRestore || _restoring || _loadingPreview
                               ? null
-                              : () => _prepareRestore(ComicVaultRestoreMode.merge),
+                              : () => _prepareRestore(
+                                  ComicVaultRestoreMode.merge,
+                                ),
                           icon: _planningRestore
                               ? const SizedBox(
                                   width: 16,
                                   height: 16,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 )
                               : const Icon(Icons.merge_type),
                           label: const Text('Prepare merge'),
                         ),
                         OutlinedButton.icon(
-                          onPressed: _planningRestore || _restoring || _loadingPreview
+                          onPressed:
+                              _planningRestore || _restoring || _loadingPreview
                               ? null
-                              : () => _prepareRestore(ComicVaultRestoreMode.replace),
+                              : () => _prepareRestore(
+                                  ComicVaultRestoreMode.replace,
+                                ),
                           icon: const Icon(Icons.swap_horiz),
                           label: const Text('Prepare replace'),
                         ),
@@ -513,7 +517,6 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     );
   }
 }
-
 
 class _RestorePlanSummary extends StatelessWidget {
   const _RestorePlanSummary({
@@ -545,11 +548,17 @@ class _RestorePlanSummary extends StatelessWidget {
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
-          Text('${plan.insertCount} records to add · ${plan.updateCount} local file records to update'),
+          Text(
+            '${plan.insertCount} records to add · ${plan.updateCount} local file records to update',
+          ),
           if (plan.unmatchedFileRecords > 0)
-            Text('${plan.unmatchedFileRecords} file-specific records will be skipped because their files are not on this device.'),
+            Text(
+              '${plan.unmatchedFileRecords} file-specific records will be skipped because their files are not on this device.',
+            ),
           if (isReplace && plan.preservedCategoryIds.isNotEmpty)
-            Text('${plan.preservedCategoryIds.length} categories are retained for unmatched local comics.'),
+            Text(
+              '${plan.preservedCategoryIds.length} categories are retained for unmatched local comics.',
+            ),
           if (plan.ambiguousFileRecords > 0) ...[
             const SizedBox(height: 8),
             Text(
@@ -577,7 +586,9 @@ class _RestorePlanSummary extends StatelessWidget {
                 style: TextStyle(color: errorColor),
               ),
           ],
-          if (!plan.canApply && plan.conflicts.isEmpty && plan.ambiguousFileRecords == 0)
+          if (!plan.canApply &&
+              plan.conflicts.isEmpty &&
+              plan.ambiguousFileRecords == 0)
             Text(
               'This plan cannot be applied. Prepare a new plan after resolving the issue.',
               style: TextStyle(color: errorColor),
