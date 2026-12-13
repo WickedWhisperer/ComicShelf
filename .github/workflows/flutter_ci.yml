@@ -29,7 +29,7 @@ jobs:
       - name: Format Dart sources
         run: |
           dart format .
-          git diff -- lib/features/sync/domain/sync_payload_codec.dart test/features/sync/sync_event_applier_test.dart test/features/sync/sync_migration_test.dart test/features/sync/sync_payload_codec_test.dart
+          git diff -- lib/features/library/data/comic_shelf_database.dart lib/features/sync/data/sync_event_applier.dart lib/features/sync/domain/sync_payload_codec.dart test/features/sync/sync_event_applier_test.dart test/features/sync/sync_migration_test.dart test/features/sync/sync_payload_codec_test.dart
 
       - name: Analyze
         run: flutter analyze
