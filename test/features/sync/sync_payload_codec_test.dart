@@ -181,7 +181,7 @@ void main() {
       'role': 'main',
       'isOptional': false,
       'sequenceIndex': 0,
-      'notes': 'x' * 10000,
+      'notes': List.filled(10000, 'x').join(),
     };
     final oversized = {
       'revision': 1,
