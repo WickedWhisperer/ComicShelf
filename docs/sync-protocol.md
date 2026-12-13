@@ -92,3 +92,10 @@ The follow-up migration `20261214000000_bounded_sync_transport.sql` adds two aut
 The client must apply a returned page and persist `nextCursor` in one local SQLite transaction. It must not advance its durable cursor before every event in the page has either been applied or safely recorded as stale/duplicate. If application fails, retry from the prior cursor. Push acknowledgement remains based on event IDs returned/confirmed by the upload response; it must not acknowledge an entire batch merely because the request was sent.
 
 These RPCs do not enable sync by themselves. The Flutter transport client, device registration, foreground push/pull coordinator, upload retry scheduling, and atomic page/cursor persistence are implemented on the stacked client-transport branch. Account-link choice enforcement is implemented on the follow-up branch: only an explicit `uploadLocalAndMerge` choice can pass the coordinator gate; `downloadCloud` and `keepSeparate` are blocked safely. Complete two-device/offline recovery tests and user-facing sync controls remain required. Never call them with a service-role key. Run `supabase db reset` and `supabase test db` against a disposable local stack; do not push migrations to a hosted project without owner review.
+
+
+## Offline and two-device recovery validation
+
+The automated recovery suite uses two independent in-memory Drift databases and a shared deterministic Supabase transport fake. It verifies that two devices can create concurrent offline category edits, upload in separate passes, consume ordered server revisions and converge according to the event clock policy. Each device maintains its own pull cursor.
+
+The retry test injects a temporary upload failure, verifies the outbox event remains unacknowledged and stores only an allowlisted failure code plus a retry timestamp, then retries after that timestamp. It verifies idempotent server insertion, remote application and cursor advancement. These tests validate the client protocol without depending on a live Supabase project. They do not replace refresh-token, connectivity and conflict verification on two physical Android devices or emulators.
