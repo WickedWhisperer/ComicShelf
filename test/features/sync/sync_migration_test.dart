@@ -38,6 +38,12 @@ void main() {
             .customSelect('PRAGMA user_version')
             .getSingle();
         expect(version.data['user_version'], 14);
+        final conflictTable = await database
+            .customSelect(
+              "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sync_conflict_copy'",
+            )
+            .getSingleOrNull();
+        expect(conflictTable, isNotNull);
 
         final tables = await database
             .customSelect(
