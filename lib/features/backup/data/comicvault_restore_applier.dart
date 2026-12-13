@@ -27,7 +27,6 @@ class ComicVaultRestoreApplier {
   final ComicShelfDatabase database;
   final Future<void> Function(int operationIndex)? beforeOperation;
 
-
   Future<ComicVaultRestoreApplyResult> apply(
     ComicVaultRestorePlan plan, {
     required ComicVaultRestoreMode confirmedMode,
