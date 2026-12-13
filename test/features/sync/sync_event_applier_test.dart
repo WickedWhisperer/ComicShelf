@@ -161,6 +161,172 @@ void main() {
     },
   );
 
+  test('applies a complete reading-list revision as one ordered snapshot', () async {
+    await database.customStatement(
+      "INSERT INTO reading_list (id, title, list_type, created_at, updated_at) VALUES ('list-1', 'Event', 'event', 1, 1)",
+    );
+    final first = event(
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      type: 'reading_list_revision',
+      entityId: 'list-1',
+      payload: const {
+        'revision': 1,
+        'items': [
+          {
+            'id': 'entry-1',
+            'issueId': null,
+            'seriesId': null,
+            'seriesTitleSnapshot': 'Batman',
+            'displayNumberSnapshot': '1',
+            'issueTitleSnapshot': null,
+            'role': 'main',
+            'isOptional': false,
+            'sequenceIndex': 0,
+            'notes': null,
+          },
+          {
+            'id': 'entry-2',
+            'issueId': null,
+            'seriesId': null,
+            'seriesTitleSnapshot': 'Batman',
+            'displayNumberSnapshot': '2',
+            'issueTitleSnapshot': null,
+            'role': 'tieIn',
+            'isOptional': true,
+            'sequenceIndex': 1,
+            'notes': null,
+          },
+        ],
+      },
+    );
+    final reordered = event(
+      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      type: 'reading_list_revision',
+      entityId: 'list-1',
+      createdAt: DateTime.utc(2026, 12, 12, 2),
+      payload: const {
+        'revision': 2,
+        'items': [
+          {
+            'id': 'entry-2',
+            'issueId': null,
+            'seriesId': null,
+            'seriesTitleSnapshot': 'Batman',
+            'displayNumberSnapshot': '2',
+            'issueTitleSnapshot': null,
+            'role': 'tieIn',
+            'isOptional': true,
+            'sequenceIndex': 0,
+            'notes': null,
+          },
+          {
+            'id': 'entry-1',
+            'issueId': null,
+            'seriesId': null,
+            'seriesTitleSnapshot': 'Batman',
+            'displayNumberSnapshot': '1',
+            'issueTitleSnapshot': null,
+            'role': 'main',
+            'isOptional': false,
+            'sequenceIndex': 1,
+            'notes': null,
+          },
+        ],
+      },
+    );
+
+    await database.applyRemoteSyncEvent(first);
+    await database.applyRemoteSyncEvent(reordered);
+    final rows = await database.customSelect(
+      'SELECT id, sequence_index FROM reading_list_item WHERE reading_list_id = ? ORDER BY sequence_index',
+      variables: [Variable.withString('list-1')],
+    ).get();
+    final list = await database.customSelect(
+      'SELECT revision FROM reading_list WHERE id = ?',
+      variables: [Variable.withString('list-1')],
+    ).getSingle();
+
+    expect(rows.map((row) => row.data['id']).toList(), ['entry-2', 'entry-1']);
+    expect(rows.map((row) => row.data['sequence_index']).toList(), [0, 1]);
+    expect(list.data['revision'], 2);
+  });
+
+  test('ignores an older reading-list revision without changing the snapshot', () async {
+    await database.customStatement(
+      "INSERT INTO reading_list (id, title, list_type, created_at, updated_at, revision) VALUES ('list-1', 'Event', 'event', 1, 1, 3)",
+    );
+    await database.customStatement(
+      "INSERT INTO reading_list_item (id, reading_list_id, series_title_snapshot, sequence_index) VALUES ('existing', 'list-1', 'Existing', 0)",
+    );
+    final stale = event(
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      type: 'reading_list_revision',
+      entityId: 'list-1',
+      payload: const {'revision': 2, 'items': []},
+    );
+
+    final result = await database.applyRemoteSyncEvent(stale);
+    final rows = await database.customSelect(
+      'SELECT id FROM reading_list_item WHERE reading_list_id = ?',
+      variables: [Variable.withString('list-1')],
+    ).get();
+
+    expect(result.reason, 'stale_list_revision_ignored');
+    expect(rows.map((row) => row.data['id']).toList(), ['existing']);
+  });
+
+  test('missing reading-list item dependency rolls back the whole revision', () async {
+    await database.customStatement(
+      "INSERT INTO reading_list (id, title, list_type, created_at, updated_at, revision) VALUES ('list-1', 'Event', 'event', 1, 1, 1)",
+    );
+    await database.customStatement(
+      "INSERT INTO reading_list_item (id, reading_list_id, series_title_snapshot, sequence_index) VALUES ('existing', 'list-1', 'Existing', 0)",
+    );
+    final remote = event(
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      type: 'reading_list_revision',
+      entityId: 'list-1',
+      payload: const {
+        'revision': 2,
+        'items': [
+          {
+            'id': 'missing-issue-entry',
+            'issueId': 'issue-not-present',
+            'seriesId': null,
+            'seriesTitleSnapshot': 'Batman',
+            'displayNumberSnapshot': '1',
+            'issueTitleSnapshot': null,
+            'role': 'main',
+            'isOptional': false,
+            'sequenceIndex': 0,
+            'notes': null,
+          },
+        ],
+      },
+    );
+
+    await expectLater(
+      database.applyRemoteSyncEvent(remote),
+      throwsA(isA<SyncDependencyException>()),
+    );
+    final rows = await database.customSelect(
+      'SELECT id FROM reading_list_item WHERE reading_list_id = ?',
+      variables: [Variable.withString('list-1')],
+    ).get();
+    final list = await database.customSelect(
+      'SELECT revision FROM reading_list WHERE id = ?',
+      variables: [Variable.withString('list-1')],
+    ).getSingle();
+    final receipt = await database.customSelect(
+      'SELECT 1 FROM sync_applied_event WHERE event_id = ?',
+      variables: [Variable.withString(remote.eventId)],
+    ).getSingleOrNull();
+
+    expect(rows.map((row) => row.data['id']).toList(), ['existing']);
+    expect(list.data['revision'], 1);
+    expect(receipt, isNull);
+  });
+
   test('explicit local read actions persist the manual-state marker', () async {
     await database.customStatement(
       "INSERT INTO series (id, title, sort_title, created_at, updated_at) VALUES ('series-1', 'Series', 'Series', 1, 1)",
