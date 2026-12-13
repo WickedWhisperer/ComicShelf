@@ -33,8 +33,68 @@ extension SyncDatabaseExtension on ComicShelfDatabase {
     return transaction(() async {
       final result = await mutation();
       await enqueueSyncEvent(event);
+      await _recordTextFieldClocks(event);
       return result;
     });
+  }
+
+  Future<void> _recordTextFieldClocks(SyncEvent event) async {
+    if (event.schemaVersion < 2) return;
+
+    final allowedFields = switch (event.entityType) {
+      'user_series_state' => const {'notes'},
+      'user_issue_state' => const {
+        'notes',
+        'condition',
+        'grade',
+        'purchaseStore',
+      },
+      _ => const <String>{},
+    };
+    if (allowedFields.isEmpty) return;
+
+    final rawBaseValues = event.payload['baseValues'];
+    if (rawBaseValues is! Map) {
+      throw const FormatException('Version 2 text state event requires baseValues.');
+    }
+
+    for (final entry in rawBaseValues.entries) {
+      if (entry.key is! String || !allowedFields.contains(entry.key)) {
+        throw const FormatException('Unsupported text field base value.');
+      }
+      final fieldName = entry.key as String;
+      final baseValue = entry.value;
+      final currentValue = event.payload[fieldName];
+      if ((baseValue != null && baseValue is! String) ||
+          (currentValue != null && currentValue is! String)) {
+        throw const FormatException('Invalid text field base value.');
+      }
+
+      await customInsert(
+        '''
+          INSERT INTO sync_field_clock (
+            entity_type, entity_id, field_name, base_value, current_value,
+            updated_at, device_id, event_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(entity_type, entity_id, field_name) DO UPDATE SET
+            base_value = excluded.base_value,
+            current_value = excluded.current_value,
+            updated_at = excluded.updated_at,
+            device_id = excluded.device_id,
+            event_id = excluded.event_id
+        ''',
+        variables: [
+          Variable.withString(event.entityType),
+          Variable.withString(event.entityId),
+          Variable.withString(fieldName),
+          Variable<String>(baseValue as String?),
+          Variable<String>(currentValue as String?),
+          Variable.withInt(event.createdAt.toUtc().millisecondsSinceEpoch),
+          Variable.withString(event.deviceId),
+          Variable.withString(event.eventId),
+        ],
+      );
+    }
   }
 
   Future<void> enqueueSyncEvent(SyncEvent event) async {
