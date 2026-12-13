@@ -41,10 +41,8 @@ void main() {
     final before = await target
         .customSelect('SELECT COUNT(*) AS count FROM publisher')
         .getSingle();
-    final plan = await ComicVaultRestorePlanner(database: target).build(
-      preview,
-      mode: ComicVaultRestoreMode.merge,
-    );
+    final plan = await ComicVaultRestorePlanner(database: target)
+        .build(preview, mode: ComicVaultRestoreMode.merge);
     final after = await target
         .customSelect('SELECT COUNT(*) AS count FROM publisher')
         .getSingle();
@@ -52,62 +50,65 @@ void main() {
     expect(plan.canApply, isTrue);
     expect(plan.insertCount, 1);
     expect(plan.updateCount, 0);
-    expect(
-      plan.operations.single.table,
-      'publisher',
-    );
+    expect(plan.operations.single.table, 'publisher');
     expect(after.data['count'], before.data['count']);
   });
 
-  test('blocks merge when a secondary unique key is already occupied', () async {
-    final source = ComicShelfDatabase(NativeDatabase.memory());
-    addTearDown(source.close);
-    await source.customStatement(
-      "INSERT INTO publisher (id, name, slug, created_at) "
-      "VALUES ('backup-publisher', 'Backup Press', 'shared-slug', 1)",
-    );
-    await target.customStatement(
-      "INSERT INTO publisher (id, name, slug, created_at) "
-      "VALUES ('local-publisher', 'Local Press', 'shared-slug', 2)",
-    );
+  test(
+    'blocks merge when a secondary unique key is already occupied',
+    () async {
+      final source = ComicShelfDatabase(NativeDatabase.memory());
+      addTearDown(source.close);
+      await source.customStatement(
+        "INSERT INTO publisher (id, name, slug, created_at) "
+        "VALUES ('backup-publisher', 'Backup Press', 'shared-slug', 1)",
+      );
+      await target.customStatement(
+        "INSERT INTO publisher (id, name, slug, created_at) "
+        "VALUES ('local-publisher', 'Local Press', 'shared-slug', 2)",
+      );
 
-    final preview = await previewFrom(source);
-    final plan = await ComicVaultRestorePlanner(database: target).build(
-      preview,
-      mode: ComicVaultRestoreMode.merge,
-    );
+      final preview = await previewFrom(source);
+      final plan = await ComicVaultRestorePlanner(database: target)
+          .build(preview, mode: ComicVaultRestoreMode.merge);
 
-    expect(plan.canApply, isFalse);
-    expect(
-      plan.conflicts.any((conflict) => conflict.reason.contains('unique index')),
-      isTrue,
-    );
-  });
+      expect(plan.canApply, isFalse);
+      expect(
+        plan.conflicts.any(
+          (conflict) => conflict.reason.contains('unique index'),
+        ),
+        isTrue,
+      );
+    },
+  );
 
-  test('does not stage an already-present stable identity in merge mode', () async {
-    final source = ComicShelfDatabase(NativeDatabase.memory());
-    addTearDown(source.close);
-    await source.customStatement(
-      "INSERT INTO publisher (id, name, slug, created_at) "
-      "VALUES ('same-publisher', 'Backup Name', 'backup-name', 1)",
-    );
-    await target.customStatement(
-      "INSERT INTO publisher (id, name, slug, created_at) "
-      "VALUES ('same-publisher', 'Local Name', 'local-name', 2)",
-    );
+  test(
+    'does not stage an already-present stable identity in merge mode',
+    () async {
+      final source = ComicShelfDatabase(NativeDatabase.memory());
+      addTearDown(source.close);
+      await source.customStatement(
+        "INSERT INTO publisher (id, name, slug, created_at) "
+        "VALUES ('same-publisher', 'Backup Name', 'backup-name', 1)",
+      );
+      await target.customStatement(
+        "INSERT INTO publisher (id, name, slug, created_at) "
+        "VALUES ('same-publisher', 'Local Name', 'local-name', 2)",
+      );
 
-    final preview = await previewFrom(source);
-    final plan = await ComicVaultRestorePlanner(database: target).build(
-      preview,
-      mode: ComicVaultRestoreMode.merge,
-    );
+      final preview = await previewFrom(source);
+      final plan = await ComicVaultRestorePlanner(database: target)
+          .build(preview, mode: ComicVaultRestoreMode.merge);
 
-    expect(plan.canApply, isTrue);
-    expect(plan.operations, isEmpty);
-    final local = await target
-        .customSelect('SELECT name FROM publisher WHERE id = ?',
-            variables: [Variable.withString('same-publisher')])
-        .getSingle();
-    expect(local.data['name'], 'Local Name');
-  });
+      expect(plan.canApply, isTrue);
+      expect(plan.operations, isEmpty);
+      final local = await target
+          .customSelect(
+            'SELECT name FROM publisher WHERE id = ?',
+            variables: [Variable.withString('same-publisher')],
+          )
+          .getSingle();
+      expect(local.data['name'], 'Local Name');
+    },
+  );
 }

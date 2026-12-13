@@ -122,7 +122,9 @@ class ComicVaultRestorePlanner {
       }) {
         for (final row in rows) {
           final values = transform == null ? row : transform(row);
-          final identity = [for (final column in identityColumns) values[column]];
+          final identity = [
+            for (final column in identityColumns) values[column],
+          ];
           if (identity.any((value) => value == null)) {
             conflicts.add(
               ComicVaultRestoreConflict(
@@ -157,44 +159,29 @@ class ComicVaultRestorePlanner {
       add('creators', 'creator', ['id'], list('data/creators.json'));
       add('series', 'series', ['id'], list('data/series.json'));
       add('issues', 'issue', ['id'], list('data/issues.json'));
-      add(
-        'issue variants',
-        'issue_variant',
-        ['id'],
-        list('data/issue_variants.json'),
-      );
+      add('issue variants', 'issue_variant', [
+        'id',
+      ], list('data/issue_variants.json'));
       add('editions', 'edition', ['id'], list('data/editions.json'));
-      add(
-        'edition issues',
-        'edition_issue',
-        ['edition_id', 'issue_id'],
-        list('data/edition_issues.json'),
-      );
-      add(
-        'issue credits',
-        'issue_credit',
-        ['issue_id', 'creator_id', 'role'],
-        list('data/issue_credits.json'),
-      );
-      add(
-        'external identifiers',
-        'external_identifier',
-        ['id'],
-        list('data/external_identifiers.json'),
-      );
+      add('edition issues', 'edition_issue', [
+        'edition_id',
+        'issue_id',
+      ], list('data/edition_issues.json'));
+      add('issue credits', 'issue_credit', [
+        'issue_id',
+        'creator_id',
+        'role',
+      ], list('data/issue_credits.json'));
+      add('external identifiers', 'external_identifier', [
+        'id',
+      ], list('data/external_identifiers.json'));
       add('story arcs', 'story_arc', ['id'], list('data/story_arcs.json'));
-      add(
-        'story arc issues',
-        'story_arc_issue',
-        ['id'],
-        list('data/story_arc_issues.json'),
-      );
-      add(
-        'read sessions',
-        'read_session',
-        ['id'],
-        list('data/read_sessions.json'),
-      );
+      add('story arc issues', 'story_arc_issue', [
+        'id',
+      ], list('data/story_arc_issues.json'));
+      add('read sessions', 'read_session', [
+        'id',
+      ], list('data/read_sessions.json'));
       add(
         'source repositories',
         'comic_sources',
@@ -211,47 +198,29 @@ class ComicVaultRestorePlanner {
       );
 
       final library = group('data/user_library.json');
-      add(
-        'library categories',
-        'library_categories',
-        ['id'],
-        _asRows(library['categories']),
-      );
-      add(
-        'library series',
-        'library_series',
-        ['id'],
-        _asRows(library['series']),
-      );
-      add(
-        'library issues',
-        'library_issue',
-        ['id'],
-        _asRows(library['issues']),
-      );
+      add('library categories', 'library_categories', [
+        'id',
+      ], _asRows(library['categories']));
+      add('library series', 'library_series', [
+        'id',
+      ], _asRows(library['series']));
+      add('library issues', 'library_issue', [
+        'id',
+      ], _asRows(library['issues']));
 
       final tracking = group('data/tracking.json');
-      add(
-        'series tracking',
-        'user_series_state',
-        ['series_id'],
-        _asRows(tracking['series']),
-      );
-      add(
-        'issue tracking',
-        'user_issue_state',
-        ['issue_id'],
-        _asRows(tracking['issues']),
-      );
+      add('series tracking', 'user_series_state', [
+        'series_id',
+      ], _asRows(tracking['series']));
+      add('issue tracking', 'user_issue_state', [
+        'issue_id',
+      ], _asRows(tracking['issues']));
 
       final lists = group('data/lists.json');
       add('reading lists', 'reading_list', ['id'], _asRows(lists['lists']));
-      add(
-        'reading list items',
-        'reading_list_item',
-        ['id'],
-        _asRows(lists['items']),
-      );
+      add('reading list items', 'reading_list_item', [
+        'id',
+      ], _asRows(lists['items']));
 
       final settings = group('data/settings.json');
       add(
@@ -264,12 +233,9 @@ class ComicVaultRestorePlanner {
           'preference_value': row['value'],
         },
       );
-      add(
-        'metadata providers',
-        'metadata_provider_config',
-        ['id'],
-        _asRows(settings['metadataProviders']),
-      );
+      add('metadata providers', 'metadata_provider_config', [
+        'id',
+      ], _asRows(settings['metadataProviders']));
       add(
         'saved source searches',
         'source_saved_searches',
@@ -338,10 +304,7 @@ class ComicVaultRestorePlanner {
           'comic_category_assignments',
           ['comic_id', 'category_id'],
           [
-            {
-              'comic_id': localId,
-              'category_id': row['categoryId'],
-            },
+            {'comic_id': localId, 'category_id': row['categoryId']},
           ],
         );
       }
@@ -355,7 +318,8 @@ class ComicVaultRestorePlanner {
           ['local_comic_id', 'target_type', 'target_id'],
           [
             {
-              'id': 'restore-link-${sha256.convert(utf8.encode('$localId:${row['targetType']}:${row['targetId']}')).toString()}',
+              'id':
+                  'restore-link-${sha256.convert(utf8.encode('$localId:${row['targetType']}:${row['targetId']}')).toString()}',
               'local_comic_id': localId,
               'target_type': row['targetType'],
               'target_id': row['targetId'],
@@ -397,7 +361,8 @@ class ComicVaultRestorePlanner {
           ['comic_id', 'page_index'],
           [
             {
-              'id': 'restore-bookmark-${sha256.convert(utf8.encode('$localId:$page')).toString()}',
+              'id':
+                  'restore-bookmark-${sha256.convert(utf8.encode('$localId:$page')).toString()}',
               'comic_id': localId,
               'page_index': page,
               'label': label,
@@ -423,12 +388,7 @@ class ComicVaultRestorePlanner {
       }
 
       for (final entry in staged.entries) {
-        await _validateTableRows(
-          entry.key,
-          entry.value,
-          mode,
-          conflicts,
-        );
+        await _validateTableRows(entry.key, entry.value, mode, conflicts);
       }
       for (final entry in staged.entries) {
         await _validateForeignKeys(
@@ -441,11 +401,7 @@ class ComicVaultRestorePlanner {
       }
 
       if (mode == ComicVaultRestoreMode.replace) {
-        await _validateReplaceFilePreservation(
-          localFiles,
-          library,
-          conflicts,
-        );
+        await _validateReplaceFilePreservation(localFiles, library, conflicts);
       }
 
       // The preview already reports unmatched/ambiguous file records. Include
@@ -505,17 +461,18 @@ class ComicVaultRestorePlanner {
     return result;
   }
 
-
   Future<bool> _identityExists(ComicVaultRestoreOperation operation) async {
     final where = operation.identityColumns
         .map((column) => '"$column" IS ?')
         .join(' AND ');
-    final rows = await database.customSelect(
-      'SELECT 1 FROM ${operation.table} WHERE $where LIMIT 1',
-      variables: operation.identity
-          .map((value) => Variable<Object?>(value))
-          .toList(growable: false),
-    ).get();
+    final rows = await database
+        .customSelect(
+          'SELECT 1 FROM ${operation.table} WHERE $where LIMIT 1',
+          variables: operation.identity
+              .map((value) => Variable<Object?>(value))
+              .toList(growable: false),
+        )
+        .get();
     return rows.isNotEmpty;
   }
 
@@ -525,7 +482,9 @@ class ComicVaultRestorePlanner {
     ComicVaultRestoreMode mode,
     List<ComicVaultRestoreConflict> conflicts,
   ) async {
-    final columns = await database.customSelect('PRAGMA table_info($table)').get();
+    final columns = await database
+        .customSelect('PRAGMA table_info($table)')
+        .get();
     if (columns.isEmpty) {
       conflicts.add(
         ComicVaultRestoreConflict(
@@ -536,12 +495,16 @@ class ComicVaultRestorePlanner {
       );
       return;
     }
-    final allowedColumns = columns.map((row) => row.data['name'] as String).toSet();
+    final allowedColumns = columns
+        .map((row) => row.data['name'] as String)
+        .toSet();
     final columnInfo = {
       for (final row in columns) row.data['name'] as String: row.data,
     };
     for (final operation in operations) {
-      final unknown = operation.values.keys.where((key) => !allowedColumns.contains(key));
+      final unknown = operation.values.keys.where(
+        (key) => !allowedColumns.contains(key),
+      );
       if (unknown.isNotEmpty) {
         conflicts.add(
           ComicVaultRestoreConflict(
@@ -553,7 +516,9 @@ class ComicVaultRestorePlanner {
       }
       for (final entry in operation.values.entries) {
         final info = columnInfo[entry.key]!;
-        if (entry.value == null && info['notnull'] == 1 && info['dflt_value'] == null) {
+        if (entry.value == null &&
+            info['notnull'] == 1 &&
+            info['dflt_value'] == null) {
           conflicts.add(
             ComicVaultRestoreConflict(
               dataset: table,
@@ -565,16 +530,21 @@ class ComicVaultRestorePlanner {
       }
     }
 
-    final indexes = await database.customSelect('PRAGMA index_list($table)').get();
+    final indexes = await database
+        .customSelect('PRAGMA index_list($table)')
+        .get();
     for (final index in indexes.where((row) => row.data['unique'] == 1)) {
       final indexName = index.data['name'] as String;
-      final indexColumns = await database.customSelect('PRAGMA index_info("$indexName")').get();
+      final indexColumns = await database
+          .customSelect('PRAGMA index_info("$indexName")')
+          .get();
       final uniqueColumns = indexColumns
           .map((row) => row.data['name'] as String?)
           .whereType<String>()
           .toList(growable: false);
       if (uniqueColumns.isEmpty) {
-        if (table == 'library_categories' && indexName == 'library_categories_name') {
+        if (table == 'library_categories' &&
+            indexName == 'library_categories_name') {
           await _checkCategoryNameCollisions(operations, mode, conflicts);
           continue;
         }
@@ -590,7 +560,9 @@ class ComicVaultRestorePlanner {
       final seen = <String>{};
       for (final operation in operations) {
         if (!uniqueColumns.every(operation.values.containsKey)) continue;
-        final values = [for (final column in uniqueColumns) operation.values[column]];
+        final values = [
+          for (final column in uniqueColumns) operation.values[column],
+        ];
         final key = jsonEncode(values);
         if (!seen.add(key)) {
           conflicts.add(
@@ -603,25 +575,31 @@ class ComicVaultRestorePlanner {
           continue;
         }
         if (mode == ComicVaultRestoreMode.replace) continue;
-        final where = uniqueColumns.map((column) => '"$column" IS ?').join(' AND ');
-        final variables = values.map((value) => Variable<Object?>(value)).toList();
-        final existing = await database.customSelect(
-          'SELECT 1 FROM $table WHERE $where LIMIT 1',
-          variables: variables,
-        ).get();
+        final where = uniqueColumns
+            .map((column) => '"$column" IS ?')
+            .join(' AND ');
+        final variables = values
+            .map((value) => Variable<Object?>(value))
+            .toList();
+        final existing = await database
+            .customSelect(
+              'SELECT 1 FROM $table WHERE $where LIMIT 1',
+              variables: variables,
+            )
+            .get();
         if (existing.isNotEmpty) {
           conflicts.add(
             ComicVaultRestoreConflict(
               dataset: table,
               record: key,
-              reason: 'A different local record occupies unique index $indexName.',
+              reason:
+                  'A different local record occupies unique index $indexName.',
             ),
           );
         }
       }
     }
   }
-
 
   Future<void> _validateForeignKeys(
     String table,
@@ -630,7 +608,9 @@ class ComicVaultRestorePlanner {
     ComicVaultRestoreMode mode,
     List<ComicVaultRestoreConflict> conflicts,
   ) async {
-    final foreignKeys = await database.customSelect('PRAGMA foreign_key_list($table)').get();
+    final foreignKeys = await database
+        .customSelect('PRAGMA foreign_key_list($table)')
+        .get();
     for (final foreignKey in foreignKeys) {
       final column = foreignKey.data['from'] as String;
       final parentTable = foreignKey.data['table'] as String;
@@ -646,16 +626,20 @@ class ComicVaultRestorePlanner {
           );
         }
         if (!parentExists && mode == ComicVaultRestoreMode.merge) {
-          final rows = await database.customSelect(
-            'SELECT 1 FROM $parentTable WHERE "$parentColumn" IS ? LIMIT 1',
-            variables: [Variable<Object?>(value)],
-          ).get();
+          final rows = await database
+              .customSelect(
+                'SELECT 1 FROM $parentTable WHERE "$parentColumn" IS ? LIMIT 1',
+                variables: [Variable<Object?>(value)],
+              )
+              .get();
           parentExists = rows.isNotEmpty;
         } else if (!parentExists && parentOperations == null) {
-          final rows = await database.customSelect(
-            'SELECT 1 FROM $parentTable WHERE "$parentColumn" IS ? LIMIT 1',
-            variables: [Variable<Object?>(value)],
-          ).get();
+          final rows = await database
+              .customSelect(
+                'SELECT 1 FROM $parentTable WHERE "$parentColumn" IS ? LIMIT 1',
+                variables: [Variable<Object?>(value)],
+              )
+              .get();
           parentExists = rows.isNotEmpty;
         }
         if (!parentExists) {
@@ -663,7 +647,8 @@ class ComicVaultRestorePlanner {
             ComicVaultRestoreConflict(
               dataset: table,
               record: jsonEncode(operation.identity),
-              reason: 'Foreign key $column references missing $parentTable.$parentColumn.',
+              reason:
+                  'Foreign key $column references missing $parentTable.$parentColumn.',
             ),
           );
         }
@@ -690,10 +675,12 @@ class ComicVaultRestorePlanner {
         );
       }
       if (mode == ComicVaultRestoreMode.merge) {
-        final existing = await database.customSelect(
-          'SELECT id FROM library_categories WHERE lower(name) = lower(?) LIMIT 1',
-          variables: [Variable.withString(name)],
-        ).get();
+        final existing = await database
+            .customSelect(
+              'SELECT id FROM library_categories WHERE lower(name) = lower(?) LIMIT 1',
+              variables: [Variable.withString(name)],
+            )
+            .get();
         if (existing.isNotEmpty) {
           conflicts.add(
             ComicVaultRestoreConflict(
@@ -715,15 +702,21 @@ class ComicVaultRestorePlanner {
     final backupCategoryIds = {
       for (final row in _asRows(library['categories'])) row['id'],
     };
-    final assignments = await database.customSelect(
-      'SELECT a.category_id, c.id AS comic_id, c.sha256 FROM comic_category_assignments a '
-      'JOIN local_comics c ON c.id = a.comic_id',
-    ).get();
+    final assignments = await database
+        .customSelect(
+          'SELECT a.category_id, c.id AS comic_id, c.sha256 FROM comic_category_assignments a '
+          'JOIN local_comics c ON c.id = a.comic_id',
+        )
+        .get();
     for (final assignment in assignments) {
       final hash = assignment.data['sha256'] as String?;
       final id = assignment.data['comic_id'] as String;
-      final isUniqueMatch = hash != null && localFiles.containsKey(hash) && localFiles[hash] == id;
-      if (!isUniqueMatch && !backupCategoryIds.contains(assignment.data['category_id'])) {
+      final isUniqueMatch =
+          hash != null &&
+          localFiles.containsKey(hash) &&
+          localFiles[hash] == id;
+      if (!isUniqueMatch &&
+          !backupCategoryIds.contains(assignment.data['category_id'])) {
         conflicts.add(
           ComicVaultRestoreConflict(
             dataset: 'library categories',
