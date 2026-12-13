@@ -96,61 +96,58 @@ select is(
 
 select lives_ok(
   $$
-    insert into public.sync_events (
-      user_id, device_id, event_id, entity_type, entity_id,
-      operation, payload, schema_version
-    ) values (
-      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    select public.push_sync_events(
       '11111111-1111-4111-8111-111111111111',
-      '55555555-5555-4555-8555-555555555555',
-      'bookmark',
-      'bookmark-a-2',
-      'upsert',
-      '{"pageIndex":5}'::jsonb,
-      1
+      '[{
+        "eventId":"55555555-5555-4555-8555-555555555555",
+        "deviceId":"11111111-1111-4111-8111-111111111111",
+        "entityType":"bookmark",
+        "entityId":"bookmark-a-2",
+        "operation":"upsert",
+        "payload":{"pageIndex":5},
+        "schemaVersion":1
+      }]'::jsonb
     )
   $$,
-  'owner A can append an event for their own device'
+  'owner A can append through the authenticated transport RPC'
 );
 
 select lives_ok(
   $$
-    insert into public.sync_events (
-      user_id, device_id, event_id, entity_type, entity_id,
-      operation, payload, schema_version
-    ) values (
-      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    select public.push_sync_events(
       '11111111-1111-4111-8111-111111111111',
-      '77777777-7777-4777-8777-777777777777',
-      'reading_list_revision',
-      'event-order-1',
-      'upsert',
-      '{"revision":1,"items":[]}'::jsonb,
-      1
+      '[{
+        "eventId":"77777777-7777-4777-8777-777777777777",
+        "deviceId":"11111111-1111-4111-8111-111111111111",
+        "entityType":"reading_list_revision",
+        "entityId":"event-order-1",
+        "operation":"upsert",
+        "payload":{"revision":1,"items":[]},
+        "schemaVersion":1
+      }]'::jsonb
     )
   $$,
-  'owner A can append a revisioned reading-list snapshot event'
+  'owner A can append a revisioned reading-list snapshot through the RPC'
 );
 
 select throws_ok(
   $$
-    insert into public.sync_events (
-      user_id, device_id, event_id, entity_type, entity_id,
-      operation, payload, schema_version
-    ) values (
-      'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    select public.push_sync_events(
       '22222222-2222-4222-8222-222222222222',
-      '66666666-6666-4666-8666-666666666666',
-      'bookmark',
-      'forged-bookmark',
-      'upsert',
-      '{}'::jsonb,
-      1
+      '[{
+        "eventId":"66666666-6666-4666-8666-666666666666",
+        "deviceId":"22222222-2222-4222-8222-222222222222",
+        "entityType":"bookmark",
+        "entityId":"forged-bookmark",
+        "operation":"upsert",
+        "payload":{},
+        "schemaVersion":1
+      }]'::jsonb
     )
   $$,
   '42501',
   null,
-  'owner A cannot append an event for owner B'
+  'owner A cannot append using owner B device'
 );
 
 select throws_ok(
