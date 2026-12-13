@@ -153,7 +153,9 @@ void main() {
     expect(event.payload['readingStatus'], 'completed');
   });
 
-  test('status-only tracking writes do not advance text field clocks', () async {
+  test(
+    'status-only tracking writes do not advance text field clocks',
+    () async {
     await database.customStatement(
       "INSERT INTO series (id, title, sort_title, created_at, updated_at) VALUES ('series-no-text', 'Series', 'Series', 1, 1)",
     );
