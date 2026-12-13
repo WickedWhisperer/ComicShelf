@@ -111,4 +111,40 @@ void main() {
       expect(local.data['name'], 'Local Name');
     },
   );
+
+  test('blocks local file links to missing catalogue records', () async {
+    final source = ComicShelfDatabase(NativeDatabase.memory());
+    addTearDown(source.close);
+    await source.customStatement(
+      'INSERT INTO local_comics '
+      '(id, source_uri, file_name, file_size, imported_at, page_count, cover_path, sha256) '
+      "VALUES ('source-file', 'content://source', 'source.cbz', 100, 1, 1, '/source.jpg', 'shared-hash')",
+    );
+    await source.customStatement(
+      'INSERT INTO local_file_link '
+      '(id, local_comic_id, target_type, target_id, match_confidence, match_source, linked_at) '
+      "VALUES ('source-link', 'source-file', 'issue', 'missing-issue', 0.9, 'manual', 1)",
+    );
+    await target.customStatement(
+      'INSERT INTO local_comics '
+      '(id, source_uri, file_name, file_size, imported_at, page_count, cover_path, sha256) '
+      "VALUES ('target-file', 'content://target', 'target.cbz', 100, 2, 1, '/target.jpg', 'shared-hash')",
+    );
+
+    final preview = await previewFrom(source);
+    final plan = await ComicVaultRestorePlanner(database: target).build(
+      preview,
+      mode: ComicVaultRestoreMode.merge,
+    );
+
+    expect(plan.canApply, isFalse);
+    expect(
+      plan.conflicts.any(
+        (conflict) => conflict.reason.contains('linked issue record is missing'),
+      ),
+      isTrue,
+    );
+  });
+
+
 }

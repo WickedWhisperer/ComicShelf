@@ -214,7 +214,7 @@ class ComicVaultRestoreApplier {
   }
 
   Variable<Object> _toVariable(Object? value) {
-    if (value == null) return Variable.withNull();
+    if (value == null) return Variable<Object>(null);
     if (value is String) return Variable.withString(value);
     if (value is int) return Variable.withInt(value);
     if (value is double) return Variable.withReal(value);

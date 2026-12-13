@@ -443,6 +443,13 @@ class ComicVaultRestorePlanner {
         conflicts,
       );
 
+      await _validateLocalFileLinks(
+        staged['local_file_link'] ?? const [],
+        staged,
+        mode,
+        conflicts,
+      );
+
       if (mode == ComicVaultRestoreMode.replace) {
         preservedCategoryIds.addAll(
           await _collectPreservedCategories(
@@ -577,6 +584,23 @@ class ComicVaultRestorePlanner {
               reason: 'Required column ${entry.key} is missing.',
             ),
           );
+        }
+      }
+      if (!operation.isUpdate) {
+        for (final entry in columnInfo.entries) {
+          final info = entry.value;
+          if (info['notnull'] == 1 &&
+              info['dflt_value'] == null &&
+              info['pk'] == 0 &&
+              !operation.values.containsKey(entry.key)) {
+            conflicts.add(
+              ComicVaultRestoreConflict(
+                dataset: table,
+                record: jsonEncode(operation.identity),
+                reason: 'Required column ${entry.key} is missing.',
+              ),
+            );
+          }
         }
       }
     }
@@ -745,6 +769,60 @@ class ComicVaultRestorePlanner {
             ),
           );
         }
+      }
+    }
+  }
+
+
+  Future<void> _validateLocalFileLinks(
+    List<ComicVaultRestoreOperation> operations,
+    Map<String, List<ComicVaultRestoreOperation>> staged,
+    ComicVaultRestoreMode mode,
+    List<ComicVaultRestoreConflict> conflicts,
+  ) async {
+    const targetTables = <String, String>{
+      'issue': 'issue',
+      'series': 'series',
+      'edition': 'edition',
+      'story_arc': 'story_arc',
+      'publisher': 'publisher',
+    };
+    for (final operation in operations) {
+      final targetType = operation.values['target_type'];
+      final targetId = operation.values['target_id'];
+      final targetTable = targetType is String ? targetTables[targetType] : null;
+      if (targetTable == null || targetId is! String || targetId.isEmpty) {
+        conflicts.add(
+          ComicVaultRestoreConflict(
+            dataset: 'local file links',
+            record: jsonEncode(operation.identity),
+            reason: 'The local file link has an unsupported target type or missing target ID.',
+          ),
+        );
+        continue;
+      }
+      final targetOperations = staged[targetTable];
+      var exists = targetOperations?.any(
+            (target) => target.values['id'] == targetId,
+          ) ??
+          false;
+      if (!exists &&
+          (mode == ComicVaultRestoreMode.merge ||
+              !_replaceManagedTables.contains(targetTable))) {
+        final rows = await database.customSelect(
+          'SELECT 1 FROM $targetTable WHERE id = ? LIMIT 1',
+          variables: [Variable.withString(targetId)],
+        ).get();
+        exists = rows.isNotEmpty;
+      }
+      if (!exists) {
+        conflicts.add(
+          ComicVaultRestoreConflict(
+            dataset: 'local file links',
+            record: jsonEncode(operation.identity),
+            reason: 'The linked $targetTable record is missing.',
+          ),
+        );
       }
     }
   }
