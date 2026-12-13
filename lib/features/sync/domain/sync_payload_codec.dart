@@ -173,12 +173,12 @@ class UserSeriesStatePayload extends SyncEntityPayload {
     _requireVersionedKeys(
       json,
       const {
-      'readingStatus',
-      'startedAt',
-      'completedAt',
-      'rating',
-      'notes',
-      'updatedAt',
+        'readingStatus',
+        'startedAt',
+        'completedAt',
+        'rating',
+        'notes',
+        'updatedAt',
       },
       schemaVersion: schemaVersion,
     );
@@ -278,22 +278,22 @@ class UserIssueStatePayload extends SyncEntityPayload {
     _requireVersionedKeys(
       json,
       const {
-      'readStatus',
-      'currentPage',
-      'progress',
-      'readAt',
-      'rating',
-      'notes',
-      'ownershipStatus',
-      'ownedFormat',
-      'condition',
-      'grade',
-      'purchasePriceMinor',
-      'purchaseCurrency',
-      'purchaseStore',
-      'purchaseDate',
-      'updatedAt',
-      'readStateIsManual',
+        'readStatus',
+        'currentPage',
+        'progress',
+        'readAt',
+        'rating',
+        'notes',
+        'ownershipStatus',
+        'ownedFormat',
+        'condition',
+        'grade',
+        'purchasePriceMinor',
+        'purchaseCurrency',
+        'purchaseStore',
+        'purchaseDate',
+        'updatedAt',
+        'readStateIsManual',
       },
       schemaVersion: schemaVersion,
     );
@@ -855,11 +855,15 @@ Map<String, String?> _nullableStringMap(
   final result = <String, String?>{};
   for (final entry in raw.entries) {
     if (entry.key is! String || !allowedFields.contains(entry.key)) {
-      throw FormatException('Unsupported sync field-base key: ' + entry.key.toString());
+      throw FormatException(
+        'Unsupported sync field-base key: ' + entry.key.toString(),
+      );
     }
     final value = entry.value;
     if (value != null && (value is! String || value.length > maxLength)) {
-      throw FormatException('Invalid sync field-base value: ' + entry.key.toString());
+      throw FormatException(
+        'Invalid sync field-base value: ' + entry.key.toString(),
+      );
     }
     result[entry.key as String] = value as String?;
   }
