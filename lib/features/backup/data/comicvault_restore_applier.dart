@@ -74,9 +74,8 @@ class ComicVaultRestoreApplier {
     var inserted = 0;
     var updated = 0;
     await database.transaction(() async {
-      final fingerprint = await ComicVaultRestorePlanner(
-        database: database,
-      ).databaseFingerprint();
+      final fingerprint = await ComicVaultRestorePlanner(database: database)
+          .databaseFingerprint();
       if (fingerprint != plan.databaseFingerprint) {
         throw StateError(
           'The library changed after the restore preview. Build a new preview and confirm again.',
@@ -228,6 +227,5 @@ class ComicVaultRestoreApplier {
     );
   }
 
-  String _quote(String identifier) =>
-      '"${identifier.replaceAll('"', '""')}"';
+  String _quote(String identifier) => '"${identifier.replaceAll('"', '""')}"';
 }

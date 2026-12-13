@@ -749,7 +749,6 @@ class ComicVaultRestorePlanner {
     }
   }
 
-
   Future<void> _validateExternalIdentifiers(
     List<ComicVaultRestoreOperation> operations,
     Map<String, List<ComicVaultRestoreOperation>> staged,
@@ -771,7 +770,9 @@ class ComicVaultRestorePlanner {
     for (final operation in operations) {
       final entityType = operation.values['entity_type'];
       final entityId = operation.values['entity_id'];
-      final parentTable = entityType is String ? entityTables[entityType] : null;
+      final parentTable = entityType is String
+          ? entityTables[entityType]
+          : null;
       if (parentTable == null || entityId is! String || entityId.isEmpty) {
         conflicts.add(
           ComicVaultRestoreConflict(
@@ -783,17 +784,18 @@ class ComicVaultRestorePlanner {
         continue;
       }
       final parentOperations = staged[parentTable];
-      var exists = parentOperations?.any(
-            (parent) => parent.values['id'] == entityId,
-          ) ??
+      var exists =
+          parentOperations?.any((parent) => parent.values['id'] == entityId) ??
           false;
       if (!exists &&
           (mode == ComicVaultRestoreMode.merge ||
               !_replaceManagedTables.contains(parentTable))) {
-        final rows = await database.customSelect(
-          'SELECT 1 FROM $parentTable WHERE id = ? LIMIT 1',
-          variables: [Variable.withString(entityId)],
-        ).get();
+        final rows = await database
+            .customSelect(
+              'SELECT 1 FROM $parentTable WHERE id = ? LIMIT 1',
+              variables: [Variable.withString(entityId)],
+            )
+            .get();
         exists = rows.isNotEmpty;
       }
       if (!exists) {
@@ -832,15 +834,19 @@ class ComicVaultRestorePlanner {
       if (!matchedLocalFileIds.contains(id)) preserved.add(categoryId);
     }
     if (preserved.isNotEmpty) {
-      final rows = await database.customSelect(
-        'SELECT id, name FROM library_categories WHERE id IN (${preserved.map((_) => '?').join(', ')})',
-        variables: preserved.map((id) => Variable.withString(id)).toList(),
-      ).get();
+      final rows = await database
+          .customSelect(
+            'SELECT id, name FROM library_categories WHERE id IN (${preserved.map((_) => '?').join(', ')})',
+            variables: preserved.map((id) => Variable.withString(id)).toList(),
+          )
+          .get();
       for (final row in rows) {
         final id = row.data['id'] as String;
         final name = (row.data['name'] as String).toLowerCase();
         final backupId = backupCategoryNames[name];
-        if (backupId != null && backupId != id && !backupCategoryIds.contains(id)) {
+        if (backupId != null &&
+            backupId != id &&
+            !backupCategoryIds.contains(id)) {
           conflicts.add(
             ComicVaultRestoreConflict(
               dataset: 'library categories',

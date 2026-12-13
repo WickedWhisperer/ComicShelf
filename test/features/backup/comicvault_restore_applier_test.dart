@@ -30,10 +30,8 @@ void main() {
     ).validate(bytes);
     final preview = await ComicVaultRestorePreviewBuilder(database: target)
         .build(validation);
-    return ComicVaultRestorePlanner(database: target).build(
-      preview,
-      mode: mode,
-    );
+    return ComicVaultRestorePlanner(database: target)
+        .build(preview, mode: mode);
   }
 
   test('applies a confirmed merge plan', () async {
@@ -122,50 +120,55 @@ void main() {
     expect(rows.map((row) => row.data['id']), ['local-publisher']);
   });
 
-  test('replace restores overrides but preserves local file identity and pages', () async {
-    const contentHash = 'same-content-hash';
-    final source = ComicShelfDatabase(NativeDatabase.memory());
-    addTearDown(source.close);
-    await source.customStatement(
-      'INSERT INTO local_comics '
-      '(id, source_uri, file_name, file_size, imported_at, page_count, cover_path, sha256, title_override) '
-      "VALUES ('source-file', 'content://source', 'backup.cbz', 100, 1, 1, '/source-cover.jpg', ?, 'Restored title')",
-      [contentHash],
-    );
-    await target.customStatement(
-      'INSERT INTO local_comics '
-      '(id, source_uri, file_name, file_size, imported_at, page_count, cover_path, sha256, title_override) '
-      "VALUES ('target-file', 'content://target', 'local.cbz', 120, 2, 1, '/local-cover.jpg', ?, 'Local title')",
-      [contentHash],
-    );
-    await target.customStatement(
-      "INSERT INTO comic_pages "
-      "(id, comic_id, page_index, archive_path, uncompressed_size, compressed_size, crc32) "
-      "VALUES ('page-1', 'target-file', 0, 'page-1.jpg', 100, 80, 123)",
-    );
+  test(
+    'replace restores overrides but preserves local file identity and pages',
+    () async {
+      const contentHash = 'same-content-hash';
+      final source = ComicShelfDatabase(NativeDatabase.memory());
+      addTearDown(source.close);
+      await source.customStatement(
+        'INSERT INTO local_comics '
+        '(id, source_uri, file_name, file_size, imported_at, page_count, cover_path, sha256, title_override) '
+        "VALUES ('source-file', 'content://source', 'backup.cbz', 100, 1, 1, '/source-cover.jpg', ?, 'Restored title')",
+        [contentHash],
+      );
+      await target.customStatement(
+        'INSERT INTO local_comics '
+        '(id, source_uri, file_name, file_size, imported_at, page_count, cover_path, sha256, title_override) '
+        "VALUES ('target-file', 'content://target', 'local.cbz', 120, 2, 1, '/local-cover.jpg', ?, 'Local title')",
+        [contentHash],
+      );
+      await target.customStatement(
+        "INSERT INTO comic_pages "
+        "(id, comic_id, page_index, archive_path, uncompressed_size, compressed_size, crc32) "
+        "VALUES ('page-1', 'target-file', 0, 'page-1.jpg', 100, 80, 123)",
+      );
 
-    final plan = await planFrom(source, mode: ComicVaultRestoreMode.replace);
-    final result = await ComicVaultRestoreApplier(database: target).apply(
-      plan,
-      confirmedMode: ComicVaultRestoreMode.replace,
-      userConfirmed: true,
-    );
-    final file = await target
-        .customSelect(
-          'SELECT source_uri, title_override FROM local_comics WHERE id = ?',
-          variables: [Variable.withString('target-file')],
-        )
-        .getSingle();
-    final pages = await target
-        .customSelect('SELECT COUNT(*) AS count FROM comic_pages WHERE comic_id = ?',
-            variables: [Variable.withString('target-file')])
-        .getSingle();
+      final plan = await planFrom(source, mode: ComicVaultRestoreMode.replace);
+      final result = await ComicVaultRestoreApplier(database: target).apply(
+        plan,
+        confirmedMode: ComicVaultRestoreMode.replace,
+        userConfirmed: true,
+      );
+      final file = await target
+          .customSelect(
+            'SELECT source_uri, title_override FROM local_comics WHERE id = ?',
+            variables: [Variable.withString('target-file')],
+          )
+          .getSingle();
+      final pages = await target
+          .customSelect(
+            'SELECT COUNT(*) AS count FROM comic_pages WHERE comic_id = ?',
+            variables: [Variable.withString('target-file')],
+          )
+          .getSingle();
 
-    expect(result.updatedRecords, 1);
-    expect(file.data['source_uri'], 'content://target');
-    expect(file.data['title_override'], 'Restored title');
-    expect(pages.data['count'], 1);
-  });
+      expect(result.updatedRecords, 1);
+      expect(file.data['source_uri'], 'content://target');
+      expect(file.data['title_override'], 'Restored title');
+      expect(pages.data['count'], 1);
+    },
+  );
 
   test('requires explicit confirmation and matching mode', () async {
     final source = ComicShelfDatabase(NativeDatabase.memory());
