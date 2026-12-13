@@ -1516,35 +1516,35 @@ class ComicShelfDatabase extends GeneratedDatabase {
 
     final now = DateTime.now().toUtc();
     final updatedAt = now.millisecondsSinceEpoch;
-    final previous = await customSelect(
-      'SELECT notes FROM user_series_state WHERE series_id = ?',
-      variables: [Variable.withString(state.seriesId)],
-    ).getSingleOrNull();
-    final payload = const SyncPayloadCodecRegistry().encode(
-      UserSeriesStatePayload(
-        readingStatus: state.status.name,
-        startedAt: state.startedAt?.toUtc().millisecondsSinceEpoch,
-        completedAt: state.completedAt?.toUtc().millisecondsSinceEpoch,
-        rating: state.rating,
-        notes: state.notes,
-        updatedAt: updatedAt,
-        baseValues: {'notes': previous?.data['notes'] as String?},
-      ),
-      schemaVersion: 2,
-    );
-    final event = SyncEvent(
-      eventId: SyncIdGenerator.newUuidV4(),
-      deviceId: await getOrCreateSyncDeviceId(),
-      entityType: 'user_series_state',
-      entityId: state.seriesId,
-      operation: SyncOperation.upsert,
-      payload: payload,
-      createdAt: now,
-      schemaVersion: 2,
-    );
 
-    await commitWithSyncEvent<void>(
-      event: event,
+    await commitWithSyncEventFactory<void>(
+      eventBuilder: () async {
+        final previous = await customSelect(
+          'SELECT notes FROM user_series_state WHERE series_id = ?',
+          variables: [Variable.withString(state.seriesId)],
+        ).getSingleOrNull();
+        return SyncEvent(
+          eventId: SyncIdGenerator.newUuidV4(),
+          deviceId: await getOrCreateSyncDeviceId(),
+          entityType: 'user_series_state',
+          entityId: state.seriesId,
+          operation: SyncOperation.upsert,
+          payload: const SyncPayloadCodecRegistry().encode(
+            UserSeriesStatePayload(
+              readingStatus: state.status.name,
+              startedAt: state.startedAt?.toUtc().millisecondsSinceEpoch,
+              completedAt: state.completedAt?.toUtc().millisecondsSinceEpoch,
+              rating: state.rating,
+              notes: state.notes,
+              updatedAt: updatedAt,
+              baseValues: {'notes': previous?.data['notes'] as String?},
+            ),
+            schemaVersion: 2,
+          ),
+          createdAt: now,
+          schemaVersion: 2,
+        );
+      },
       mutation: () async {
         await customInsert(
           '''INSERT INTO user_series_state (
@@ -1589,51 +1589,51 @@ class ComicShelfDatabase extends GeneratedDatabase {
 
     final now = DateTime.now().toUtc();
     final updatedAt = now.millisecondsSinceEpoch;
-    final previous = await customSelect(
-      '''SELECT notes, condition, grade, purchase_store
-         FROM user_issue_state WHERE issue_id = ?''',
-      variables: [Variable.withString(state.issueId)],
-    ).getSingleOrNull();
-    final payload = const SyncPayloadCodecRegistry().encode(
-      UserIssueStatePayload(
-        readStatus: state.readStatus.name,
-        currentPage: state.currentPage,
-        progress: state.progress,
-        readAt: state.readAt?.toUtc().millisecondsSinceEpoch,
-        rating: state.rating,
-        notes: state.notes,
-        ownershipStatus: state.ownershipStatus.name,
-        ownedFormat: state.ownedFormat?.name,
-        condition: state.condition,
-        grade: state.grade,
-        purchasePriceMinor: state.purchasePriceMinor,
-        purchaseCurrency: state.purchaseCurrency,
-        purchaseStore: state.purchaseStore,
-        purchaseDate: state.purchaseDate?.toUtc().toIso8601String(),
-        updatedAt: updatedAt,
-        readStateIsManual: state.readStateIsManual,
-        baseValues: {
-          'notes': previous?.data['notes'] as String?,
-          'condition': previous?.data['condition'] as String?,
-          'grade': previous?.data['grade'] as String?,
-          'purchaseStore': previous?.data['purchase_store'] as String?,
-        },
-      ),
-      schemaVersion: 2,
-    );
-    final event = SyncEvent(
-      eventId: SyncIdGenerator.newUuidV4(),
-      deviceId: await getOrCreateSyncDeviceId(),
-      entityType: 'user_issue_state',
-      entityId: state.issueId,
-      operation: SyncOperation.upsert,
-      payload: payload,
-      createdAt: now,
-      schemaVersion: 2,
-    );
 
-    await commitWithSyncEvent<void>(
-      event: event,
+    await commitWithSyncEventFactory<void>(
+      eventBuilder: () async {
+        final previous = await customSelect(
+          '''SELECT notes, condition, grade, purchase_store
+             FROM user_issue_state WHERE issue_id = ?''',
+          variables: [Variable.withString(state.issueId)],
+        ).getSingleOrNull();
+        return SyncEvent(
+          eventId: SyncIdGenerator.newUuidV4(),
+          deviceId: await getOrCreateSyncDeviceId(),
+          entityType: 'user_issue_state',
+          entityId: state.issueId,
+          operation: SyncOperation.upsert,
+          payload: const SyncPayloadCodecRegistry().encode(
+            UserIssueStatePayload(
+              readStatus: state.readStatus.name,
+              currentPage: state.currentPage,
+              progress: state.progress,
+              readAt: state.readAt?.toUtc().millisecondsSinceEpoch,
+              rating: state.rating,
+              notes: state.notes,
+              ownershipStatus: state.ownershipStatus.name,
+              ownedFormat: state.ownedFormat?.name,
+              condition: state.condition,
+              grade: state.grade,
+              purchasePriceMinor: state.purchasePriceMinor,
+              purchaseCurrency: state.purchaseCurrency,
+              purchaseStore: state.purchaseStore,
+              purchaseDate: state.purchaseDate?.toUtc().toIso8601String(),
+              updatedAt: updatedAt,
+              readStateIsManual: state.readStateIsManual,
+              baseValues: {
+                'notes': previous?.data['notes'] as String?,
+                'condition': previous?.data['condition'] as String?,
+                'grade': previous?.data['grade'] as String?,
+                'purchaseStore': previous?.data['purchase_store'] as String?,
+              },
+            ),
+            schemaVersion: 2,
+          ),
+          createdAt: now,
+          schemaVersion: 2,
+        );
+      },
       mutation: () async {
         await customInsert(
           '''INSERT INTO user_issue_state (
