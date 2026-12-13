@@ -1,8 +1,10 @@
 import 'package:drift/drift.dart';
 
 import '../../library/data/comic_shelf_database.dart';
+import '../domain/sync_conflict_resolver.dart';
 import '../domain/sync_event.dart';
 import '../domain/sync_payload_codec.dart';
+import 'sync_conflict_copy_store.dart';
 
 enum SyncApplyStatus { applied, duplicate, deferred }
 
@@ -76,8 +78,18 @@ extension SyncEventApplier on ComicShelfDatabase {
 
       if (event.operation == SyncOperation.delete) {
         await _deleteRemoteEntity(event.entityType, event.entityId);
+        await _deleteTextFieldClocks(event.entityType, event.entityId);
       } else {
-        await _upsertRemoteEntity(event, payload.toJson());
+        final json = Map<String, Object?>.from(payload.toJson());
+        if (event.entityType == 'user_series_state' ||
+            event.entityType == 'user_issue_state') {
+          if (event.schemaVersion >= 2) {
+            await _mergeRemoteTextFields(event, json);
+          } else {
+            await _deleteTextFieldClocks(event.entityType, event.entityId);
+          }
+        }
+        await _upsertRemoteEntity(event, json);
       }
 
       await _recordAppliedEvent(event);
@@ -155,6 +167,118 @@ extension SyncEventApplier on ComicShelfDatabase {
       ],
     );
     return const SyncApplyResult(SyncApplyStatus.applied);
+  }
+
+  Future<void> _mergeRemoteTextFields(
+    SyncEvent event,
+    Map<String, Object?> payload,
+  ) async {
+    final rawBaseValues = payload['baseValues'];
+    if (rawBaseValues is! Map) {
+      throw const FormatException('Version 2 text state event requires baseValues.');
+    }
+
+    for (final entry in rawBaseValues.entries) {
+      final fieldName = entry.key as String;
+      final remoteBaseValue = entry.value as String?;
+      final remoteValue = payload[fieldName] as String?;
+      final localRow = await customSelect(
+        '''
+          SELECT base_value, current_value, updated_at, device_id, event_id
+          FROM sync_field_clock
+          WHERE entity_type = ? AND entity_id = ? AND field_name = ?
+        ''',
+        variables: [
+          Variable.withString(event.entityType),
+          Variable.withString(event.entityId),
+          Variable.withString(fieldName),
+        ],
+      ).getSingleOrNull();
+
+      if (localRow == null) {
+        await _writeTextFieldClock(
+          event: event,
+          fieldName: fieldName,
+          baseValue: remoteBaseValue,
+          currentValue: remoteValue,
+        );
+        continue;
+      }
+
+      final local = FieldValueMutation<String?>(
+        baseValue: localRow.data['base_value'] as String?,
+        value: localRow.data['current_value'] as String?,
+        occurredAt: DateTime.fromMillisecondsSinceEpoch(
+          localRow.data['updated_at'] as int,
+          isUtc: true,
+        ),
+        deviceId: localRow.data['device_id'] as String,
+        eventId: localRow.data['event_id'] as String,
+      );
+      final remote = FieldValueMutation<String?>(
+        baseValue: remoteBaseValue,
+        value: remoteValue,
+        occurredAt: event.createdAt,
+        deviceId: event.deviceId,
+        eventId: event.eventId,
+      );
+      final result = await mergeAndStoreTextConflict(
+        entityType: event.entityType,
+        entityId: event.entityId,
+        fieldName: fieldName,
+        local: local,
+        remote: remote,
+      );
+      payload[fieldName] = result.value;
+
+      if (result.value == remoteValue) {
+        await _writeTextFieldClock(
+          event: event,
+          fieldName: fieldName,
+          baseValue: remoteBaseValue,
+          currentValue: remoteValue,
+        );
+      }
+    }
+  }
+
+  Future<void> _writeTextFieldClock({
+    required SyncEvent event,
+    required String fieldName,
+    required String? baseValue,
+    required String? currentValue,
+  }) async {
+    await customInsert(
+      '''
+        INSERT INTO sync_field_clock (
+          entity_type, entity_id, field_name, base_value, current_value,
+          updated_at, device_id, event_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(entity_type, entity_id, field_name) DO UPDATE SET
+          base_value = excluded.base_value,
+          current_value = excluded.current_value,
+          updated_at = excluded.updated_at,
+          device_id = excluded.device_id,
+          event_id = excluded.event_id
+      ''',
+      variables: [
+        Variable.withString(event.entityType),
+        Variable.withString(event.entityId),
+        Variable.withString(fieldName),
+        Variable<String>(baseValue),
+        Variable<String>(currentValue),
+        Variable.withInt(event.createdAt.toUtc().millisecondsSinceEpoch),
+        Variable.withString(event.deviceId),
+        Variable.withString(event.eventId),
+      ],
+    );
+  }
+
+  Future<void> _deleteTextFieldClocks(String entityType, String entityId) async {
+    await customStatement(
+      'DELETE FROM sync_field_clock WHERE entity_type = ? AND entity_id = ?',
+      [entityType, entityId],
+    );
   }
 
   Future<void> _recordAppliedEvent(
