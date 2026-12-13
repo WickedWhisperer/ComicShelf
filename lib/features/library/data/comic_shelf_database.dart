@@ -1778,17 +1778,52 @@ class ComicShelfDatabase extends GeneratedDatabase {
     String seriesId,
     SeriesReadingStatus status,
   ) async {
-    await customInsert(
-      '''INSERT INTO user_series_state (series_id, reading_status, updated_at)
-      VALUES (?, ?, ?)
-      ON CONFLICT(series_id) DO UPDATE SET
-        reading_status = excluded.reading_status,
-        updated_at = excluded.updated_at''',
-      variables: [
-        Variable.withString(seriesId),
-        Variable.withString(status.name),
-        Variable.withInt(DateTime.now().millisecondsSinceEpoch),
-      ],
+    final now = DateTime.now().toUtc();
+    final updatedAt = now.millisecondsSinceEpoch;
+    await commitWithSyncEventFactory<void>(
+      eventBuilder: () async {
+        final previous = await customSelect(
+          '''SELECT started_at, completed_at, rating, notes
+             FROM user_series_state WHERE series_id = ?''',
+          variables: [Variable.withString(seriesId)],
+        ).getSingleOrNull();
+        return SyncEvent(
+          eventId: SyncIdGenerator.newUuidV4(),
+          deviceId: await getOrCreateSyncDeviceId(),
+          entityType: 'user_series_state',
+          entityId: seriesId,
+          operation: SyncOperation.upsert,
+          payload: const SyncPayloadCodecRegistry().encode(
+            UserSeriesStatePayload(
+              readingStatus: status.name,
+              startedAt: previous?.data['started_at'] as int?,
+              completedAt: previous?.data['completed_at'] as int?,
+              rating: (previous?.data['rating'] as num?)?.toDouble(),
+              notes: previous?.data['notes'] as String?,
+              updatedAt: updatedAt,
+              baseValues: {'notes': previous?.data['notes'] as String?},
+            ),
+            schemaVersion: 2,
+          ),
+          createdAt: now,
+          schemaVersion: 2,
+        );
+      },
+      mutation: () async {
+        await customInsert(
+          '''INSERT INTO user_series_state (
+            series_id, reading_status, updated_at
+          ) VALUES (?, ?, ?)
+          ON CONFLICT(series_id) DO UPDATE SET
+            reading_status = excluded.reading_status,
+            updated_at = excluded.updated_at''',
+          variables: [
+            Variable.withString(seriesId),
+            Variable.withString(status.name),
+            Variable.withInt(updatedAt),
+          ],
+        );
+      },
     );
   }
 
@@ -1796,22 +1831,70 @@ class ComicShelfDatabase extends GeneratedDatabase {
     String issueId,
     IssueReadingStatus status,
   ) async {
-    final now = DateTime.now().millisecondsSinceEpoch;
-    await customInsert(
-      '''INSERT INTO user_issue_state (
-        issue_id, read_status, read_at, updated_at, read_state_is_manual
-      ) VALUES (?, ?, ?, ?, 1)
-      ON CONFLICT(issue_id) DO UPDATE SET
-        read_status = excluded.read_status,
-        read_at = excluded.read_at,
-        updated_at = excluded.updated_at,
-        read_state_is_manual = 1''',
-      variables: [
-        Variable.withString(issueId),
-        Variable.withString(status.name),
-        Variable<int>(status == IssueReadingStatus.read ? now : null),
-        Variable.withInt(now),
-      ],
+    final now = DateTime.now().toUtc();
+    final updatedAt = now.millisecondsSinceEpoch;
+    await commitWithSyncEventFactory<void>(
+      eventBuilder: () async {
+        final previous = await customSelect(
+          'SELECT * FROM user_issue_state WHERE issue_id = ?',
+          variables: [Variable.withString(issueId)],
+        ).getSingleOrNull();
+        final data = previous?.data ?? const <String, Object?>{};
+        return SyncEvent(
+          eventId: SyncIdGenerator.newUuidV4(),
+          deviceId: await getOrCreateSyncDeviceId(),
+          entityType: 'user_issue_state',
+          entityId: issueId,
+          operation: SyncOperation.upsert,
+          payload: const SyncPayloadCodecRegistry().encode(
+            UserIssueStatePayload(
+              readStatus: status.name,
+              currentPage: data['current_page'] as int? ?? 0,
+              progress: (data['progress'] as num?)?.toDouble() ?? 0,
+              readAt: status == IssueReadingStatus.read ? updatedAt : null,
+              rating: (data['rating'] as num?)?.toDouble(),
+              notes: data['notes'] as String?,
+              ownershipStatus: data['ownership_status'] as String? ?? 'notOwned',
+              ownedFormat: data['owned_format'] as String?,
+              condition: data['condition'] as String?,
+              grade: data['grade'] as String?,
+              purchasePriceMinor: data['purchase_price_minor'] as int?,
+              purchaseCurrency: data['purchase_currency'] as String?,
+              purchaseStore: data['purchase_store'] as String?,
+              purchaseDate: data['purchase_date'] as String?,
+              updatedAt: updatedAt,
+              readStateIsManual: true,
+              baseValues: {
+                'notes': data['notes'] as String?,
+                'condition': data['condition'] as String?,
+                'grade': data['grade'] as String?,
+                'purchaseStore': data['purchase_store'] as String?,
+              },
+            ),
+            schemaVersion: 2,
+          ),
+          createdAt: now,
+          schemaVersion: 2,
+        );
+      },
+      mutation: () async {
+        await customInsert(
+          '''INSERT INTO user_issue_state (
+            issue_id, read_status, read_at, updated_at, read_state_is_manual
+          ) VALUES (?, ?, ?, ?, 1)
+          ON CONFLICT(issue_id) DO UPDATE SET
+            read_status = excluded.read_status,
+            read_at = excluded.read_at,
+            updated_at = excluded.updated_at,
+            read_state_is_manual = 1''',
+          variables: [
+            Variable.withString(issueId),
+            Variable.withString(status.name),
+            Variable<int>(status == IssueReadingStatus.read ? updatedAt : null),
+            Variable.withInt(updatedAt),
+          ],
+        );
+      },
     );
   }
 
@@ -1819,17 +1902,68 @@ class ComicShelfDatabase extends GeneratedDatabase {
     String issueId,
     IssueOwnershipStatus status,
   ) async {
-    await customInsert(
-      '''INSERT INTO user_issue_state (issue_id, ownership_status, updated_at)
-      VALUES (?, ?, ?)
-      ON CONFLICT(issue_id) DO UPDATE SET
-        ownership_status = excluded.ownership_status,
-        updated_at = excluded.updated_at''',
-      variables: [
-        Variable.withString(issueId),
-        Variable.withString(status.name),
-        Variable.withInt(DateTime.now().millisecondsSinceEpoch),
-      ],
+    final now = DateTime.now().toUtc();
+    final updatedAt = now.millisecondsSinceEpoch;
+    await commitWithSyncEventFactory<void>(
+      eventBuilder: () async {
+        final previous = await customSelect(
+          'SELECT * FROM user_issue_state WHERE issue_id = ?',
+          variables: [Variable.withString(issueId)],
+        ).getSingleOrNull();
+        final data = previous?.data ?? const <String, Object?>{};
+        return SyncEvent(
+          eventId: SyncIdGenerator.newUuidV4(),
+          deviceId: await getOrCreateSyncDeviceId(),
+          entityType: 'user_issue_state',
+          entityId: issueId,
+          operation: SyncOperation.upsert,
+          payload: const SyncPayloadCodecRegistry().encode(
+            UserIssueStatePayload(
+              readStatus: data['read_status'] as String? ?? 'unread',
+              currentPage: data['current_page'] as int? ?? 0,
+              progress: (data['progress'] as num?)?.toDouble() ?? 0,
+              readAt: data['read_at'] as int?,
+              rating: (data['rating'] as num?)?.toDouble(),
+              notes: data['notes'] as String?,
+              ownershipStatus: status.name,
+              ownedFormat: data['owned_format'] as String?,
+              condition: data['condition'] as String?,
+              grade: data['grade'] as String?,
+              purchasePriceMinor: data['purchase_price_minor'] as int?,
+              purchaseCurrency: data['purchase_currency'] as String?,
+              purchaseStore: data['purchase_store'] as String?,
+              purchaseDate: data['purchase_date'] as String?,
+              updatedAt: updatedAt,
+              readStateIsManual:
+                  (data['read_state_is_manual'] as int? ?? 0) == 1,
+              baseValues: {
+                'notes': data['notes'] as String?,
+                'condition': data['condition'] as String?,
+                'grade': data['grade'] as String?,
+                'purchaseStore': data['purchase_store'] as String?,
+              },
+            ),
+            schemaVersion: 2,
+          ),
+          createdAt: now,
+          schemaVersion: 2,
+        );
+      },
+      mutation: () async {
+        await customInsert(
+          '''INSERT INTO user_issue_state (
+            issue_id, ownership_status, updated_at
+          ) VALUES (?, ?, ?)
+          ON CONFLICT(issue_id) DO UPDATE SET
+            ownership_status = excluded.ownership_status,
+            updated_at = excluded.updated_at''',
+          variables: [
+            Variable.withString(issueId),
+            Variable.withString(status.name),
+            Variable.withInt(updatedAt),
+          ],
+        );
+      },
     );
   }
 
