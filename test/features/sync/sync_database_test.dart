@@ -73,13 +73,11 @@ void main() {
       await database.customStatement(
         "INSERT INTO series (id, title, sort_title, created_at, updated_at) VALUES ('series-1', 'Series', 'Series', 1, 1)",
       );
-      await database.customStatement(
-        '''
+      await database.customStatement('''
           INSERT INTO user_series_state (
             series_id, reading_status, notes, updated_at
           ) VALUES ('series-1', 'reading', 'Before', 1797000000000)
-        ''',
-      );
+        ''');
       final textEvent = SyncEvent(
         eventId: '33333333-3333-4333-8333-333333333333',
         deviceId: '44444444-4444-4444-8444-444444444444',
@@ -108,16 +106,12 @@ void main() {
         },
       );
 
-      final clock = await database
-          .customSelect(
-            '''
+      final clock = await database.customSelect('''
               SELECT base_value, current_value, device_id, event_id
               FROM sync_field_clock
               WHERE entity_type = 'user_series_state'
                 AND entity_id = 'series-1' AND field_name = 'notes'
-            ''',
-          )
-          .getSingle();
+            ''').getSingle();
       expect(clock.data['base_value'], 'Before');
       expect(clock.data['current_value'], 'After');
       expect(clock.data['device_id'], textEvent.deviceId);
