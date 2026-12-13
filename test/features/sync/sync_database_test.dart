@@ -68,6 +68,68 @@ void main() {
   );
 
   test(
+    'commitWithSyncEvent records v2 text field bases in the same transaction',
+    () async {
+      await database.customStatement(
+        "INSERT INTO series (id, title, sort_title, created_at, updated_at) VALUES ('series-1', 'Series', 'Series', 1, 1)",
+      );
+      await database.customStatement(
+        '''
+          INSERT INTO user_series_state (
+            series_id, reading_status, notes, updated_at
+          ) VALUES ('series-1', 'reading', 'Before', 1797000000000)
+        ''',
+      );
+      final textEvent = SyncEvent(
+        eventId: '33333333-3333-4333-8333-333333333333',
+        deviceId: '44444444-4444-4444-8444-444444444444',
+        entityType: 'user_series_state',
+        entityId: 'series-1',
+        operation: SyncOperation.upsert,
+        payload: const {
+          'readingStatus': 'reading',
+          'startedAt': null,
+          'completedAt': null,
+          'rating': null,
+          'notes': 'After',
+          'updatedAt': 1797000001000,
+          'baseValues': {'notes': 'Before'},
+        },
+        createdAt: DateTime.utc(2026, 12, 12, 1),
+        schemaVersion: 2,
+      );
+
+      await database.commitWithSyncEvent<void>(
+        event: textEvent,
+        mutation: () async {
+          await database.customStatement(
+            "UPDATE user_series_state SET notes = 'After', updated_at = 1797000001000 WHERE series_id = 'series-1'",
+          );
+        },
+      );
+
+      final clock = await database
+          .customSelect(
+            '''
+              SELECT base_value, current_value, device_id, event_id
+              FROM sync_field_clock
+              WHERE entity_type = 'user_series_state'
+                AND entity_id = 'series-1' AND field_name = 'notes'
+            ''',
+          )
+          .getSingle();
+      expect(clock.data['base_value'], 'Before');
+      expect(clock.data['current_value'], 'After');
+      expect(clock.data['device_id'], textEvent.deviceId);
+      expect(clock.data['event_id'], textEvent.eventId);
+      expect(
+        await database.getPendingSyncEvents(now: DateTime.utc(2026, 12, 13)),
+        hasLength(1),
+      );
+    },
+  );
+
+  test(
     'failed event is deferred and stores only a safe failure code',
     () async {
       await database.enqueueSyncEvent(event());
