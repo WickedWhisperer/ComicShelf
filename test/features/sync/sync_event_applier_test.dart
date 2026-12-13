@@ -509,15 +509,12 @@ void main() {
       await database.customStatement(
         "INSERT INTO issue (id, series_id, display_number, created_at, updated_at) VALUES ('issue-1', 'series-1', '1', 1, 1)",
       );
-      await database.customStatement(
-        '''
+      await database.customStatement('''
           INSERT INTO user_issue_state (
             issue_id, notes, updated_at
           ) VALUES ('issue-1', 'Local edit', 1796990000000)
-        ''',
-      );
-      await database.customStatement(
-        '''
+        ''');
+      await database.customStatement('''
           INSERT INTO sync_field_clock (
             entity_type, entity_id, field_name, base_value, current_value,
             updated_at, device_id, event_id
@@ -527,8 +524,7 @@ void main() {
             'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
             'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
           )
-        ''',
-      );
+        ''');
 
       final remote = event(
         id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
@@ -569,25 +565,17 @@ void main() {
             variables: [Variable.withString('issue-1')],
           )
           .getSingle();
-      final copy = await database
-          .customSelect(
-            '''
+      final copy = await database.customSelect('''
               SELECT losing_value, winning_value, source_event_id, status
               FROM sync_conflict_copy
               WHERE entity_type = 'user_issue_state'
                 AND entity_id = 'issue-1' AND field_name = 'notes'
-            ''',
-          )
-          .getSingle();
-      final clock = await database
-          .customSelect(
-            '''
+            ''').getSingle();
+      final clock = await database.customSelect('''
               SELECT current_value, event_id FROM sync_field_clock
               WHERE entity_type = 'user_issue_state'
                 AND entity_id = 'issue-1' AND field_name = 'notes'
-            ''',
-          )
-          .getSingle();
+            ''').getSingle();
       final outbox = await database
           .customSelect('SELECT COUNT(*) AS count FROM sync_outbox')
           .getSingle();
@@ -596,7 +584,10 @@ void main() {
       expect(state.data['notes'], 'Remote edit');
       expect(copy.data['losing_value'], 'Local edit');
       expect(copy.data['winning_value'], 'Remote edit');
-      expect(copy.data['source_event_id'], 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+      expect(
+        copy.data['source_event_id'],
+        'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      );
       expect(copy.data['status'], 'unresolved');
       expect(clock.data['current_value'], 'Remote edit');
       expect(clock.data['event_id'], remote.eventId);
