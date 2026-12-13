@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/services.dart';
 
 class SafDocument {
@@ -82,6 +84,17 @@ class AndroidSafStorage {
       );
     }
     return CachedSafDocument.fromMap(result);
+  }
+
+  Future<bool> saveBackup(Uint8List bytes, {required String fileName}) async {
+    if (bytes.isEmpty || bytes.length > 64 * 1024 * 1024) {
+      throw ArgumentError('Backup must be between 1 byte and 64 MiB.');
+    }
+    return await _channel.invokeMethod<bool>('saveBackup', {
+          'bytes': bytes,
+          'fileName': fileName,
+        }) ??
+        false;
   }
 
   Future<void> deleteCachedFile(String path) async {
