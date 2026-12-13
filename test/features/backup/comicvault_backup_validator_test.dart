@@ -85,7 +85,7 @@ void main() {
 
   test('rejects path traversal entries', () {
     expect(
-      () => validator.validate(includeUnsafeEntry: true),
+      () => validator.validate(_buildArchive(includeUnsafeEntry: true)),
       throwsA(isA<FormatException>()),
     );
   });
