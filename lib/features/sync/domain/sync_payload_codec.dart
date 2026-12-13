@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../catalogue/domain/catalogue_models.dart';
 import '../../reading_orders/domain/reading_order_models.dart';
 import 'sync_event.dart';
@@ -608,6 +610,15 @@ class ReadingListRevisionPayload extends SyncEntityPayload {
       throw const FormatException(
         'Reading-list revision items must have unique contiguous positions and IDs.',
       );
+    }
+    final encodedSize = utf8.encode(
+      jsonEncode({
+        'revision': revision,
+        'items': items.map((item) => item.toJson()).toList(growable: false),
+      }),
+    ).length;
+    if (encodedSize > 200 * 1024) {
+      throw const FormatException('Reading-list revision exceeds the payload size limit.');
     }
     return ReadingListRevisionPayload(revision: revision, items: items);
   }
