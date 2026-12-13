@@ -114,7 +114,7 @@ select lives_ok(
 );
 
 select lives_ok(
-  $
+  $$
     insert into public.sync_events (
       user_id, device_id, event_id, entity_type, entity_id,
       operation, payload, schema_version
@@ -128,12 +128,12 @@ select lives_ok(
       '{"revision":1,"items":[]}'::jsonb,
       1
     )
-  $,
+  $$,
   'owner A can append a revisioned reading-list snapshot event'
 );
 
 select throws_ok(
-  $
+  $$
     insert into public.sync_events (
       user_id, device_id, event_id, entity_type, entity_id,
       operation, payload, schema_version
