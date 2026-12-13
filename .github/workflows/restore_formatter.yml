@@ -1,0 +1,22 @@
+name: Temporary restore formatter output
+
+on:
+  push:
+    branches: ["feat/comicvault-restore-apply"]
+
+permissions:
+  contents: read
+
+jobs:
+  format-output:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Print formatted backup screen
+        run: dart format --output=show lib/features/backup/presentation/backup_screen.dart
