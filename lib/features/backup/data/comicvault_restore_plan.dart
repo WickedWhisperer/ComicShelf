@@ -511,8 +511,7 @@ class ComicVaultRestorePlanner {
             .customSelect('SELECT COUNT(*) AS count FROM local_comics')
             .getSingle();
         preservedLocalFileCount =
-            (localComicCount.data['count'] as int) -
-            matchedLocalFileIds.length;
+            (localComicCount.data['count'] as int) - matchedLocalFileIds.length;
       } else {
         deleteCounts = const {};
       }
@@ -1007,13 +1006,11 @@ class ComicVaultRestorePlanner {
       String? where,
       List<String> ids = const [],
     }) async {
-      final sql = 'SELECT COUNT(*) AS count FROM "$table"'
+      final sql =
+          'SELECT COUNT(*) AS count FROM "$table"'
           '${where == null ? '' : ' WHERE $where'}';
       final result = await database
-          .customSelect(
-            sql,
-            variables: ids.map(Variable.withString).toList(),
-          )
+          .customSelect(sql, variables: ids.map(Variable.withString).toList())
           .getSingle();
       final count = result.data['count'] as int;
       if (count > 0) counts[table] = count;
