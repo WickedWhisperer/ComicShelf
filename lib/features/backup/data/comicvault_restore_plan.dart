@@ -498,6 +498,14 @@ class ComicVaultRestorePlanner {
             conflicts,
           ),
         );
+        // A category used by an unmatched local comic belongs to the local
+        // file state being preserved. Keep its existing name and position even
+        // when the backup contains the same category ID.
+        operations.removeWhere(
+          (operation) =>
+              operation.table == 'library_categories' &&
+              preservedCategoryIds.contains(operation.values['id']),
+        );
         await _validateUnmatchedLocalFileLinks(
           matchedLocalFileIds,
           staged,
