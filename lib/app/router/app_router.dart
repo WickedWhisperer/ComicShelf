@@ -6,6 +6,7 @@ import '../../features/library/presentation/comic_detail_screen.dart';
 import '../../features/sources/presentation/browse_screen.dart';
 import '../../features/reader/presentation/reader_screen.dart';
 import '../../features/reading_orders/presentation/reading_lists_screen.dart';
+import '../../features/sync/presentation/sync_account_screen.dart';
 import '../shell/app_shell.dart';
 
 final GoRouter appRouter = GoRouter(
@@ -65,6 +66,10 @@ final GoRouter appRouter = GoRouter(
           ],
         ),
       ],
+    ),
+    GoRoute(
+      path: '/account-sync',
+      builder: (context, state) => const SyncAccountScreen(),
     ),
     GoRoute(
       path: '/reading-lists',
