@@ -130,13 +130,13 @@ void main() {
         'INSERT INTO local_comics '
         '(id, source_uri, file_name, file_size, imported_at, page_count, cover_path, sha256, title_override) '
         "VALUES ('source-file', 'content://source', 'backup.cbz', 100, 1, 1, '/source-cover.jpg', ?, 'Restored title')",
-        [Variable.withString(contentHash)],
+        [contentHash],
       );
       await target.customStatement(
         'INSERT INTO local_comics '
         '(id, source_uri, file_name, file_size, imported_at, page_count, cover_path, sha256, title_override) '
         "VALUES ('target-file', 'content://target', 'local.cbz', 120, 2, 1, '/local-cover.jpg', ?, 'Local title')",
-        [Variable.withString(contentHash)],
+        [contentHash],
       );
       await target.customStatement(
         "INSERT INTO comic_pages "

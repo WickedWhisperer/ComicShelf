@@ -123,7 +123,7 @@ class ComicVaultRestoreApplier {
     final localIds = plan.matchedLocalFileIds.toList(growable: false);
     if (localIds.isNotEmpty) {
       final placeholders = List.filled(localIds.length, '?').join(', ');
-      final variables = localIds.map(Variable.withString).toList();
+      final variables = localIds;
       await database.customStatement(
         'DELETE FROM comic_category_assignments WHERE comic_id IN ($placeholders)',
         variables,
@@ -153,7 +153,7 @@ class ComicVaultRestoreApplier {
       final placeholders = List.filled(preserved.length, '?').join(', ');
       await database.customStatement(
         'DELETE FROM library_categories WHERE id NOT IN ($placeholders)',
-        preserved.map(Variable.withString).toList(),
+        preserved,
       );
     }
   }
@@ -204,14 +204,16 @@ class ComicVaultRestoreApplier {
       (index) => '${_quote(operation.identityColumns[index])} = ?',
     ).join(' AND ');
     final variables = [
-      ...operation.values.values.map(_toVariable),
-      ...operation.identity.map(_toVariable),
+      ...operation.values.values.map(_rawValue),
+      ...operation.identity.map(_rawValue),
     ];
     await database.customStatement(
       'UPDATE ${_quote(operation.table)} SET $assignments WHERE $where',
       variables,
     );
   }
+
+  Object? _rawValue(Object? value) => value is bool ? (value ? 1 : 0) : value;
 
   Variable<Object> _toVariable(Object? value) {
     if (value == null) return Variable<Object>(null);
