@@ -1,4 +1,5 @@
 import 'package:comic_shelf/features/library/data/comic_shelf_database.dart';
+import 'package:comic_shelf/features/sync/data/sync_database_extension.dart';
 import 'package:comic_shelf/features/sync/data/sync_event_applier.dart';
 import 'package:comic_shelf/features/sync/domain/sync_event.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
