@@ -175,10 +175,8 @@ void main() {
     );
 
     final preview = await previewFrom(source);
-    final plan = await ComicVaultRestorePlanner(database: target).build(
-      preview,
-      mode: ComicVaultRestoreMode.replace,
-    );
+    final plan = await ComicVaultRestorePlanner(database: target)
+        .build(preview, mode: ComicVaultRestoreMode.replace);
 
     expect(plan.canApply, isTrue);
     expect(plan.deleteCounts['publisher'], 1);
