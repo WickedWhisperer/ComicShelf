@@ -26,8 +26,7 @@ class ComicVaultBackupValidation {
 
   String get appVersion => manifest['appVersion']! as String;
 
-  int get databaseSchemaVersion =>
-      manifest['databaseSchemaVersion']! as int;
+  int get databaseSchemaVersion => manifest['databaseSchemaVersion']! as int;
 }
 
 /// Validates the complete ZIP, manifest and every JSON dataset before restore.
@@ -36,9 +35,7 @@ class ComicVaultBackupValidation {
 /// Unknown entries are rejected rather than ignored, preventing hidden or
 /// ambiguous payloads from being smuggled into a backup.
 class ComicVaultBackupValidator {
-  ComicVaultBackupValidator({
-    required this.supportedDatabaseSchemaVersion,
-  });
+  ComicVaultBackupValidator({required this.supportedDatabaseSchemaVersion});
 
   static const formatName = 'comicvault-backup';
   static const formatVersion = 1;
@@ -264,8 +261,7 @@ class ComicVaultBackupValidator {
 
     final expectedKeys = groupedShapes[path];
     if (expectedKeys == null) {
-      return value is List &&
-          value.every((row) => row is Map<String, dynamic>);
+      return value is List && value.every((row) => row is Map<String, dynamic>);
     }
     if (value is! Map<String, dynamic> ||
         value.keys.toSet().difference(expectedKeys).isNotEmpty ||
