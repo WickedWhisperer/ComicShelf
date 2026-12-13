@@ -844,16 +844,12 @@ Map<String, String?> _nullableStringMap(
   final result = <String, String?>{};
   for (final entry in raw.entries) {
     if (entry.key is! String || !fieldLimits.containsKey(entry.key)) {
-      throw FormatException(
-        'Unsupported sync field-base key: ${entry.key}',
-      );
+      throw FormatException('Unsupported sync field-base key: ${entry.key}');
     }
     final value = entry.value;
     final maxLength = fieldLimits[entry.key as String]!;
     if (value != null && (value is! String || value.length > maxLength)) {
-      throw FormatException(
-        'Invalid sync field-base value: ${entry.key}',
-      );
+      throw FormatException('Invalid sync field-base value: ${entry.key}');
     }
     result[entry.key as String] = value as String?;
   }
