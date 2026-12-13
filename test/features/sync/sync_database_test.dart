@@ -1,3 +1,4 @@
+import 'package:comic_shelf/features/catalogue/domain/catalogue_models.dart';
 import 'package:comic_shelf/features/library/data/comic_shelf_database.dart';
 import 'package:comic_shelf/features/sync/data/sync_database_extension.dart';
 import 'package:comic_shelf/features/sync/domain/sync_event.dart';
@@ -122,6 +123,85 @@ void main() {
       );
     },
   );
+
+  test('series tracking writes a v2 event with its previous notes', () async {
+    await database.customStatement(
+      "INSERT INTO series (id, title, sort_title, created_at, updated_at) VALUES ('series-sync', 'Series', 'Series', 1, 1)",
+    );
+    await database.customStatement('''
+      INSERT INTO user_series_state (
+        series_id, reading_status, notes, updated_at
+      ) VALUES ('series-sync', 'reading', 'Before', 1)
+    ''');
+
+    await database.saveSeriesTrackingState(
+      const SeriesTrackingState(
+        seriesId: 'series-sync',
+        status: SeriesReadingStatus.completed,
+        notes: 'After',
+      ),
+    );
+
+    final pending = await database.getPendingSyncEvents(
+      now: DateTime.utc(2026, 12, 13),
+    );
+    final event = pending.single.event;
+    expect(event.entityType, 'user_series_state');
+    expect(event.schemaVersion, 2);
+    expect(event.payload['notes'], 'After');
+    expect(event.payload['baseValues'], {'notes': 'Before'});
+    expect(event.payload['readingStatus'], 'completed');
+  });
+
+  test('issue tracking writes v2 field bases and preserves manual read state', () async {
+    await database.customStatement(
+      "INSERT INTO series (id, title, sort_title, created_at, updated_at) VALUES ('series-issue-sync', 'Series', 'Series', 1, 1)",
+    );
+    await database.customStatement('''
+      INSERT INTO issue (
+        id, series_id, display_number, created_at, updated_at
+      ) VALUES ('issue-sync', 'series-issue-sync', '1', 1, 1)
+    ''');
+    await database.customStatement('''
+      INSERT INTO user_issue_state (
+        issue_id, read_status, current_page, progress, notes,
+        ownership_status, condition, grade, purchase_store, updated_at
+      ) VALUES (
+        'issue-sync', 'unread', 0, 0, 'Old note',
+        'owned', 'Very Fine', '9.0', 'Old Store', 1
+      )
+    ''');
+
+    await database.saveIssueTrackingState(
+      const IssueTrackingState(
+        issueId: 'issue-sync',
+        readStatus: IssueReadingStatus.read,
+        progress: 1,
+        notes: 'New note',
+        ownershipStatus: IssueOwnershipStatus.owned,
+        condition: 'Near Mint',
+        grade: '9.4',
+        purchaseStore: 'New Store',
+        readStateIsManual: true,
+      ),
+    );
+
+    final pending = await database.getPendingSyncEvents(
+      now: DateTime.utc(2026, 12, 13),
+    );
+    final event = pending.single.event;
+    expect(event.entityType, 'user_issue_state');
+    expect(event.schemaVersion, 2);
+    expect(event.payload['baseValues'], {
+      'notes': 'Old note',
+      'condition': 'Very Fine',
+      'grade': '9.0',
+      'purchaseStore': 'Old Store',
+    });
+    expect(event.payload['readStateIsManual'], isTrue);
+    final state = await database.getIssueTrackingState('issue-sync');
+    expect(state.readStateIsManual, isTrue);
+  });
 
   test(
     'failed event is deferred and stores only a safe failure code',
