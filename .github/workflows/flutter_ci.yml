@@ -26,6 +26,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Inspect account-link Dart formatter output
+        run: dart format --output=show lib/features/sync/data/sync_account_link_service.dart test/features/sync/sync_account_link_enforcement_test.dart
+
       - name: Format Dart sources
         run: dart format --output=none --set-exit-if-changed .
 
