@@ -204,8 +204,8 @@ class ComicVaultBackupValidator {
       } on Object {
         throw FormatException('$path is not valid UTF-8 JSON.');
       }
-      if (decoded is! List && decoded is! Map<String, dynamic>) {
-        throw FormatException('$path must contain a JSON array or object.');
+      if (!_hasValidDatasetShape(path, decoded)) {
+        throw FormatException('$path does not match the version-1 dataset shape.');
       }
 
       final recordCount = _countRecords(decoded);
@@ -239,6 +239,40 @@ class ComicVaultBackupValidator {
     final content = file.content;
     if (content is List<int>) return content;
     throw FormatException('Could not read backup entry $path.');
+  }
+
+
+  bool _hasValidDatasetShape(String path, Object? value) {
+    const groupedShapes = <String, Set<String>>{
+      'data/user_library.json': {
+        'categories',
+        'series',
+        'issues',
+        'localComics',
+        'localCategoryAssignments',
+        'localFileLinks',
+      },
+      'data/tracking.json': {'series', 'issues', 'localReadingProgress'},
+      'data/lists.json': {'lists', 'items'},
+      'data/settings.json': {
+        'preferences',
+        'metadataProviders',
+        'savedSourceSearches',
+      },
+    };
+
+    final expectedKeys = groupedShapes[path];
+    if (expectedKeys == null) {
+      return value is List && value.every((row) => row is Map<String, dynamic>);
+    }
+    if (value is! Map<String, dynamic> ||
+        value.keys.toSet().difference(expectedKeys).isNotEmpty ||
+        value.keys.toSet() != expectedKeys) {
+      return false;
+    }
+    return value.values.every(
+      (rows) => rows is List && rows.every((row) => row is Map<String, dynamic>),
+    );
   }
 
   int _countRecords(Object? value) {
