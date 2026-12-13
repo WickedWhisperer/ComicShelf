@@ -98,8 +98,9 @@ void main() {
       totalRecords: validation.totalRecords + 2,
     );
 
+    final builder = ComicVaultRestorePreviewBuilder(database: database);
     await expectLater(
-      ComicVaultRestorePreviewBuilder(database: database).build(invalidValidation),
+      builder.build(invalidValidation),
       throwsA(isA<FormatException>()),
     );
   });
