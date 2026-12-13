@@ -156,29 +156,30 @@ void main() {
   test(
     'status-only tracking writes do not advance text field clocks',
     () async {
-    await database.customStatement(
-      "INSERT INTO series (id, title, sort_title, created_at, updated_at) VALUES ('series-no-text', 'Series', 'Series', 1, 1)",
-    );
-    await database.customStatement('''
-      INSERT INTO user_series_state (
-        series_id, reading_status, notes, updated_at
-      ) VALUES ('series-no-text', 'planned', 'Unchanged', 1)
-    ''');
+      await database.customStatement(
+        "INSERT INTO series (id, title, sort_title, created_at, updated_at) VALUES ('series-no-text', 'Series', 'Series', 1, 1)",
+      );
+      await database.customStatement('''
+        INSERT INTO user_series_state (
+          series_id, reading_status, notes, updated_at
+        ) VALUES ('series-no-text', 'planned', 'Unchanged', 1)
+      ''');
 
-    await database.saveSeriesTrackingState(
-      const SeriesTrackingState(
-        seriesId: 'series-no-text',
-        status: SeriesReadingStatus.reading,
-        notes: 'Unchanged',
-      ),
-    );
+      await database.saveSeriesTrackingState(
+        const SeriesTrackingState(
+          seriesId: 'series-no-text',
+          status: SeriesReadingStatus.reading,
+          notes: 'Unchanged',
+        ),
+      );
 
-    final clocks = await database.customSelect('''
-      SELECT COUNT(*) AS count FROM sync_field_clock
-      WHERE entity_type = 'user_series_state' AND entity_id = 'series-no-text'
-    ''').getSingle();
-    expect(clocks.data['count'], 0);
-  });
+      final clocks = await database.customSelect('''
+        SELECT COUNT(*) AS count FROM sync_field_clock
+        WHERE entity_type = 'user_series_state' AND entity_id = 'series-no-text'
+      ''').getSingle();
+      expect(clocks.data['count'], 0);
+    },
+  );
 
   test(
     'issue tracking writes v2 field bases and preserves manual read state',
