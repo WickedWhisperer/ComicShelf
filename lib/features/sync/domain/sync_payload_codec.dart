@@ -141,6 +141,7 @@ class UserSeriesStatePayload extends SyncEntityPayload {
     required this.rating,
     required this.notes,
     required this.updatedAt,
+    this.baseValues = const {},
   });
 
   @override
@@ -152,6 +153,7 @@ class UserSeriesStatePayload extends SyncEntityPayload {
   final double? rating;
   final String? notes;
   final int updatedAt;
+  final Map<String, String?> baseValues;
 
   @override
   Map<String, Object?> toJson() => {
@@ -161,17 +163,21 @@ class UserSeriesStatePayload extends SyncEntityPayload {
     'rating': rating,
     'notes': notes,
     'updatedAt': updatedAt,
+    'baseValues': baseValues,
   };
 
-  factory UserSeriesStatePayload.fromJson(Map<String, Object?> json) {
-    _requireKeys(json, const {
+  factory UserSeriesStatePayload.fromJson(
+    Map<String, Object?> json, {
+    int schemaVersion = 1,
+  }) {
+    _requireVersionedKeys(json, const {
       'readingStatus',
       'startedAt',
       'completedAt',
       'rating',
       'notes',
       'updatedAt',
-    });
+    }, schemaVersion: schemaVersion);
     return UserSeriesStatePayload(
       readingStatus: _enumValue(
         json,
@@ -183,6 +189,13 @@ class UserSeriesStatePayload extends SyncEntityPayload {
       rating: _nullableNumber(json, 'rating', min: 0, max: 10),
       notes: _nullableString(json, 'notes', maxLength: 10000),
       updatedAt: _timestamp(json, 'updatedAt'),
+      baseValues: schemaVersion >= 2
+          ? _nullableStringMap(
+              json,
+              'baseValues',
+              fieldLimits: const {'notes': 10000},
+            )
+          : const {},
     );
   }
 }
@@ -205,6 +218,7 @@ class UserIssueStatePayload extends SyncEntityPayload {
     required this.purchaseDate,
     required this.updatedAt,
     required this.readStateIsManual,
+    this.baseValues = const {},
   });
 
   @override
@@ -229,6 +243,7 @@ class UserIssueStatePayload extends SyncEntityPayload {
   /// True only for an explicit user action such as Mark Read/Unread.
   /// Automatic page progress must set this to false.
   final bool readStateIsManual;
+  final Map<String, String?> baseValues;
 
   @override
   Map<String, Object?> toJson() => {
@@ -248,10 +263,14 @@ class UserIssueStatePayload extends SyncEntityPayload {
     'purchaseDate': purchaseDate,
     'updatedAt': updatedAt,
     'readStateIsManual': readStateIsManual,
+    'baseValues': baseValues,
   };
 
-  factory UserIssueStatePayload.fromJson(Map<String, Object?> json) {
-    _requireKeys(json, const {
+  factory UserIssueStatePayload.fromJson(
+    Map<String, Object?> json, {
+    int schemaVersion = 1,
+  }) {
+    _requireVersionedKeys(json, const {
       'readStatus',
       'currentPage',
       'progress',
@@ -268,7 +287,7 @@ class UserIssueStatePayload extends SyncEntityPayload {
       'purchaseDate',
       'updatedAt',
       'readStateIsManual',
-    });
+    }, schemaVersion: schemaVersion);
     final currency = _nullableString(json, 'purchaseCurrency', maxLength: 3);
     if (currency != null && !RegExp(r'^[A-Z]{3}$').hasMatch(currency)) {
       throw const FormatException('Invalid purchase currency code.');
@@ -302,6 +321,18 @@ class UserIssueStatePayload extends SyncEntityPayload {
       purchaseDate: _nullableString(json, 'purchaseDate', maxLength: 32),
       updatedAt: _timestamp(json, 'updatedAt'),
       readStateIsManual: _boolean(json, 'readStateIsManual'),
+      baseValues: schemaVersion >= 2
+          ? _nullableStringMap(
+              json,
+              'baseValues',
+              fieldLimits: const {
+                'notes': 10000,
+                'condition': 200,
+                'grade': 100,
+                'purchaseStore': 300,
+              },
+            )
+          : const {},
     );
   }
 }
@@ -712,7 +743,14 @@ class SyncPayloadCodecRegistry {
     }
     if (payload is SyncDeletePayload) return const {};
     final json = payload.toJson();
-    return _decodePayload(payload.entityType, json).toJson();
+    if (schemaVersion == 1) json.remove('baseValues');
+    final normalized = _decodePayload(
+      payload.entityType,
+      json,
+      schemaVersion: schemaVersion,
+    ).toJson();
+    if (schemaVersion == 1) normalized.remove('baseValues');
+    return normalized;
   }
 
   SyncEntityPayload decodeEvent(SyncEvent event) {
@@ -735,11 +773,15 @@ class SyncPayloadCodecRegistry {
       return SyncDeletePayload(event.entityType);
     }
 
-    return _decodePayload(event.entityType, event.payload);
+    return _decodePayload(
+      event.entityType,
+      event.payload,
+      schemaVersion: event.schemaVersion,
+    );
   }
 
   void _requireVersion(int version) {
-    if (version != 1) {
+    if (version != 1 && version != 2) {
       throw FormatException(
         'Unsupported sync payload schema version: $version',
       );
@@ -749,14 +791,21 @@ class SyncPayloadCodecRegistry {
 
 SyncEntityPayload _decodePayload(
   String entityType,
-  Map<String, Object?> payload,
-) {
+  Map<String, Object?> payload, {
+  int schemaVersion = 1,
+}) {
   return switch (entityType) {
     'library_category' => LibraryCategoryPayload.fromJson(payload),
     'library_series' => LibrarySeriesPayload.fromJson(payload),
     'library_issue' => LibraryIssuePayload.fromJson(payload),
-    'user_series_state' => UserSeriesStatePayload.fromJson(payload),
-    'user_issue_state' => UserIssueStatePayload.fromJson(payload),
+    'user_series_state' => UserSeriesStatePayload.fromJson(
+      payload,
+      schemaVersion: schemaVersion,
+    ),
+    'user_issue_state' => UserIssueStatePayload.fromJson(
+      payload,
+      schemaVersion: schemaVersion,
+    ),
     'read_session' => ReadSessionPayload.fromJson(payload),
     'reading_list' => ReadingListPayload.fromJson(payload),
     'reading_list_item' => ReadingListItemPayload.fromJson(payload),
@@ -771,6 +820,44 @@ void _requireKeys(Map<String, Object?> json, Set<String> expected) {
       !expected.every((key) => json.containsKey(key))) {
     throw const FormatException('Sync payload fields do not match its schema.');
   }
+}
+
+void _requireVersionedKeys(
+  Map<String, Object?> json,
+  Set<String> baseKeys, {
+  required int schemaVersion,
+}) {
+  final expected = {...baseKeys};
+  if (schemaVersion >= 2) expected.add('baseValues');
+  _requireKeys(json, expected);
+}
+
+Map<String, String?> _nullableStringMap(
+  Map<String, Object?> json,
+  String key, {
+  required Map<String, int> fieldLimits,
+}) {
+  final raw = json[key];
+  if (raw is! Map) {
+    throw FormatException('Invalid sync field-base map: $key');
+  }
+  final result = <String, String?>{};
+  for (final entry in raw.entries) {
+    if (entry.key is! String || !fieldLimits.containsKey(entry.key)) {
+      throw FormatException('Unsupported sync field-base key: ${entry.key}');
+    }
+    final value = entry.value;
+    final maxLength = fieldLimits[entry.key as String]!;
+    if (value != null && (value is! String || value.length > maxLength)) {
+      throw FormatException('Invalid sync field-base value: ${entry.key}');
+    }
+    result[entry.key as String] = value as String?;
+  }
+  if (result.keys.toSet().length != fieldLimits.length ||
+      !fieldLimits.keys.every(result.containsKey)) {
+    throw FormatException('Incomplete sync field-base map: $key');
+  }
+  return result;
 }
 
 String _string(

@@ -25,6 +25,7 @@ void main() {
     DateTime? createdAt,
     String deviceId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
     SyncOperation operation = SyncOperation.upsert,
+    int schemaVersion = 1,
   }) {
     return SyncEvent(
       eventId: id,
@@ -34,7 +35,7 @@ void main() {
       operation: operation,
       payload: payload,
       createdAt: createdAt ?? DateTime.utc(2026, 12, 12),
-      schemaVersion: 1,
+      schemaVersion: schemaVersion,
     );
   }
 
@@ -496,6 +497,101 @@ void main() {
       expect(result.reason, 'reading_list_revision_required');
       expect(item, isNotNull);
       expect(receipt, isNull);
+    },
+  );
+
+  test(
+    'preserves concurrent v2 text edits in the conflict table atomically',
+    () async {
+      await database.customStatement(
+        "INSERT INTO series (id, title, sort_title, created_at, updated_at) VALUES ('series-1', 'Series', 'Series', 1, 1)",
+      );
+      await database.customStatement(
+        "INSERT INTO issue (id, series_id, display_number, created_at, updated_at) VALUES ('issue-1', 'series-1', '1', 1, 1)",
+      );
+      await database.customStatement('''
+          INSERT INTO user_issue_state (
+            issue_id, notes, updated_at
+          ) VALUES ('issue-1', 'Local edit', 1796990000000)
+        ''');
+      await database.customStatement('''
+          INSERT INTO sync_field_clock (
+            entity_type, entity_id, field_name, base_value, current_value,
+            updated_at, device_id, event_id
+          ) VALUES (
+            'user_issue_state', 'issue-1', 'notes', 'Base note', 'Local edit',
+            1796990000000,
+            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+          )
+        ''');
+
+      final remote = event(
+        id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        type: 'user_issue_state',
+        entityId: 'issue-1',
+        createdAt: DateTime.utc(2026, 12, 12, 2),
+        schemaVersion: 2,
+        payload: const {
+          'readStatus': 'unread',
+          'currentPage': 0,
+          'progress': 0.0,
+          'readAt': null,
+          'rating': null,
+          'notes': 'Remote edit',
+          'ownershipStatus': 'notOwned',
+          'ownedFormat': null,
+          'condition': null,
+          'grade': null,
+          'purchasePriceMinor': null,
+          'purchaseCurrency': null,
+          'purchaseStore': null,
+          'purchaseDate': null,
+          'updatedAt': 1797000000000,
+          'readStateIsManual': false,
+          'baseValues': {
+            'notes': 'Base note',
+            'condition': null,
+            'grade': null,
+            'purchaseStore': null,
+          },
+        },
+      );
+
+      final result = await database.applyRemoteSyncEvent(remote);
+      final state = await database
+          .customSelect(
+            'SELECT notes FROM user_issue_state WHERE issue_id = ?',
+            variables: [Variable.withString('issue-1')],
+          )
+          .getSingle();
+      final copy = await database.customSelect('''
+              SELECT losing_value, winning_value, source_event_id, status
+              FROM sync_conflict_copy
+              WHERE entity_type = 'user_issue_state'
+                AND entity_id = 'issue-1' AND field_name = 'notes'
+            ''').getSingle();
+      final clock = await database.customSelect('''
+              SELECT current_value, event_id FROM sync_field_clock
+              WHERE entity_type = 'user_issue_state'
+                AND entity_id = 'issue-1' AND field_name = 'notes'
+            ''').getSingle();
+      final outbox = await database
+          .customSelect('SELECT COUNT(*) AS count FROM sync_outbox')
+          .getSingle();
+
+      expect(result.status, SyncApplyStatus.applied);
+      expect(state.data['notes'], 'Remote edit');
+      expect(copy.data['losing_value'], 'Local edit');
+      expect(copy.data['winning_value'], 'Remote edit');
+      expect(
+        copy.data['source_event_id'],
+        'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      );
+      expect(copy.data['status'], 'unresolved');
+      expect(clock.data['current_value'], 'Remote edit');
+      expect(clock.data['event_id'], remote.eventId);
+      expect(outbox.data['count'], 0);
     },
   );
 

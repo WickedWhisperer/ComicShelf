@@ -25,7 +25,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 14;
+  int get schemaVersion => 15;
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
@@ -140,6 +140,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
       await _createSyncTables();
       await _createRemoteApplyTables();
       await _createSyncConflictCopyTable();
+      await _createSyncFieldClockTable();
     },
     onUpgrade: (migrator, from, to) async {
       if (from < 2) {
@@ -240,6 +241,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
       }
       if (from < 14) {
         await _createSyncConflictCopyTable();
+      }
+      if (from < 15) {
+        await _createSyncFieldClockTable();
       }
       if (from < 13) {
         final readingListColumns = await customSelect(
@@ -2519,6 +2523,22 @@ class ComicShelfDatabase extends GeneratedDatabase {
         'ALTER TABLE user_issue_state ADD COLUMN read_state_is_manual INTEGER NOT NULL DEFAULT 0',
       );
     }
+  }
+
+  Future<void> _createSyncFieldClockTable() async {
+    await customStatement('''
+      CREATE TABLE IF NOT EXISTS sync_field_clock (
+        entity_type TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        field_name TEXT NOT NULL,
+        base_value TEXT,
+        current_value TEXT,
+        updated_at INTEGER NOT NULL,
+        device_id TEXT NOT NULL,
+        event_id TEXT NOT NULL,
+        PRIMARY KEY(entity_type, entity_id, field_name)
+      )
+    ''');
   }
 
   Future<void> _createSyncConflictCopyTable() async {
