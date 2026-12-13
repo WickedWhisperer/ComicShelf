@@ -24,8 +24,10 @@ void main() {
     expect(result.appVersion, '1.0.0+1');
     expect(result.databaseSchemaVersion, schemaVersion);
     expect(result.createdAt, DateTime.utc(2026, 12, 12));
-    expect(result.datasets.keys.toSet(),
-        ComicVaultBackupValidator.supportedDatasetPaths);
+    expect(
+      result.datasets.keys.toSet(),
+      ComicVaultBackupValidator.supportedDatasetPaths,
+    );
     expect(result.datasetRecordCounts['data/publishers.json'], 1);
     expect(result.datasetRecordCounts['data/series.json'], 1);
     expect(result.datasetRecordCounts['data/user_library.json'], 1);
