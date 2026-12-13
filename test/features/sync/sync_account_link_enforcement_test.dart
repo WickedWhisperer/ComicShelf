@@ -86,7 +86,9 @@ void main() {
     platform: 'android',
   );
 
-  test('blocks sync when no explicit first-link choice has been saved', () async {
+  test(
+    'blocks sync when no explicit first-link choice has been saved',
+    () async {
     await expectLater(
       runSync(),
       throwsA(isA<SyncAccountLinkRequiredException>()),
@@ -109,7 +111,9 @@ void main() {
     expect(http.requestCount, 0);
   });
 
-  test('download-cloud choice fails closed until safe restore is available', () async {
+  test(
+    'download-cloud choice fails closed until safe restore is available',
+    () async {
     await database.saveSyncAccountLinkChoice(
       userId: userId,
       choice: SyncAccountLinkChoice.downloadCloud.name,
