@@ -702,6 +702,12 @@ class SyncPayloadCodecRegistry {
     if (!supportedEntityTypes.contains(event.entityType)) {
       throw FormatException('Unsupported sync entity: ${event.entityType}');
     }
+    if (event.entityType == 'reading_list_revision' &&
+        event.operation == SyncOperation.delete) {
+      throw const FormatException(
+        'Reading-list revisions are complete upsert snapshots, not deletable entities.',
+      );
+    }
     if (event.operation == SyncOperation.delete) {
       if (event.payload.isNotEmpty) {
         throw const FormatException(
