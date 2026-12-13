@@ -49,6 +49,8 @@ class ComicVaultRestorePlan {
     required this.conflicts,
     required this.unmatchedFileRecords,
     required this.ambiguousFileRecords,
+    required this.matchedLocalFileIds,
+    required this.preservedCategoryIds,
   });
 
   final ComicVaultRestoreMode mode;
@@ -57,6 +59,8 @@ class ComicVaultRestorePlan {
   final List<ComicVaultRestoreConflict> conflicts;
   final int unmatchedFileRecords;
   final int ambiguousFileRecords;
+  final Set<String> matchedLocalFileIds;
+  final Set<String> preservedCategoryIds;
 
   bool get canApply => conflicts.isEmpty && ambiguousFileRecords == 0;
   int get insertCount => operations.where((item) => !item.isUpdate).length;
@@ -108,6 +112,9 @@ class ComicVaultRestorePlanner {
     final conflicts = <ComicVaultRestoreConflict>[];
     var unmatchedFiles = 0;
     var ambiguousFiles = 0;
+    late String fingerprint;
+    final matchedLocalFileIds = <String>{};
+    final preservedCategoryIds = <String>{};
 
     await database.transaction(() async {
       final localFiles = await _localFileMatches();
@@ -262,6 +269,7 @@ class ComicVaultRestorePlanner {
           }
           continue;
         }
+        matchedLocalFileIds.add(match);
         if (mode == ComicVaultRestoreMode.replace) {
           operations.add(
             ComicVaultRestoreOperation(
@@ -402,7 +410,13 @@ class ComicVaultRestorePlanner {
       }
 
       if (mode == ComicVaultRestoreMode.replace) {
-        await _validateReplaceFilePreservation(localFiles, library, conflicts);
+        preservedCategoryIds.addAll(
+          await _collectPreservedCategories(
+            matchedLocalFileIds,
+            library,
+            conflicts,
+          ),
+        );
       }
 
       // The preview already reports unmatched/ambiguous file records. Include
@@ -413,9 +427,9 @@ class ComicVaultRestorePlanner {
       ambiguousFiles = ambiguousFiles > ambiguousBefore
           ? ambiguousFiles
           : ambiguousBefore;
+      fingerprint = await databaseFingerprint();
     });
 
-    final fingerprint = await _databaseFingerprint();
     return ComicVaultRestorePlan(
       mode: mode,
       databaseFingerprint: fingerprint,
@@ -423,6 +437,8 @@ class ComicVaultRestorePlanner {
       conflicts: List.unmodifiable(conflicts),
       unmatchedFileRecords: unmatchedFiles,
       ambiguousFileRecords: ambiguousFiles,
+      matchedLocalFileIds: Set.unmodifiable(matchedLocalFileIds),
+      preservedCategoryIds: Set.unmodifiable(preservedCategoryIds),
     );
   }
 
@@ -470,7 +486,7 @@ class ComicVaultRestorePlanner {
         .customSelect(
           'SELECT 1 FROM ${operation.table} WHERE $where LIMIT 1',
           variables: operation.identity
-              .map((value) => Variable<Object?>(value))
+              .map((value) => Variable<Object>(value))
               .toList(growable: false),
         )
         .get();
@@ -580,7 +596,7 @@ class ComicVaultRestorePlanner {
             .map((column) => '"$column" IS ?')
             .join(' AND ');
         final variables = values
-            .map((value) => Variable<Object?>(value))
+            .map((value) => Variable<Object>(value))
             .toList();
         final existing = await database
             .customSelect(
@@ -630,7 +646,7 @@ class ComicVaultRestorePlanner {
           final rows = await database
               .customSelect(
                 'SELECT 1 FROM $parentTable WHERE "$parentColumn" IS ? LIMIT 1',
-                variables: [Variable<Object?>(value)],
+                variables: [Variable<Object>(value)],
               )
               .get();
           parentExists = rows.isNotEmpty;
@@ -638,7 +654,7 @@ class ComicVaultRestorePlanner {
           final rows = await database
               .customSelect(
                 'SELECT 1 FROM $parentTable WHERE "$parentColumn" IS ? LIMIT 1',
-                variables: [Variable<Object?>(value)],
+                variables: [Variable<Object>(value)],
               )
               .get();
           parentExists = rows.isNotEmpty;
@@ -695,14 +711,18 @@ class ComicVaultRestorePlanner {
     }
   }
 
-  Future<void> _validateReplaceFilePreservation(
-    Map<String, String> localFiles,
+  Future<Set<String>> _collectPreservedCategories(
+    Set<String> matchedLocalFileIds,
     Map<String, dynamic> library,
     List<ComicVaultRestoreConflict> conflicts,
   ) async {
-    final backupCategoryIds = {
-      for (final row in _asRows(library['categories'])) row['id'],
+    final backupCategories = _asRows(library['categories']);
+    final backupCategoryIds = {for (final row in backupCategories) row['id']};
+    final backupCategoryNames = {
+      for (final row in backupCategories)
+        (row['name'] as String).toLowerCase(): row['id'],
     };
+    final preserved = <String>{};
     final assignments = await database
         .customSelect(
           'SELECT a.category_id, c.id AS comic_id, c.sha256 FROM comic_category_assignments a '
@@ -710,26 +730,34 @@ class ComicVaultRestorePlanner {
         )
         .get();
     for (final assignment in assignments) {
-      final hash = assignment.data['sha256'] as String?;
       final id = assignment.data['comic_id'] as String;
-      final isUniqueMatch =
-          hash != null &&
-          localFiles.containsKey(hash) &&
-          localFiles[hash] == id;
-      if (!isUniqueMatch &&
-          !backupCategoryIds.contains(assignment.data['category_id'])) {
-        conflicts.add(
-          ComicVaultRestoreConflict(
-            dataset: 'library categories',
-            record: assignment.data['category_id'].toString(),
-            reason: 'Replace cannot remove a category still used by an unmatched local comic.',
-          ),
-        );
+      final categoryId = assignment.data['category_id'] as String;
+      if (!matchedLocalFileIds.contains(id)) preserved.add(categoryId);
+    }
+    if (preserved.isNotEmpty) {
+      final rows = await database.customSelect(
+        'SELECT id, name FROM library_categories WHERE id IN (${preserved.map((_) => '?').join(', ')})',
+        variables: preserved.map((id) => Variable.withString(id)).toList(),
+      ).get();
+      for (final row in rows) {
+        final id = row.data['id'] as String;
+        final name = (row.data['name'] as String).toLowerCase();
+        final backupId = backupCategoryNames[name];
+        if (backupId != null && backupId != id && !backupCategoryIds.contains(id)) {
+          conflicts.add(
+            ComicVaultRestoreConflict(
+              dataset: 'library categories',
+              record: name,
+              reason: 'Replace would collide with a category retained for an unmatched local comic.',
+            ),
+          );
+        }
       }
     }
+    return preserved;
   }
 
-  Future<String> _databaseFingerprint() async {
+  Future<String> databaseFingerprint() async {
     final snapshot = <String, Object?>{};
     for (final table in _fingerprintTables) {
       final rows = await database.customSelect('SELECT * FROM $table').get();

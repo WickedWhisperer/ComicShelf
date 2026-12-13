@@ -1,0 +1,193 @@
+import 'package:comic_shelf/features/backup/data/comicvault_backup_exporter.dart';
+import 'package:comic_shelf/features/backup/data/comicvault_backup_validator.dart';
+import 'package:comic_shelf/features/backup/data/comicvault_restore_applier.dart';
+import 'package:comic_shelf/features/backup/data/comicvault_restore_plan.dart';
+import 'package:comic_shelf/features/backup/data/comicvault_restore_preview.dart';
+import 'package:comic_shelf/features/library/data/comic_shelf_database.dart';
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  late ComicShelfDatabase target;
+
+  setUp(() {
+    target = ComicShelfDatabase(NativeDatabase.memory());
+  });
+
+  tearDown(() async {
+    await target.close();
+  });
+
+  Future<ComicVaultRestorePlan> planFrom(
+    ComicShelfDatabase source, {
+    ComicVaultRestoreMode mode = ComicVaultRestoreMode.merge,
+  }) async {
+    final bytes = await ComicVaultBackupExporter(database: source)
+        .buildArchive(appVersion: '1.0.0+1');
+    final validation = ComicVaultBackupValidator(
+      supportedDatabaseSchemaVersion: target.schemaVersion,
+    ).validate(bytes);
+    final preview = await ComicVaultRestorePreviewBuilder(database: target)
+        .build(validation);
+    return ComicVaultRestorePlanner(database: target).build(
+      preview,
+      mode: mode,
+    );
+  }
+
+  test('applies a confirmed merge plan', () async {
+    final source = ComicShelfDatabase(NativeDatabase.memory());
+    addTearDown(source.close);
+    await source.customStatement(
+      "INSERT INTO publisher (id, name, slug, created_at) "
+      "VALUES ('backup-publisher', 'Backup Press', 'backup-press', 1)",
+    );
+    final plan = await planFrom(source);
+    final result = await ComicVaultRestoreApplier(database: target).apply(
+      plan,
+      confirmedMode: ComicVaultRestoreMode.merge,
+      userConfirmed: true,
+    );
+
+    final rows = await target
+        .customSelect('SELECT id, name FROM publisher')
+        .get();
+    expect(result.insertedRecords, 1);
+    expect(rows.single.data['id'], 'backup-publisher');
+    expect(rows.single.data['name'], 'Backup Press');
+  });
+
+  test('rolls back all writes when an operation fails', () async {
+    final source = ComicShelfDatabase(NativeDatabase.memory());
+    addTearDown(source.close);
+    await source.customStatement(
+      "INSERT INTO publisher (id, name, slug, created_at) "
+      "VALUES ('backup-publisher', 'Backup Press', 'backup-press', 1)",
+    );
+    await source.customStatement(
+      "INSERT INTO series (id, title, sort_title, publisher_id, created_at, updated_at) "
+      "VALUES ('backup-series', 'Example', 'example', 'backup-publisher', 1, 1)",
+    );
+    final plan = await planFrom(source);
+    final applier = ComicVaultRestoreApplier(
+      database: target,
+      beforeOperation: (index) async {
+        if (index == 1) throw StateError('Injected restore failure.');
+      },
+    );
+
+    await expectLater(
+      applier.apply(
+        plan,
+        confirmedMode: ComicVaultRestoreMode.merge,
+        userConfirmed: true,
+      ),
+      throwsA(isA<StateError>()),
+    );
+    final publishers = await target
+        .customSelect('SELECT COUNT(*) AS count FROM publisher')
+        .getSingle();
+    final series = await target
+        .customSelect('SELECT COUNT(*) AS count FROM series')
+        .getSingle();
+    expect(publishers.data['count'], 0);
+    expect(series.data['count'], 0);
+  });
+
+  test('rejects a stale plan before applying any rows', () async {
+    final source = ComicShelfDatabase(NativeDatabase.memory());
+    addTearDown(source.close);
+    await source.customStatement(
+      "INSERT INTO publisher (id, name, slug, created_at) "
+      "VALUES ('backup-publisher', 'Backup Press', 'backup-press', 1)",
+    );
+    final plan = await planFrom(source);
+    await target.customStatement(
+      "INSERT INTO publisher (id, name, slug, created_at) "
+      "VALUES ('local-publisher', 'Local Press', 'local-press', 2)",
+    );
+
+    await expectLater(
+      ComicVaultRestoreApplier(database: target).apply(
+        plan,
+        confirmedMode: ComicVaultRestoreMode.merge,
+        userConfirmed: true,
+      ),
+      throwsA(isA<StateError>()),
+    );
+    final rows = await target
+        .customSelect('SELECT id FROM publisher ORDER BY id')
+        .get();
+    expect(rows.map((row) => row.data['id']), ['local-publisher']);
+  });
+
+  test('replace restores overrides but preserves local file identity and pages', () async {
+    const contentHash = 'same-content-hash';
+    final source = ComicShelfDatabase(NativeDatabase.memory());
+    addTearDown(source.close);
+    await source.customStatement(
+      'INSERT INTO local_comics '
+      '(id, source_uri, file_name, file_size, imported_at, page_count, cover_path, sha256, title_override) '
+      "VALUES ('source-file', 'content://source', 'backup.cbz', 100, 1, 1, '/source-cover.jpg', ?, 'Restored title')",
+      [contentHash],
+    );
+    await target.customStatement(
+      'INSERT INTO local_comics '
+      '(id, source_uri, file_name, file_size, imported_at, page_count, cover_path, sha256, title_override) '
+      "VALUES ('target-file', 'content://target', 'local.cbz', 120, 2, 1, '/local-cover.jpg', ?, 'Local title')",
+      [contentHash],
+    );
+    await target.customStatement(
+      "INSERT INTO comic_pages "
+      "(id, comic_id, page_index, archive_path, uncompressed_size, compressed_size, crc32) "
+      "VALUES ('page-1', 'target-file', 0, 'page-1.jpg', 100, 80, 123)",
+    );
+
+    final plan = await planFrom(source, mode: ComicVaultRestoreMode.replace);
+    final result = await ComicVaultRestoreApplier(database: target).apply(
+      plan,
+      confirmedMode: ComicVaultRestoreMode.replace,
+      userConfirmed: true,
+    );
+    final file = await target
+        .customSelect(
+          'SELECT source_uri, title_override FROM local_comics WHERE id = ?',
+          variables: [Variable.withString('target-file')],
+        )
+        .getSingle();
+    final pages = await target
+        .customSelect('SELECT COUNT(*) AS count FROM comic_pages WHERE comic_id = ?',
+            variables: [Variable.withString('target-file')])
+        .getSingle();
+
+    expect(result.updatedRecords, 1);
+    expect(file.data['source_uri'], 'content://target');
+    expect(file.data['title_override'], 'Restored title');
+    expect(pages.data['count'], 1);
+  });
+
+  test('requires explicit confirmation and matching mode', () async {
+    final source = ComicShelfDatabase(NativeDatabase.memory());
+    addTearDown(source.close);
+    final plan = await planFrom(source);
+    final applier = ComicVaultRestoreApplier(database: target);
+
+    await expectLater(
+      applier.apply(
+        plan,
+        confirmedMode: ComicVaultRestoreMode.merge,
+        userConfirmed: false,
+      ),
+      throwsA(isA<StateError>()),
+    );
+    await expectLater(
+      applier.apply(
+        plan,
+        confirmedMode: ComicVaultRestoreMode.replace,
+        userConfirmed: true,
+      ),
+      throwsA(isA<StateError>()),
+    );
+  });
+}
