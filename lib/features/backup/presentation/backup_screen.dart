@@ -170,7 +170,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                     Text('File size: ${_formatSize(_lastBackupSizeBytes!)}'),
                   if (_lastBackupFileName != null)
                     Text('File: $_lastBackupFileName'),
-                  Text('Scope: ${_lastBackupScope ?? BackupExportResult.scope}'),
+                  Text('Scope: ${_lastBackupScope ?? BackupExportResult.defaultScope}'),
                   if (_statusError != null) ...[
                     const SizedBox(height: 8),
                     Text(
