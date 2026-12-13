@@ -238,9 +238,16 @@ class ComicShelfDatabase extends GeneratedDatabase {
         await _createRemoteApplyTables();
       }
       if (from < 13) {
-        await customStatement(
-          'ALTER TABLE reading_list ADD COLUMN revision INTEGER NOT NULL DEFAULT 0',
-        );
+        final readingListColumns = await customSelect(
+          'PRAGMA table_info(reading_list)',
+        ).get();
+        if (!readingListColumns.any(
+          (row) => row.data['name'] == 'revision',
+        )) {
+          await customStatement(
+            'ALTER TABLE reading_list ADD COLUMN revision INTEGER NOT NULL DEFAULT 0',
+          );
+        }
       }
     },
     beforeOpen: (details) async {
