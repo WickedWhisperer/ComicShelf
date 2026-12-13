@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../catalogue/domain/catalogue_models.dart';
 import '../../reading_orders/domain/reading_order_models.dart';
 import 'sync_event.dart';
@@ -494,6 +496,152 @@ class ReadingListItemPayload extends SyncEntityPayload {
   }
 }
 
+class ReadingListRevisionItemPayload {
+  const ReadingListRevisionItemPayload({
+    required this.id,
+    required this.issueId,
+    required this.seriesId,
+    required this.seriesTitleSnapshot,
+    required this.displayNumberSnapshot,
+    required this.issueTitleSnapshot,
+    required this.role,
+    required this.isOptional,
+    required this.sequenceIndex,
+    required this.notes,
+  });
+
+  final String id;
+  final String? issueId;
+  final String? seriesId;
+  final String? seriesTitleSnapshot;
+  final String? displayNumberSnapshot;
+  final String? issueTitleSnapshot;
+  final String role;
+  final bool isOptional;
+  final int sequenceIndex;
+  final String? notes;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'issueId': issueId,
+    'seriesId': seriesId,
+    'seriesTitleSnapshot': seriesTitleSnapshot,
+    'displayNumberSnapshot': displayNumberSnapshot,
+    'issueTitleSnapshot': issueTitleSnapshot,
+    'role': role,
+    'isOptional': isOptional,
+    'sequenceIndex': sequenceIndex,
+    'notes': notes,
+  };
+
+  factory ReadingListRevisionItemPayload.fromJson(Map<String, Object?> json) {
+    _requireKeys(json, const {
+      'id',
+      'issueId',
+      'seriesId',
+      'seriesTitleSnapshot',
+      'displayNumberSnapshot',
+      'issueTitleSnapshot',
+      'role',
+      'isOptional',
+      'sequenceIndex',
+      'notes',
+    });
+    return ReadingListRevisionItemPayload(
+      id: _string(json, 'id'),
+      issueId: _nullableString(json, 'issueId'),
+      seriesId: _nullableString(json, 'seriesId'),
+      seriesTitleSnapshot: _nullableString(
+        json,
+        'seriesTitleSnapshot',
+        maxLength: 500,
+      ),
+      displayNumberSnapshot: _nullableString(
+        json,
+        'displayNumberSnapshot',
+        maxLength: 100,
+      ),
+      issueTitleSnapshot: _nullableString(
+        json,
+        'issueTitleSnapshot',
+        maxLength: 500,
+      ),
+      role: _enumValue(
+        json,
+        'role',
+        ReadingEntryRole.values.map((value) => value.name).toSet(),
+      ),
+      isOptional: _boolean(json, 'isOptional'),
+      sequenceIndex: _integer(json, 'sequenceIndex', min: 0),
+      notes: _nullableString(json, 'notes', maxLength: 10000),
+    );
+  }
+}
+
+/// A complete ordered snapshot. One event replaces the entire list atomically;
+/// item-level last-write-wins is intentionally not used for reorder operations.
+class ReadingListRevisionPayload extends SyncEntityPayload {
+  const ReadingListRevisionPayload({
+    required this.revision,
+    required this.items,
+  });
+
+  @override
+  String get entityType => 'reading_list_revision';
+
+  final int revision;
+  final List<ReadingListRevisionItemPayload> items;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'revision': revision,
+    'items': items.map((item) => item.toJson()).toList(growable: false),
+  };
+
+  factory ReadingListRevisionPayload.fromJson(Map<String, Object?> json) {
+    _requireKeys(json, const {'revision', 'items'});
+    final revision = _integer(json, 'revision', min: 1);
+    final rawItems = json['items'];
+    if (rawItems is! List || rawItems.length > 500) {
+      throw const FormatException('Invalid reading-list revision items.');
+    }
+    final items = rawItems
+        .map((raw) {
+          if (raw is! Map) {
+            throw const FormatException('Invalid reading-list revision item.');
+          }
+          return ReadingListRevisionItemPayload.fromJson(
+            Map<String, Object?>.from(raw),
+          );
+        })
+        .toList(growable: false);
+    final ids = items.map((item) => item.id).toSet();
+    final positions = items.map((item) => item.sequenceIndex).toSet();
+    if (ids.length != items.length ||
+        positions.length != items.length ||
+        items.any((item) => item.sequenceIndex >= items.length) ||
+        positions.length != items.length) {
+      throw const FormatException(
+        'Reading-list revision items must have unique contiguous positions and IDs.',
+      );
+    }
+    final encodedSize = utf8
+        .encode(
+          jsonEncode({
+            'revision': revision,
+            'items': items.map((item) => item.toJson()).toList(growable: false),
+          }),
+        )
+        .length;
+    if (encodedSize > 200 * 1024) {
+      throw const FormatException(
+        'Reading-list revision exceeds the payload size limit.',
+      );
+    }
+    return ReadingListRevisionPayload(revision: revision, items: items);
+  }
+}
+
 class ComicBookmarkPayload extends SyncEntityPayload {
   const ComicBookmarkPayload({
     required this.contentSha256,
@@ -550,6 +698,7 @@ class SyncPayloadCodecRegistry {
     'read_session',
     'reading_list',
     'reading_list_item',
+    'reading_list_revision',
     'comic_bookmark',
   };
 
@@ -570,6 +719,12 @@ class SyncPayloadCodecRegistry {
     _requireVersion(event.schemaVersion);
     if (!supportedEntityTypes.contains(event.entityType)) {
       throw FormatException('Unsupported sync entity: ${event.entityType}');
+    }
+    if (event.entityType == 'reading_list_revision' &&
+        event.operation == SyncOperation.delete) {
+      throw const FormatException(
+        'Reading-list revisions are complete upsert snapshots, not deletable entities.',
+      );
     }
     if (event.operation == SyncOperation.delete) {
       if (event.payload.isNotEmpty) {
@@ -605,6 +760,7 @@ SyncEntityPayload _decodePayload(
     'read_session' => ReadSessionPayload.fromJson(payload),
     'reading_list' => ReadingListPayload.fromJson(payload),
     'reading_list_item' => ReadingListItemPayload.fromJson(payload),
+    'reading_list_revision' => ReadingListRevisionPayload.fromJson(payload),
     'comic_bookmark' => ComicBookmarkPayload.fromJson(payload),
     _ => throw FormatException('Unsupported sync entity: $entityType'),
   };

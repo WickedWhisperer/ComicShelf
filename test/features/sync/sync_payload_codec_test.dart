@@ -78,6 +78,23 @@ void main() {
       sequenceIndex: 0,
       notes: null,
     ),
+    const ReadingListRevisionPayload(
+      revision: 3,
+      items: [
+        ReadingListRevisionItemPayload(
+          id: 'entry-1',
+          issueId: 'issue-1',
+          seriesId: 'series-1',
+          seriesTitleSnapshot: 'Example Series',
+          displayNumberSnapshot: '1',
+          issueTitleSnapshot: null,
+          role: 'main',
+          isOptional: false,
+          sequenceIndex: 0,
+          notes: null,
+        ),
+      ],
+    ),
     ComicBookmarkPayload(
       contentSha256: List.filled(64, 'a').join(),
       pageIndex: 12,
@@ -114,6 +131,88 @@ void main() {
       expect(decoded.entityType, payload.entityType);
       expect(decoded.toJson(), payload.toJson());
     }
+  });
+
+  test('rejects malformed reading-list revision snapshots', () {
+    final valid = (payloads.whereType<ReadingListRevisionPayload>().single)
+        .toJson();
+    final duplicateIds = {
+      'revision': 4,
+      'items': [
+        {...(valid['items'] as List).first as Map, 'id': 'same'},
+        {
+          ...(valid['items'] as List).first as Map,
+          'id': 'same',
+          'sequenceIndex': 1,
+        },
+      ],
+    };
+    final nonContiguous = {
+      'revision': 4,
+      'items': [
+        {...(valid['items'] as List).first as Map, 'sequenceIndex': 2},
+      ],
+    };
+    final tooMany = {
+      'revision': 4,
+      'items': List.filled(501, (valid['items'] as List).first),
+    };
+
+    expect(
+      () =>
+          registry.decodeEvent(eventFor('reading_list_revision', duplicateIds)),
+      throwsFormatException,
+    );
+    expect(
+      () => registry.decodeEvent(
+        eventFor('reading_list_revision', nonContiguous),
+      ),
+      throwsFormatException,
+    );
+    expect(
+      () => registry.decodeEvent(eventFor('reading_list_revision', tooMany)),
+      throwsFormatException,
+    );
+  });
+
+  test('bounds encoded reading-list revision payload size', () {
+    final item = {
+      'id': 'entry',
+      'issueId': null,
+      'seriesId': null,
+      'seriesTitleSnapshot': 'Series',
+      'displayNumberSnapshot': '1',
+      'issueTitleSnapshot': null,
+      'role': 'main',
+      'isOptional': false,
+      'sequenceIndex': 0,
+      'notes': List.filled(10000, 'x').join(),
+    };
+    final oversized = {
+      'revision': 1,
+      'items': List.generate(
+        30,
+        (index) => {...item, 'id': 'entry-$index', 'sequenceIndex': index},
+      ),
+    };
+
+    expect(
+      () => registry.decodeEvent(eventFor('reading_list_revision', oversized)),
+      throwsFormatException,
+    );
+  });
+
+  test('reading-list revision snapshots cannot be deleted', () {
+    expect(
+      () => registry.decodeEvent(
+        eventFor(
+          'reading_list_revision',
+          const {},
+          operation: SyncOperation.delete,
+        ),
+      ),
+      throwsFormatException,
+    );
   });
 
   test('delete events have an empty payload and retain their entity type', () {
