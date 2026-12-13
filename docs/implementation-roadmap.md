@@ -360,7 +360,7 @@ The UI keeps Mihon/Komikku's separation between local library, browse/search and
 - Supabase migration and RLS tests have passed in the local Supabase CI workflow. Flutter CI passed on the initial sync foundation; the latest auth/UI commits are awaiting their CI run.
   
 **Remaining implementation sequence:**
-1.5 `feat(sync): persist concurrent text conflict copies` — storage foundation added; event payload base-value semantics and applier integration remain outstanding.
+- Conflict-copy storage foundation (schema v14) is implemented in PR #13; payload base-value semantics and applier integration remain outstanding.
 1. `feat(sync): add account-link preview and initial merge choice`
 2. `feat(sync): complete dependency-aware transactional appliers for typed sync entities, including list-revision conflict handling`
 3. `feat(sync): implement authenticated bounded upload/pull and atomic cursors`
