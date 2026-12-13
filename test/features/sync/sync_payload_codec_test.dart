@@ -133,6 +133,70 @@ void main() {
     }
   });
 
+  test('version 2 state payloads preserve allowlisted field base values', () {
+    const seriesState = UserSeriesStatePayload(
+      readingStatus: 'reading',
+      startedAt: null,
+      completedAt: null,
+      rating: null,
+      notes: 'Remote note',
+      updatedAt: 1797000000004,
+      baseValues: {'notes': 'Original note'},
+    );
+    const issueState = UserIssueStatePayload(
+      readStatus: 'unread',
+      currentPage: 0,
+      progress: 0,
+      readAt: null,
+      rating: null,
+      notes: null,
+      ownershipStatus: 'notOwned',
+      ownedFormat: null,
+      condition: null,
+      grade: null,
+      purchasePriceMinor: null,
+      purchaseCurrency: null,
+      purchaseStore: null,
+      purchaseDate: null,
+      updatedAt: 1797000000005,
+      readStateIsManual: false,
+      baseValues: {
+        'notes': 'Old note',
+        'condition': null,
+        'grade': '8.0',
+        'purchaseStore': 'Old store',
+      },
+    );
+
+    for (final payload in [seriesState, issueState]) {
+      final encoded = registry.encode(payload, schemaVersion: 2);
+      final decoded = registry.decodeEvent(
+        eventFor(payload.entityType, encoded, schemaVersion: 2),
+      );
+      expect(decoded.toJson()['baseValues'], payload.baseValues);
+    }
+  });
+
+  test('version 2 requires base values and rejects unknown text fields', () {
+    final issueState = payloads[4] as UserIssueStatePayload;
+    final withoutBaseValues = issueState.toJson()..remove('baseValues');
+    final invalidBaseValues = issueState.toJson()
+      ..['baseValues'] = {'sourceToken': 'must not sync'};
+
+    expect(
+      () => registry.decodeEvent(
+        eventFor('user_issue_state', withoutBaseValues, schemaVersion: 2),
+      ),
+      throwsFormatException,
+    );
+    expect(
+      () => registry.decodeEvent(
+        eventFor('user_issue_state', invalidBaseValues, schemaVersion: 2),
+      ),
+      throwsFormatException,
+    );
+  });
+
   test('rejects malformed reading-list revision snapshots', () {
     final valid = (payloads.whereType<ReadingListRevisionPayload>().single)
         .toJson();
