@@ -205,7 +205,9 @@ class ComicVaultBackupValidator {
         throw FormatException('$path is not valid UTF-8 JSON.');
       }
       if (!_hasValidDatasetShape(path, decoded)) {
-        throw FormatException('$path does not match the version-1 dataset shape.');
+        throw FormatException(
+          '$path does not match the version-1 dataset shape.',
+        );
       }
 
       final recordCount = _countRecords(decoded);
@@ -241,7 +243,6 @@ class ComicVaultBackupValidator {
     throw FormatException('Could not read backup entry $path.');
   }
 
-
   bool _hasValidDatasetShape(String path, Object? value) {
     const groupedShapes = <String, Set<String>>{
       'data/user_library.json': {
@@ -263,7 +264,8 @@ class ComicVaultBackupValidator {
 
     final expectedKeys = groupedShapes[path];
     if (expectedKeys == null) {
-      return value is List && value.every((row) => row is Map<String, dynamic>);
+      return value is List &&
+          value.every((row) => row is Map<String, dynamic>);
     }
     if (value is! Map<String, dynamic> ||
         value.keys.toSet().difference(expectedKeys).isNotEmpty ||
@@ -271,7 +273,8 @@ class ComicVaultBackupValidator {
       return false;
     }
     return value.values.every(
-      (rows) => rows is List && rows.every((row) => row is Map<String, dynamic>),
+      (rows) =>
+          rows is List && rows.every((row) => row is Map<String, dynamic>),
     );
   }
 
