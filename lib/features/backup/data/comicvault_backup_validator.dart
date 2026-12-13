@@ -236,11 +236,7 @@ class ComicVaultBackupValidator {
     throw const FormatException('The backup manifest is not valid JSON.');
   }
 
-  List<int> _fileBytes(ArchiveFile file, String path) {
-    final content = file.content;
-    if (content is List<int>) return content;
-    throw FormatException('Could not read backup entry $path.');
-  }
+  List<int> _fileBytes(ArchiveFile file, String path) => file.content;
 
   bool _hasValidDatasetShape(String path, Object? value) {
     const groupedShapes = <String, Set<String>>{
