@@ -99,9 +99,7 @@ void main() {
     );
 
     await expectLater(
-      ComicVaultRestorePreviewBuilder(database: database).build(
-        invalidValidation,
-      ),
+      ComicVaultRestorePreviewBuilder(database: database).build(invalidValidation),
       throwsA(isA<FormatException>()),
     );
   });
