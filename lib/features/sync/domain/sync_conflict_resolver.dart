@@ -47,12 +47,17 @@ class FieldValueMutation<T> {
 }
 
 class FieldMergeResult<T> {
-  const FieldMergeResult({required this.value, this.conflictCopy});
+  const FieldMergeResult({
+    required this.value,
+    this.conflictCopy,
+    this.conflictDetected = false,
+  });
 
   final T value;
   final T? conflictCopy;
+  final bool conflictDetected;
 
-  bool get hasConflict => conflictCopy != null;
+  bool get hasConflict => conflictDetected;
 }
 
 class SyncConflictResolver {
@@ -128,6 +133,7 @@ class SyncConflictResolver {
     return FieldMergeResult(
       value: winner.value,
       conflictCopy: concurrent ? loser.value : null,
+      conflictDetected: concurrent,
     );
   }
 
