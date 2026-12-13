@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
-    'upgrades schema v10 to v12 without replacing existing records',
+    'upgrades schema v10 to v13 without replacing existing records',
     () async {
       final directory = await Directory.systemTemp.createTemp(
         'comic-shelf-sync-v10-',
@@ -25,6 +25,7 @@ void main() {
             db.execute(
               'CREATE TABLE user_issue_state (issue_id TEXT PRIMARY KEY NOT NULL)',
             );
+            db.execute('''CREATE TABLE reading_list (id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, list_type TEXT NOT NULL DEFAULT 'custom', story_arc_id TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)''');
             db.execute('PRAGMA user_version = 10');
           },
         ),
@@ -34,7 +35,7 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.data['user_version'], 12);
+        expect(version.data['user_version'], 13);
 
         final tables = await database
             .customSelect(
@@ -47,6 +48,14 @@ void main() {
         final manualStateColumn = await database
             .customSelect('PRAGMA table_info(user_issue_state)')
             .get();
+        final readingListColumns = await database
+            .customSelect('PRAGMA table_info(reading_list)')
+            .get();
+        expect(
+          readingListColumns.any((row) => row.data['name'] == 'revision'),
+          isTrue,
+        );
+
         expect(
           manualStateColumn.any(
             (row) => row.data['name'] == 'read_state_is_manual',
