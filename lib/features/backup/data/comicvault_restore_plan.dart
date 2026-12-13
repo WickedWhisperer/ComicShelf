@@ -1073,7 +1073,6 @@ class ComicVaultRestorePlanner {
     List<ComicVaultRestoreConflict> conflicts,
   ) async {
     final backupCategories = _asRows(library['categories']);
-    final backupCategoryIds = {for (final row in backupCategories) row['id']};
     final backupCategoryNames = {
       for (final row in backupCategories)
         (row['name'] as String).toLowerCase(): row['id'],
@@ -1101,9 +1100,7 @@ class ComicVaultRestorePlanner {
         final id = row.data['id'] as String;
         final name = (row.data['name'] as String).toLowerCase();
         final backupId = backupCategoryNames[name];
-        if (backupId != null &&
-            backupId != id &&
-            !backupCategoryIds.contains(id)) {
+        if (backupId != null && backupId != id) {
           conflicts.add(
             ComicVaultRestoreConflict(
               dataset: 'library categories',

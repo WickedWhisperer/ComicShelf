@@ -153,6 +153,49 @@ void main() {
     );
   });
 
+  test(
+    'blocks replace when a backup category collides with a retained local category name',
+    () async {
+      final source = ComicShelfDatabase(NativeDatabase.memory());
+      addTearDown(source.close);
+      await source.customStatement(
+        "INSERT INTO library_categories (id, name, position, created_at) "
+        "VALUES ('shared-category', 'Backup renamed', 0, 1)",
+      );
+      await source.customStatement(
+        "INSERT INTO library_categories (id, name, position, created_at) "
+        "VALUES ('other-category', 'Local category', 1, 1)",
+      );
+      await target.customStatement(
+        'INSERT INTO local_comics '
+        '(id, source_uri, file_name, file_size, imported_at, page_count, cover_path, sha256) '
+        "VALUES ('unmatched-file', 'content://local', 'local.cbz', 100, 1, 1, '/local.jpg', 'local-only-hash')",
+      );
+      await target.customStatement(
+        "INSERT INTO library_categories (id, name, position, created_at) "
+        "VALUES ('shared-category', 'Local category', 2, 2)",
+      );
+      await target.customStatement(
+        "INSERT INTO comic_category_assignments (comic_id, category_id) "
+        "VALUES ('unmatched-file', 'shared-category')",
+      );
+
+      final preview = await previewFrom(source);
+      final plan = await ComicVaultRestorePlanner(database: target)
+          .build(preview, mode: ComicVaultRestoreMode.replace);
+
+      expect(plan.canApply, isFalse);
+      expect(
+        plan.conflicts.any(
+          (conflict) =>
+              conflict.dataset == 'library categories' &&
+              conflict.reason.contains('collide with a category retained'),
+        ),
+        isTrue,
+      );
+    },
+  );
+
   test('reports replace deletions and preserved local files', () async {
     final source = ComicShelfDatabase(NativeDatabase.memory());
     addTearDown(source.close);
