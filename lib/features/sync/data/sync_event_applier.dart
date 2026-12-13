@@ -56,7 +56,10 @@ extension SyncEventApplier on ComicShelfDatabase {
           event,
           payload,
         );
-        await _recordAppliedEvent(event);
+        await _recordAppliedEvent(
+          event,
+          updateClock: result.reason != 'stale_list_revision_ignored',
+        );
         return result;
       }
       if (await _shouldIgnoreStaleEvent(event, payload.toJson())) {
@@ -158,7 +161,10 @@ extension SyncEventApplier on ComicShelfDatabase {
     return const SyncApplyResult(SyncApplyStatus.applied);
   }
 
-  Future<void> _recordAppliedEvent(SyncEvent event) async {
+  Future<void> _recordAppliedEvent(
+    SyncEvent event, {
+    bool updateClock = true,
+  }) async {
     await customInsert(
       'INSERT INTO sync_applied_event (event_id, entity_type, entity_id, applied_at) VALUES (?, ?, ?, ?)',
       variables: [
@@ -168,6 +174,7 @@ extension SyncEventApplier on ComicShelfDatabase {
         Variable.withInt(DateTime.now().toUtc().millisecondsSinceEpoch),
       ],
     );
+    if (!updateClock) return;
     await customInsert(
       '''
       INSERT INTO sync_entity_clock (
