@@ -179,30 +179,30 @@ void main() {
   test(
     'push rejects batches outside the server limit before networking',
     () async {
-    final fake = FakeTransport([authResponse()]);
-    final config = SupabaseAuthConfig(
-      baseUrl: Uri.parse('https://example.supabase.co'),
-      publishableKey: 'public-key',
-    );
-    final auth = SupabaseAuthClient(
-      config: config,
-      tokenStore: MemoryTokenStore(),
-      transport: fake,
-    );
-    await auth.signIn(email: 'reader@example.test', password: 'password');
-    final client = SupabaseSyncTransportClient(
-      config: config,
-      authClient: auth,
-      transport: fake,
-    );
+      final fake = FakeTransport([authResponse()]);
+      final config = SupabaseAuthConfig(
+        baseUrl: Uri.parse('https://example.supabase.co'),
+        publishableKey: 'public-key',
+      );
+      final auth = SupabaseAuthClient(
+        config: config,
+        tokenStore: MemoryTokenStore(),
+        transport: fake,
+      );
+      await auth.signIn(email: 'reader@example.test', password: 'password');
+      final client = SupabaseSyncTransportClient(
+        config: config,
+        authClient: auth,
+        transport: fake,
+      );
 
-    await expectLater(
-      client.pushEvents(
-        deviceId: deviceId,
-        events: List.filled(51, sampleEvent()),
-      ),
-      throwsArgumentError,
-    );
+      await expectLater(
+        client.pushEvents(
+          deviceId: deviceId,
+          events: List.filled(51, sampleEvent()),
+        ),
+        throwsArgumentError,
+      );
       expect(fake.requests, hasLength(1));
     },
   );
