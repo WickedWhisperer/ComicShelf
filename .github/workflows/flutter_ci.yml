@@ -26,9 +26,6 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
-      - name: Show formatted restore source
-        run: dart format --output=show lib/features/backup/data/comicvault_backup_validator.dart test/features/backup/comicvault_backup_validator_test.dart
-
       - name: Format Dart sources
         run: dart format --output=none --set-exit-if-changed .
 
