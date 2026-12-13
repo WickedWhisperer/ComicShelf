@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(6);
+select plan(7);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password,
@@ -113,8 +113,27 @@ select lives_ok(
   'owner A can append an event for their own device'
 );
 
+select lives_ok(
+  $
+    insert into public.sync_events (
+      user_id, device_id, event_id, entity_type, entity_id,
+      operation, payload, schema_version
+    ) values (
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      '11111111-1111-4111-8111-111111111111',
+      '77777777-7777-4777-8777-777777777777',
+      'reading_list_revision',
+      'event-order-1',
+      'upsert',
+      '{"revision":1,"items":[]}'::jsonb,
+      1
+    )
+  $,
+  'owner A can append a revisioned reading-list snapshot event'
+);
+
 select throws_ok(
-  $$
+  $
     insert into public.sync_events (
       user_id, device_id, event_id, entity_type, entity_id,
       operation, payload, schema_version
