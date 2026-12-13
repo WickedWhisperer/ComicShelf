@@ -105,54 +105,60 @@ void main() {
     expect(files.containsKey('data/comic_pages.json'), isFalse);
   });
 
-  test('persists last backup time, size, filename and scope after export', () async {
-    final storage = _FakeAndroidSafStorage();
-    final createdAt = DateTime.utc(2026, 12, 13, 10);
+  test(
+    'persists last backup time, size, filename and scope after export',
+    () async {
+      final storage = _FakeAndroidSafStorage();
+      final createdAt = DateTime.utc(2026, 12, 13, 10);
 
-    final result = await ComicVaultBackupExporter(
-      database: database,
-      storage: storage,
-      clock: () => createdAt,
-    ).exportToUserSelectedFile(appVersion: '1.0.0+1');
+      final result = await ComicVaultBackupExporter(
+        database: database,
+        storage: storage,
+        clock: () => createdAt,
+      ).exportToUserSelectedFile(appVersion: '1.0.0+1');
 
-    expect(result, isNotNull);
-    final exportResult = result!;
-    expect(exportResult.createdAt, createdAt);
-    expect(exportResult.sizeBytes, storage.savedBytes!.length);
-    expect(exportResult.fileName, storage.savedFileName);
-    expect(storage.savedFileName, endsWith('.comicvault'));
-    expect(
-      await database.getLibraryPreference('backup.lastExportAt'),
-      createdAt.toIso8601String(),
-    );
-    expect(
-      await database.getLibraryPreference('backup.lastExportSizeBytes'),
-      storage.savedBytes!.length.toString(),
-    );
-    expect(
-      await database.getLibraryPreference('backup.lastExportScope'),
-      BackupExportResult.defaultScope,
-    );
-    expect(
-      await database.getLibraryPreference('backup.lastExportFileName'),
-      storage.savedFileName,
-    );
-  });
+      expect(result, isNotNull);
+      final exportResult = result!;
+      expect(exportResult.createdAt, createdAt);
+      expect(exportResult.sizeBytes, storage.savedBytes!.length);
+      expect(exportResult.fileName, storage.savedFileName);
+      expect(storage.savedFileName, endsWith('.comicvault'));
+      expect(
+        await database.getLibraryPreference('backup.lastExportAt'),
+        createdAt.toIso8601String(),
+      );
+      expect(
+        await database.getLibraryPreference('backup.lastExportSizeBytes'),
+        storage.savedBytes!.length.toString(),
+      );
+      expect(
+        await database.getLibraryPreference('backup.lastExportScope'),
+        BackupExportResult.defaultScope,
+      );
+      expect(
+        await database.getLibraryPreference('backup.lastExportFileName'),
+        storage.savedFileName,
+      );
+    },
+  );
 
-  test('does not record a backup when the user cancels destination selection', () async {
-    final storage = _FakeAndroidSafStorage(shouldSave: false);
+  test(
+    'does not record a backup when the user cancels destination selection',
+    () async {
+      final storage = _FakeAndroidSafStorage(shouldSave: false);
 
-    final result = await ComicVaultBackupExporter(
-      database: database,
-      storage: storage,
-    ).exportToUserSelectedFile(appVersion: '1.0.0+1');
+      final result = await ComicVaultBackupExporter(
+        database: database,
+        storage: storage,
+      ).exportToUserSelectedFile(appVersion: '1.0.0+1');
 
-    expect(result, isNull);
-    expect(
-      await database.getLibraryPreference('backup.lastExportAt'),
-      isNull,
-    );
-  });
+      expect(result, isNull);
+      expect(
+        await database.getLibraryPreference('backup.lastExportAt'),
+        isNull,
+      );
+    },
+  );
 }
 
 class _FakeAndroidSafStorage extends AndroidSafStorage {
@@ -163,10 +169,7 @@ class _FakeAndroidSafStorage extends AndroidSafStorage {
   String? savedFileName;
 
   @override
-  Future<bool> saveBackup(
-    Uint8List bytes, {
-    required String fileName,
-  }) async {
+  Future<bool> saveBackup(Uint8List bytes, {required String fileName}) async {
     savedBytes = bytes;
     savedFileName = fileName;
     return shouldSave;

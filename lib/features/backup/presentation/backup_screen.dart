@@ -61,25 +61,22 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           _lastBackupSizeBytes = result.sizeBytes;
           _lastBackupScope = result.scope;
           _lastBackupFileName = result.fileName;
-          _statusError = result.statusSaved
-              ? null
-              : 'Backup was exported, but its status could not be saved locally.';
+          _statusError = result.statusSaved ? null : 'Backup was exported, but its status could not be saved locally.';
         });
       }
 
       final message = result == null
           ? 'Backup export cancelled.'
           : result.statusSaved
-              ? 'Backup saved · ${_formatSize(result.sizeBytes)}'
-              : 'Backup saved, but status details could not be saved.';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+          ? 'Backup saved · ${_formatSize(result.sizeBytes)}'
+          : 'Backup saved, but status details could not be saved.';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Backup export failed: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Backup export failed: $error')));
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -170,7 +167,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                     Text('File size: ${_formatSize(_lastBackupSizeBytes!)}'),
                   if (_lastBackupFileName != null)
                     Text('File: $_lastBackupFileName'),
-                  Text('Scope: ${_lastBackupScope ?? BackupExportResult.defaultScope}'),
+                  Text(
+                    'Scope: ${_lastBackupScope ?? BackupExportResult.defaultScope}',
+                  ),
                   if (_statusError != null) ...[
                     const SizedBox(height: 8),
                     Text(
