@@ -87,33 +87,34 @@ void main() {
   test(
     'resolves and dismisses copies without deleting their history',
     () async {
-    final result = await database.mergeAndStoreTextConflict(
-      entityType: 'user_issue_state',
-      entityId: 'issue-1',
-      fieldName: 'notes',
-      local: mutation(
-        value: 'Local',
-        at: DateTime.utc(2026, 12, 12, 1),
-        eventId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-        deviceId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-      ),
-      remote: mutation(
-        value: 'Remote',
-        at: DateTime.utc(2026, 12, 12, 2),
-        eventId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
-        deviceId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
-      ),
-    );
-    final copy = (await database.getUnresolvedSyncConflictCopies()).single;
-    await database.markSyncConflictCopyResolved(copy.id);
-    expect(await database.getUnresolvedSyncConflictCopies(), isEmpty);
-    final rows = await database.customSelect(
-      "SELECT status FROM sync_conflict_copy WHERE id = ?",
-      variables: [Variable.withString(copy.id)],
-    ).getSingle();
-    expect(rows.data['status'], 'resolved');
-    expect(result.hasConflict, isTrue);
-  });
+      final result = await database.mergeAndStoreTextConflict(
+        entityType: 'user_issue_state',
+        entityId: 'issue-1',
+        fieldName: 'notes',
+        local: mutation(
+          value: 'Local',
+          at: DateTime.utc(2026, 12, 12, 1),
+          eventId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          deviceId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        ),
+        remote: mutation(
+          value: 'Remote',
+          at: DateTime.utc(2026, 12, 12, 2),
+          eventId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+          deviceId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+        ),
+      );
+      final copy = (await database.getUnresolvedSyncConflictCopies()).single;
+      await database.markSyncConflictCopyResolved(copy.id);
+      expect(await database.getUnresolvedSyncConflictCopies(), isEmpty);
+      final rows = await database.customSelect(
+        "SELECT status FROM sync_conflict_copy WHERE id = ?",
+        variables: [Variable.withString(copy.id)],
+      ).getSingle();
+      expect(rows.data['status'], 'resolved');
+      expect(result.hasConflict, isTrue);
+    },
+  );
 
   test('rejects fields outside the allowlist', () async {
     expect(
