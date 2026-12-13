@@ -16,7 +16,7 @@ enum SyncAccountLinkChoice {
   String get description => switch (this) {
     SyncAccountLinkChoice.uploadLocalAndMerge => 'Preserve local records and merge them with the account when sync is enabled.',
     SyncAccountLinkChoice.downloadCloud =>
-      'Use the account library on this device when sync is enabled.',
+      'Download cloud data after safe restore and merge preview are available.',
     SyncAccountLinkChoice.keepSeparate =>
       'Do not link this local profile to the signed-in account.',
   };
@@ -40,6 +40,51 @@ class SyncAccountLinkPreview {
 
   int get localRecordCount =>
       localCounts.values.fold(0, (total, count) => total + count);
+}
+
+class SyncAccountLinkRequiredException implements Exception {
+  const SyncAccountLinkRequiredException();
+
+  @override
+  String toString() => 'Choose a first-sync option before syncing this account.';
+}
+
+class SyncAccountLinkSeparateException implements Exception {
+  const SyncAccountLinkSeparateException();
+
+  @override
+  String toString() => 'This local profile is configured to stay separate.';
+}
+
+class SyncAccountLinkModeUnavailableException implements Exception {
+  const SyncAccountLinkModeUnavailableException();
+
+  @override
+  String toString() =>
+      'Downloading the cloud library is unavailable until safe restore and merge preview are implemented.';
+}
+
+/// Enforces the first-link decision before any transport request is made.
+class SyncAccountLinkPolicy {
+  const SyncAccountLinkPolicy._();
+
+  static SyncAccountLinkChoice requireTransportPermission(
+    String? storedChoice,
+  ) {
+    final choice = SyncAccountLinkChoice.fromStorage(storedChoice);
+    if (choice == null) {
+      throw const SyncAccountLinkRequiredException();
+    }
+
+    switch (choice) {
+      case SyncAccountLinkChoice.uploadLocalAndMerge:
+        return choice;
+      case SyncAccountLinkChoice.downloadCloud:
+        throw const SyncAccountLinkModeUnavailableException();
+      case SyncAccountLinkChoice.keepSeparate:
+        throw const SyncAccountLinkSeparateException();
+    }
+  }
 }
 
 class SyncAccountLinkService {
