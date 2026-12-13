@@ -80,3 +80,15 @@ The first-link preview currently reports syncable local table counts and the aut
 7. **Device verification:** test refresh-token lifecycle, offline retries, account switching and two-device conflicts on physical Android devices or emulators.
 
 The initial email/password account screen is available only when `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are supplied at build time. Refresh tokens are stored through the Android Keystore-backed credential bridge. Authentication alone does not enable sync; no UI should claim cloud sync is active until account linking, authenticated transport and the first server cursor checkpoint have completed.
+
+
+## Bounded server transport primitives
+
+The follow-up migration `20261214000000_bounded_sync_transport.sql` adds two authenticated RPCs over the append-only event store:
+
+- `push_sync_events(device_id, events)` accepts one to 50 typed event envelopes for a device already registered to the authenticated user. Event IDs are idempotent per user; retries do not duplicate accepted events. The RPC validates envelope shape, operation, schema version and payload size before insert.
+- `pull_sync_events(device_id, after_revision, limit)` returns at most 100 events ordered by monotonically assigned server revision, plus `nextCursor`. The cursor is a response value, not a server-side acknowledgement.
+
+The client must apply a returned page and persist `nextCursor` in one local SQLite transaction. It must not advance its durable cursor before every event in the page has either been applied or safely recorded as stale/duplicate. If application fails, retry from the prior cursor. Push acknowledgement remains based on event IDs returned/confirmed by the upload response; it must not acknowledge an entire batch merely because the request was sent.
+
+These RPCs do not enable sync by themselves. The Flutter transport client, bounded retry policy integration, local atomic page application/cursor persistence, and two-device recovery tests remain required. Never call them with a service-role key. Run `supabase db reset` and `supabase test db` against a disposable local stack; do not push migrations to a hosted project without owner review.
