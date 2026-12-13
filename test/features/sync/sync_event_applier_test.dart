@@ -323,6 +323,30 @@ void main() {
       },
     );
 
+    final middle = event(
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      type: 'reading_list_revision',
+      entityId: 'list-1',
+      createdAt: DateTime.utc(2026, 12, 12, 1, 30),
+      payload: const {
+        'revision': 1,
+        'items': [
+          {
+            'id': 'middle-entry',
+            'issueId': null,
+            'seriesId': null,
+            'seriesTitleSnapshot': 'Middle',
+            'displayNumberSnapshot': '1.5',
+            'issueTitleSnapshot': null,
+            'role': 'main',
+            'isOptional': false,
+            'sequenceIndex': 0,
+            'notes': null,
+          },
+        ],
+      },
+    );
+
     await database.customStatement(
       "INSERT INTO reading_list (id, title, list_type, created_at, updated_at) VALUES ('list-1', 'Event', 'event', 1, 1)",
     );
@@ -340,6 +364,7 @@ void main() {
       );
       await reverseDatabase.applyRemoteSyncEvent(later);
       await reverseDatabase.applyRemoteSyncEvent(earlier);
+      await reverseDatabase.applyRemoteSyncEvent(middle);
       final reverseOrder = await reverseDatabase.customSelect(
         'SELECT id FROM reading_list_item WHERE reading_list_id = ?',
         variables: [Variable.withString('list-1')],
