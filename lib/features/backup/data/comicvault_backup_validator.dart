@@ -172,8 +172,10 @@ class ComicVaultBackupValidator {
       'manifest.json',
       ...supportedDatasetPaths,
     };
-    if (files.keys.toSet().difference(expectedArchivePaths).isNotEmpty ||
-        files.keys.toSet() != expectedArchivePaths) {
+    final actualArchivePaths = files.keys.toSet();
+    if (actualArchivePaths.length != expectedArchivePaths.length ||
+        !actualArchivePaths.containsAll(expectedArchivePaths) ||
+        !expectedArchivePaths.containsAll(actualArchivePaths)) {
       throw const FormatException(
         'The backup archive is incomplete or contains unexpected entries.',
       );
