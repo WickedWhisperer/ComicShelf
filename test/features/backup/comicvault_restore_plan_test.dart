@@ -154,7 +154,7 @@ void main() {
         isTrue,
       );
     },
-  );;
+  );
 
   test(
     'blocks replace when a backup category collides with a retained local category name',
@@ -307,5 +307,5 @@ void main() {
         isEmpty,
       );
     },
-  );;
+  );
 }
