@@ -84,7 +84,9 @@ void main() {
     expect(await database.getUnresolvedSyncConflictCopies(), isEmpty);
   });
 
-  test('resolves and dismisses copies without deleting their history', () async {
+  test(
+    'resolves and dismisses copies without deleting their history',
+    () async {
     final result = await database.mergeAndStoreTextConflict(
       entityType: 'user_issue_state',
       entityId: 'issue-1',
