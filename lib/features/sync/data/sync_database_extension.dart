@@ -54,8 +54,12 @@ extension SyncDatabaseExtension on ComicShelfDatabase {
     if (allowedFields.isEmpty) return;
 
     final rawBaseValues = event.payload['baseValues'];
-    if (rawBaseValues is! Map) {
-      throw const FormatException('Version 2 text state event requires baseValues.');
+    if (rawBaseValues is! Map ||
+        rawBaseValues.length != allowedFields.length ||
+        !allowedFields.every(rawBaseValues.containsKey)) {
+      throw const FormatException(
+        'Version 2 text state event requires complete baseValues.',
+      );
     }
 
     for (final entry in rawBaseValues.entries) {
