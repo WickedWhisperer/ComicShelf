@@ -323,6 +323,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                             value: preview.newRecords,
                           ),
                         ),
+                        Expanded(
+                          child: _PreviewTotal(
+                            label: 'Ambiguous',
+                            value: preview.ambiguousRecords,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -342,6 +348,17 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                         ),
                         trailing: Text('${dataset.backupRecords}'),
                       ),
+                    if (preview.hasAmbiguousFileMatches) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Some backup file records match multiple local files '
+                        'with the same SHA-256. Restore is blocked for these '
+                        'records until the ambiguity is resolved.',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     const Text(
                       'This is a read-only preview. No records have been '

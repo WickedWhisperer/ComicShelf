@@ -9,12 +9,14 @@ class ComicVaultDatasetPreview {
     required this.backupRecords,
     required this.existingRecords,
     required this.newRecords,
+    required this.ambiguousRecords,
   });
 
   final String path;
   final int backupRecords;
   final int existingRecords;
   final int newRecords;
+  final int ambiguousRecords;
 }
 
 class ComicVaultRestorePreview {
@@ -34,6 +36,11 @@ class ComicVaultRestorePreview {
 
   int get newRecords =>
       datasets.fold(0, (total, item) => total + item.newRecords);
+
+  int get ambiguousRecords =>
+      datasets.fold(0, (total, item) => total + item.ambiguousRecords);
+
+  bool get hasAmbiguousFileMatches => ambiguousRecords > 0;
 }
 
 class ComicVaultRestorePreviewBuilder {
@@ -189,8 +196,19 @@ class ComicVaultRestorePreviewBuilder {
           for (final column in identity.sqlColumns) row.data[column],
         ]),
     };
+    final ambiguousHashes = <String>{};
+    if (identity.backupFields.contains('contentSha256')) {
+      final duplicateHashes = await database.customSelect(
+        'SELECT sha256 FROM local_comics WHERE sha256 IS NOT NULL '
+        'AND sha256 <> \'\' GROUP BY sha256 HAVING COUNT(*) > 1',
+      ).get();
+      ambiguousHashes.addAll(
+        duplicateHashes.map((row) => row.data['sha256'] as String),
+      );
+    }
     final backupKeys = <String>{};
     var existingCount = 0;
+    var ambiguousCount = 0;
     for (final raw in backupRows) {
       final row = raw as Map<String, dynamic>;
       final keyValues = [for (final field in identity.backupFields) row[field]];
@@ -203,7 +221,10 @@ class ComicVaultRestorePreviewBuilder {
           'The backup contains duplicate record identities in $path.',
         );
       }
-      if (existingKeys.contains(key)) {
+      if (identity.backupFields.contains('contentSha256') &&
+          ambiguousHashes.contains(row['contentSha256'])) {
+        ambiguousCount++;
+      } else if (existingKeys.contains(key)) {
         existingCount++;
       }
     }
@@ -211,7 +232,8 @@ class ComicVaultRestorePreviewBuilder {
       path: path,
       backupRecords: backupRows.length,
       existingRecords: existingCount,
-      newRecords: backupRows.length - existingCount,
+      newRecords: backupRows.length - existingCount - ambiguousCount,
+      ambiguousRecords: ambiguousCount,
     );
   }
 
