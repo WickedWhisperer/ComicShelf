@@ -549,8 +549,18 @@ class _RestorePlanSummary extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            '${plan.insertCount} records to add · ${plan.updateCount} local file records to update',
+            '${plan.insertCount} records to add · '
+            '${plan.updateCount} local file records to update',
           ),
+          if (isReplace && plan.deleteCount > 0)
+            Text(
+              '${plan.deleteCount} existing records will be replaced or removed.',
+            ),
+          if (isReplace && plan.preservedLocalFileCount > 0)
+            Text(
+              '${plan.preservedLocalFileCount} local comic files and their '
+              'file-specific state will be preserved.',
+            ),
           if (plan.unmatchedFileRecords > 0)
             Text(
               '${plan.unmatchedFileRecords} file-specific records will be skipped because their files are not on this device.',
