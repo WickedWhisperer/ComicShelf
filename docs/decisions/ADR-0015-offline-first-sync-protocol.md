@@ -24,6 +24,7 @@ A naive direct-to-cloud write path would make user actions dependent on network 
 9. Define explicit versioned payload codecs per supported personal-data entity. Reject unknown fields and entities; bookmarks use content fingerprints, never local file identity or paths. Remote application must be transactional, idempotent and dependency-aware before transport is enabled.
 10. Persist remote event receipts and per-entity conflict clocks locally. Apply an entity mutation and its receipt in one SQLite transaction, and never enqueue a second local outbox event for a remote mutation.
 11. Persist whether issue read state came from an explicit user action. A manual read/unread action outranks automatic page progress. Do not apply per-item reading-list upserts or deletes independently. A complete `reading_list_revision` snapshot is the reorder conflict unit; apply only strictly newer revisions atomically, and defer missing dependencies without recording a receipt.
+12. Store losing concurrent text edits in a local conflict-copy table, separate from canonical values and the sync outbox. Keep the copy until the user resolves or dismisses it; never sync local conflict copies as a second canonical record.
 
 ## Consequences
 

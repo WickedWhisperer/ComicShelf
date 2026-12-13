@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
-    'upgrades schema v10 to v13 without replacing existing records',
+    'upgrades schema v10 to v14 without replacing existing records',
     () async {
       final directory = await Directory.systemTemp.createTemp(
         'comic-shelf-sync-v10-',
@@ -37,7 +37,13 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.data['user_version'], 13);
+        expect(version.data['user_version'], 14);
+        final conflictTable = await database
+            .customSelect(
+              "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sync_conflict_copy'",
+            )
+            .getSingleOrNull();
+        expect(conflictTable, isNotNull);
 
         final tables = await database
             .customSelect(

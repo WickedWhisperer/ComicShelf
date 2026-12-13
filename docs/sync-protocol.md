@@ -20,6 +20,7 @@ The local schema stores:
 - `sync_checkpoint`: last committed pull cursor for a user/device pair.
 - `sync_applied_event`: durable receipt for each successfully applied remote event, committed atomically with its entity mutation.
 - `sync_entity_clock`: per-entity timestamp/device/event ordering metadata used to ignore stale events deterministically.
+- `sync_conflict_copy`: local-only, reviewable copies of losing concurrent text edits; conflict copies never enter the sync outbox.
 - `user_issue_state.read_state_is_manual`: records whether read/unread state came from an explicit user action; the local Mark Read/Unread operation sets it.
 
 The worker should upload at most 50 events per batch, accept server acknowledgements by event ID, then pull pages after the saved cursor. Apply a pull page and its new cursor in one local transaction. A failed page must not advance the cursor. Duplicate events are ignored by the server's `(user_id, event_id)` uniqueness constraint.
