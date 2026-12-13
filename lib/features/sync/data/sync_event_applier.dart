@@ -175,7 +175,9 @@ extension SyncEventApplier on ComicShelfDatabase {
   ) async {
     final rawBaseValues = payload['baseValues'];
     if (rawBaseValues is! Map) {
-      throw const FormatException('Version 2 text state event requires baseValues.');
+      throw const FormatException(
+        'Version 2 text state event requires baseValues.',
+      );
     }
 
     for (final entry in rawBaseValues.entries) {
@@ -293,7 +295,10 @@ extension SyncEventApplier on ComicShelfDatabase {
     );
   }
 
-  Future<void> _deleteTextFieldClocks(String entityType, String entityId) async {
+  Future<void> _deleteTextFieldClocks(
+    String entityType,
+    String entityId,
+  ) async {
     await customStatement(
       'DELETE FROM sync_field_clock WHERE entity_type = ? AND entity_id = ?',
       [entityType, entityId],
