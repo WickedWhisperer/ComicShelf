@@ -25,6 +25,7 @@ class ComicVaultRestoreApplier {
   ComicVaultRestoreApplier({
     required this.database,
     this.beforeOperation,
+  });
 
   final ComicShelfDatabase database;
   final Future<void> Function(int operationIndex)? beforeOperation;
