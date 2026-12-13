@@ -4,7 +4,6 @@ import 'package:comic_shelf/features/library/data/comic_shelf_database.dart';
 import 'package:comic_shelf/features/sync/data/supabase_auth_client.dart';
 import 'package:comic_shelf/features/sync/data/supabase_sync_transport_client.dart';
 import 'package:comic_shelf/features/sync/data/sync_database_extension.dart';
-import 'package:comic_shelf/features/sync/data/sync_event_applier.dart';
 import 'package:comic_shelf/features/sync/data/sync_transport_coordinator.dart';
 import 'package:comic_shelf/features/sync/domain/sync_event.dart';
 import 'package:drift/drift.dart' hide isNull;
@@ -173,9 +172,31 @@ Future<void> _chooseUploadAndMerge(ComicShelfDatabase database) {
 Future<void> _recordLocalCategoryEdit(
   ComicShelfDatabase database,
   SyncEvent event,
-) async {
-  await database.applyRemoteSyncEvent(event);
-  await database.enqueueSyncEvent(event);
+) {
+  return database.commitWithSyncEvent<void>(
+    event: event,
+    mutation: () async {
+      await database.customStatement(
+        '''
+        INSERT INTO library_categories (
+          id, name, position, is_hidden, created_at
+        ) VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          name = excluded.name,
+          position = excluded.position,
+          is_hidden = excluded.is_hidden,
+          created_at = excluded.created_at
+        ''',
+        [
+          event.entityId,
+          event.payload['name'],
+          event.payload['position'],
+          event.payload['isHidden'] == true ? 1 : 0,
+          event.payload['createdAt'],
+        ],
+      );
+    },
+  );
 }
 
 Future<String> _categoryName(ComicShelfDatabase database) async {
