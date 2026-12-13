@@ -462,11 +462,7 @@ class ComicVaultRestorePlanner {
             conflicts,
           ),
         );
-        await _validateUnmatchedLocalFileLinks(
-          matchedLocalFileIds,
-          staged,
-          conflicts,
-        );
+        await _validateUnmatchedLocalFileLinks(matchedLocalFileIds, conflicts);
       }
 
       // The preview already reports unmatched/ambiguous file records. Include
@@ -923,7 +919,8 @@ class ComicVaultRestorePlanner {
       final targetId = row.data['target_id'] as String;
       final table = targetTables[targetType];
       if (table == null || !_replaceManagedTables.contains(table)) continue;
-      final targetIsInBackup = staged[table]?.any(
+      final targetIsInBackup =
+          staged[table]?.any(
             (operation) => operation.values['id'] == targetId,
           ) ??
           false;
@@ -939,8 +936,7 @@ class ComicVaultRestorePlanner {
         ComicVaultRestoreConflict(
           dataset: 'local file links',
           record: '$localComicId · $targetType · $targetId',
-          reason:
-              'Replace would delete a catalogue record linked from an unmatched local comic. Use merge or resolve this local link before replacing.',
+          reason: 'Replace would delete a catalogue record linked from an unmatched local comic. Use merge or resolve this local link before replacing.',
         ),
       );
     }
