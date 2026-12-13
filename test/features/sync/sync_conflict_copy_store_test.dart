@@ -34,59 +34,59 @@ void main() {
   test(
     'stores losing concurrent note and lists it for review',
     () async {
-    final result = await database.mergeAndStoreTextConflict(
-      entityType: 'user_series_state',
-      entityId: 'series-1',
-      fieldName: 'notes',
-      local: mutation(
-        value: 'Local edit',
-        at: DateTime.utc(2026, 12, 12, 1),
-        eventId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-        deviceId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-      ),
-      remote: mutation(
-        value: 'Remote edit',
-        at: DateTime.utc(2026, 12, 12, 2),
-        eventId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
-        deviceId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
-      ),
-    );
+      final result = await database.mergeAndStoreTextConflict(
+        entityType: 'user_series_state',
+        entityId: 'series-1',
+        fieldName: 'notes',
+        local: mutation(
+          value: 'Local edit',
+          at: DateTime.utc(2026, 12, 12, 1),
+          eventId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          deviceId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        ),
+        remote: mutation(
+          value: 'Remote edit',
+          at: DateTime.utc(2026, 12, 12, 2),
+          eventId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+          deviceId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+        ),
+      );
 
-    expect(result.value, 'Remote edit');
-    expect(result.conflictCopy, 'Local edit');
-    final copies = await database.getUnresolvedSyncConflictCopies();
-    expect(copies, hasLength(1));
-    expect(copies.single.entityType, 'user_series_state');
-    expect(copies.single.fieldName, 'notes');
-    expect(copies.single.losingValue, 'Local edit');
-    expect(copies.single.winningValue, 'Remote edit');
-    expect(copies.single.status, 'unresolved');
+      expect(result.value, 'Remote edit');
+      expect(result.conflictCopy, 'Local edit');
+      final copies = await database.getUnresolvedSyncConflictCopies();
+      expect(copies, hasLength(1));
+      expect(copies.single.entityType, 'user_series_state');
+      expect(copies.single.fieldName, 'notes');
+      expect(copies.single.losingValue, 'Local edit');
+      expect(copies.single.winningValue, 'Remote edit');
+      expect(copies.single.status, 'unresolved');
     },
   );
 
   test(
     'does not create a copy for edits based on different values',
     () async {
-    await database.mergeAndStoreTextConflict(
-      entityType: 'user_issue_state',
-      entityId: 'issue-1',
-      fieldName: 'notes',
-      local: FieldValueMutation(
-        baseValue: 'Base A',
-        value: 'Local',
-        occurredAt: DateTime.utc(2026, 12, 12, 1),
-        deviceId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-        eventId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-      ),
-      remote: FieldValueMutation(
-        baseValue: 'Base B',
-        value: 'Remote',
-        occurredAt: DateTime.utc(2026, 12, 12, 2),
-        deviceId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
-        eventId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
-      ),
-    );
-    expect(await database.getUnresolvedSyncConflictCopies(), isEmpty);
+      await database.mergeAndStoreTextConflict(
+        entityType: 'user_issue_state',
+        entityId: 'issue-1',
+        fieldName: 'notes',
+        local: FieldValueMutation(
+          baseValue: 'Base A',
+          value: 'Local',
+          occurredAt: DateTime.utc(2026, 12, 12, 1),
+          deviceId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+          eventId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        ),
+        remote: FieldValueMutation(
+          baseValue: 'Base B',
+          value: 'Remote',
+          occurredAt: DateTime.utc(2026, 12, 12, 2),
+          deviceId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+          eventId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        ),
+      );
+      expect(await database.getUnresolvedSyncConflictCopies(), isEmpty);
     },
   );
 
