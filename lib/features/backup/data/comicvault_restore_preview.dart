@@ -49,18 +49,18 @@ class ComicVaultRestorePreviewBuilder {
     'data/issues.json': _DatasetIdentity('issue', ['id']),
     'data/issue_variants.json': _DatasetIdentity('issue_variant', ['id']),
     'data/editions.json': _DatasetIdentity('edition', ['id']),
-    'data/edition_issues.json': _DatasetIdentity(
-      'edition_issue',
-      ['edition_id', 'issue_id'],
-    ),
-    'data/issue_credits.json': _DatasetIdentity(
-      'issue_credit',
-      ['issue_id', 'creator_id', 'role'],
-    ),
-    'data/external_identifiers.json': _DatasetIdentity(
-      'external_identifier',
-      ['id'],
-    ),
+    'data/edition_issues.json': _DatasetIdentity('edition_issue', [
+      'edition_id',
+      'issue_id',
+    ]),
+    'data/issue_credits.json': _DatasetIdentity('issue_credit', [
+      'issue_id',
+      'creator_id',
+      'role',
+    ]),
+    'data/external_identifiers.json': _DatasetIdentity('external_identifier', [
+      'id',
+    ]),
     'data/story_arcs.json': _DatasetIdentity('story_arc', ['id']),
     'data/story_arc_issues.json': _DatasetIdentity('story_arc_issue', ['id']),
     'data/read_sessions.json': _DatasetIdentity('read_session', ['id']),
@@ -68,7 +68,8 @@ class ComicVaultRestorePreviewBuilder {
       'comic_reader_bookmarks',
       ['contentSha256', 'pageIndex'],
       sqlColumns: ['local_comic_sha256', 'page_index'],
-      sql: 'SELECT c.sha256 AS local_comic_sha256, b.page_index FROM '
+      sql:
+          'SELECT c.sha256 AS local_comic_sha256, b.page_index FROM '
           'comic_reader_bookmarks b JOIN local_comics c ON c.id = b.comic_id',
     ),
     'data/source_repositories.json': _DatasetIdentity('comic_sources', ['id']),
@@ -88,7 +89,8 @@ class ComicVaultRestorePreviewBuilder {
         'comic_category_assignments',
         ['contentSha256', 'categoryId'],
         sqlColumns: ['local_comic_sha256', 'category_id'],
-        sql: 'SELECT c.sha256 AS local_comic_sha256, a.category_id '
+        sql:
+            'SELECT c.sha256 AS local_comic_sha256, a.category_id '
             'FROM comic_category_assignments a JOIN local_comics c '
             'ON c.id = a.comic_id',
       ),
@@ -96,7 +98,8 @@ class ComicVaultRestorePreviewBuilder {
         'local_file_link',
         ['contentSha256', 'targetType', 'targetId'],
         sqlColumns: ['local_comic_sha256', 'target_type', 'target_id'],
-        sql: 'SELECT c.sha256 AS local_comic_sha256, l.target_type, l.target_id '
+        sql:
+            'SELECT c.sha256 AS local_comic_sha256, l.target_type, l.target_id '
             'FROM local_file_link l JOIN local_comics c '
             'ON c.id = l.local_comic_id',
       ),
@@ -108,7 +111,8 @@ class ComicVaultRestorePreviewBuilder {
         'comic_reader_progress',
         ['contentSha256'],
         sqlColumns: ['local_comic_sha256'],
-        sql: 'SELECT c.sha256 AS local_comic_sha256 FROM comic_reader_progress p '
+        sql:
+            'SELECT c.sha256 AS local_comic_sha256 FROM comic_reader_progress p '
             'JOIN local_comics c ON c.id = p.comic_id',
       ),
     },
@@ -122,14 +126,8 @@ class ComicVaultRestorePreviewBuilder {
         ['key'],
         sqlColumns: ['preference_key'],
       ),
-      'metadataProviders': _DatasetIdentity(
-        'metadata_provider_config',
-        ['id'],
-      ),
-      'savedSourceSearches': _DatasetIdentity(
-        'source_saved_searches',
-        ['id'],
-      ),
+      'metadataProviders': _DatasetIdentity('metadata_provider_config', ['id']),
+      'savedSourceSearches': _DatasetIdentity('source_saved_searches', ['id']),
     },
   };
 
@@ -181,7 +179,8 @@ class ComicVaultRestorePreviewBuilder {
     List<dynamic> backupRows,
     _DatasetIdentity identity,
   ) async {
-    final sql = identity.sql ??
+    final sql =
+        identity.sql ??
         'SELECT ${identity.sqlColumns.join(', ')} FROM ${identity.table}';
     final existingRows = await database.customSelect(sql).get();
     final existingKeys = <String>{
@@ -193,9 +192,7 @@ class ComicVaultRestorePreviewBuilder {
     var existingCount = 0;
     for (final raw in backupRows) {
       final row = raw as Map<String, dynamic>;
-      final keyValues = [
-        for (final field in identity.backupFields) row[field],
-      ];
+      final keyValues = [for (final field in identity.backupFields) row[field]];
       if (keyValues.any((value) => value == null)) {
         throw FormatException('A record in $path has no stable identity.');
       }
