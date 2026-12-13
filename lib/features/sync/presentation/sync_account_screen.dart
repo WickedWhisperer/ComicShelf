@@ -25,7 +25,7 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
   String? _error;
   String? _linkError;
   SyncAccountLinkPreview? _linkPreview;
-  SyncAccountLinkChoice _linkChoice = SyncAccountLinkChoice.uploadLocalAndMerge;
+  SyncAccountLinkChoice? _linkChoice;
   bool _isLoadingLinkPreview = false;
   bool _isSavingLinkChoice = false;
 
@@ -139,7 +139,7 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
       if (!mounted) return;
       setState(() {
         _linkPreview = preview;
-        _linkChoice = savedChoice ?? SyncAccountLinkChoice.uploadLocalAndMerge;
+        _linkChoice = savedChoice;
       });
     } catch (_) {
       if (!mounted) return;
@@ -154,7 +154,8 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
 
   Future<void> _saveAccountLinkChoice() async {
     final session = _session;
-    if (session == null) return;
+    final choice = _linkChoice;
+    if (session == null || choice == null) return;
     setState(() {
       _isSavingLinkChoice = true;
       _linkError = null;
@@ -165,7 +166,7 @@ class _SyncAccountScreenState extends State<SyncAccountScreen> {
       await SyncAccountLinkService(
         database: database,
         authClient: _client!,
-      ).saveChoice(userId: session.userId, choice: _linkChoice);
+      ).saveChoice(userId: session.userId, choice: choice);
       if (!mounted) return;
       setState(() {
         _message = 'First-sync preference saved on this device. No data has been uploaded or downloaded.';
@@ -433,7 +434,7 @@ class _AccountLinkPanel extends StatelessWidget {
   });
 
   final SyncAccountLinkPreview? preview;
-  final SyncAccountLinkChoice choice;
+  final SyncAccountLinkChoice? choice;
   final bool isLoading;
   final bool isSaving;
   final String? error;
@@ -512,8 +513,16 @@ class _AccountLinkPanel extends StatelessWidget {
                   ),
                 ),
               ),
+              if (choice == null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'Choose one option before saving. No option is selected by default.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
               FilledButton(
-                onPressed: isSaving ? null : onSave,
+                onPressed: isSaving || choice == null ? null : onSave,
                 child: isSaving
                     ? const SizedBox(
                         width: 18,
