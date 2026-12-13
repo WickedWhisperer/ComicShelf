@@ -6,7 +6,7 @@ import 'package:comic_shelf/features/sync/data/supabase_sync_transport_client.da
 import 'package:comic_shelf/features/sync/data/sync_database_extension.dart';
 import 'package:comic_shelf/features/sync/data/sync_transport_coordinator.dart';
 import 'package:comic_shelf/features/sync/domain/sync_event.dart';
-import 'package:drift/drift.dart' hide isNull;
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
