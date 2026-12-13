@@ -189,6 +189,7 @@ class ComicVaultRestorePreviewBuilder {
           for (final column in identity.sqlColumns) row.data[column],
         ]),
     };
+    final backupKeys = <String>{};
     var existingCount = 0;
     for (final raw in backupRows) {
       final row = raw as Map<String, dynamic>;
@@ -196,7 +197,13 @@ class ComicVaultRestorePreviewBuilder {
       if (keyValues.any((value) => value == null)) {
         throw FormatException('A record in $path has no stable identity.');
       }
-      if (existingKeys.contains(_encodeKey(keyValues))) {
+      final key = _encodeKey(keyValues);
+      if (!backupKeys.add(key)) {
+        throw FormatException(
+          'The backup contains duplicate record identities in $path.',
+        );
+      }
+      if (existingKeys.contains(key)) {
         existingCount++;
       }
     }
