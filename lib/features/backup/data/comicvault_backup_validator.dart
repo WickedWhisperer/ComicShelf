@@ -57,6 +57,8 @@ class ComicVaultBackupValidator {
     'data/external_identifiers.json',
     'data/story_arcs.json',
     'data/story_arc_issues.json',
+    'data/read_sessions.json',
+    'data/bookmarks.json',
     'data/user_library.json',
     'data/tracking.json',
     'data/lists.json',
