@@ -100,6 +100,12 @@ class DestinationScreen extends StatelessWidget {
                     icon: const Icon(Icons.cloud_sync_outlined),
                     label: const Text('Account & sync'),
                   ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => context.push('/backup'),
+                    icon: const Icon(Icons.backup_outlined),
+                    label: const Text('Backup & restore'),
+                  ),
                 ],
               ],
             ),
