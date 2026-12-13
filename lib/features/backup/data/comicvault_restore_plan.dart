@@ -464,6 +464,7 @@ class ComicVaultRestorePlanner {
         );
         await _validateUnmatchedLocalFileLinks(
           matchedLocalFileIds,
+          staged,
           conflicts,
         );
       }
@@ -900,6 +901,7 @@ class ComicVaultRestorePlanner {
 
   Future<void> _validateUnmatchedLocalFileLinks(
     Set<String> matchedLocalFileIds,
+    Map<String, List<ComicVaultRestoreOperation>> staged,
     List<ComicVaultRestoreConflict> conflicts,
   ) async {
     const targetTables = <String, String>{
@@ -921,6 +923,11 @@ class ComicVaultRestorePlanner {
       final targetId = row.data['target_id'] as String;
       final table = targetTables[targetType];
       if (table == null || !_replaceManagedTables.contains(table)) continue;
+      final targetIsInBackup = staged[table]?.any(
+            (operation) => operation.values['id'] == targetId,
+          ) ??
+          false;
+      if (targetIsInBackup) continue;
       final target = await database
           .customSelect(
             'SELECT 1 FROM $table WHERE id = ? LIMIT 1',
