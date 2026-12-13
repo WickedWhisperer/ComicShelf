@@ -53,6 +53,7 @@ begin
        or (e.value->>'operation' is distinct from 'upsert'
         and e.value->>'operation' is distinct from 'delete')
        or jsonb_typeof(e.value->'payload') is distinct from 'object'
+       or (e.value->>'operation' = 'delete' and e.value->'payload' <> '{}'::jsonb)
        or coalesce((e.value->>'schemaVersion')::integer, 0) < 1
        or pg_column_size(e.value->'payload') > 262144
   ) then
