@@ -263,9 +263,13 @@ class ComicVaultBackupValidator {
     if (expectedKeys == null) {
       return value is List && value.every((row) => row is Map<String, dynamic>);
     }
-    if (value is! Map<String, dynamic> ||
-        value.keys.toSet().difference(expectedKeys).isNotEmpty ||
-        value.keys.toSet() != expectedKeys) {
+    if (value is! Map<String, dynamic>) {
+      return false;
+    }
+    final actualKeys = value.keys.toSet();
+    if (actualKeys.length != expectedKeys.length ||
+        !actualKeys.containsAll(expectedKeys) ||
+        !expectedKeys.containsAll(actualKeys)) {
       return false;
     }
     return value.values.every(
