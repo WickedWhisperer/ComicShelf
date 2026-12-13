@@ -69,14 +69,13 @@ class ComicVaultBackupValidator {
   final int supportedDatabaseSchemaVersion;
 
   ComicVaultBackupValidation validate(Uint8List bytes) {
-    _preflightZipDirectory(bytes);
-
-
     if (bytes.isEmpty || bytes.length > maximumArchiveBytes) {
       throw const FormatException(
         'The backup must be between 1 byte and 64 MiB.',
       );
     }
+
+    _preflightZipDirectory(bytes);
 
     final Archive archive;
     try {
@@ -411,7 +410,7 @@ class ComicVaultBackupValidator {
           localFlags != flags ||
           localMethod != method ||
           localNameLength != nameLength ||
-          !bytesEqual(
+          !_bytesEqual(
             bytes,
             localOffset + 30,
             nameBytes,
@@ -459,7 +458,7 @@ class ComicVaultBackupValidator {
     }
   }
 
-  bool bytesEqual(Uint8List source, int offset, List<int> expected) {
+  bool _bytesEqual(Uint8List source, int offset, List<int> expected) {
     if (offset < 0 || offset + expected.length > source.length) return false;
     for (var index = 0; index < expected.length; index++) {
       if (source[offset + index] != expected[index]) return false;
