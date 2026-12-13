@@ -1,0 +1,31 @@
+name: Temporary ComicVault formatter
+on:
+  push:
+    branches:
+      - feat/comicvault-restore-validation
+permissions:
+  contents: write
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/comicvault-restore-validation
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.0'
+          channel: stable
+      - name: Resolve dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Format restore validator
+        run: dart format lib/features/backup/data/comicvault_backup_validator.dart test/features/backup/comicvault_backup_validator_test.dart
+      - name: Commit formatting
+        run: |
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add lib/features/backup/data/comicvault_backup_validator.dart test/features/backup/comicvault_backup_validator_test.dart
+            git commit -m "style(backup): format ComicVault validator"
+            git push origin HEAD:feat/comicvault-restore-validation
+          fi
