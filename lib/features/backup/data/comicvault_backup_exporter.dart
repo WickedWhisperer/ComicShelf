@@ -69,7 +69,7 @@ class ComicVaultBackupExporter {
         'data/story_arc_issues.json',
         'SELECT * FROM story_arc_issue ORDER BY story_arc_id, sequence_index',
       );
-  
+
       await add(
         'data/categories.json',
         'SELECT id, name, position, is_hidden, created_at FROM library_categories ORDER BY position, id',
