@@ -26,6 +26,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Inspect two-device test formatter output
+        run: dart format --output=show test/features/sync/sync_two_device_recovery_test.dart
+
       - name: Format Dart sources
         run: dart format --output=none --set-exit-if-changed .
 
