@@ -27,36 +27,6 @@ class ComicVaultRestoreApplier {
   final ComicShelfDatabase database;
   final Future<void> Function(int operationIndex)? beforeOperation;
 
-  static const _replaceDeleteOrder = <String>[
-    // These provider-derived rows are not part of the backup format. Clear
-    // them when their catalogue snapshot is replaced so they cannot become
-    // stale provenance/candidate data attached to newly restored entities.
-    'metadata_field_candidate',
-    'metadata_field_provenance',
-    'reading_list_item',
-    'reading_list',
-    'story_arc_issue',
-    'story_arc',
-    'read_session',
-    'user_issue_state',
-    'user_series_state',
-    'library_issue',
-    'library_series',
-    'issue_credit',
-    'issue_variant',
-    'edition_issue',
-    'external_identifier',
-    'issue',
-    'edition',
-    'series',
-    'imprint',
-    'creator',
-    'publisher',
-    'source_saved_searches',
-    'comic_sources',
-    'metadata_provider_config',
-    'library_preferences',
-  ];
 
   Future<ComicVaultRestoreApplyResult> apply(
     ComicVaultRestorePlan plan, {
@@ -147,7 +117,7 @@ class ComicVaultRestoreApplier {
       );
     }
 
-    for (final table in _replaceDeleteOrder) {
+    for (final table in ComicVaultRestorePlanner.replaceDeleteOrder) {
       await database.customStatement('DELETE FROM "$table"');
     }
 
