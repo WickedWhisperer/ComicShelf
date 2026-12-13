@@ -170,18 +170,14 @@ class UserSeriesStatePayload extends SyncEntityPayload {
     Map<String, Object?> json, {
     int schemaVersion = 1,
   }) {
-    _requireVersionedKeys(
-      json,
-      const {
-        'readingStatus',
-        'startedAt',
-        'completedAt',
-        'rating',
-        'notes',
-        'updatedAt',
-      },
-      schemaVersion: schemaVersion,
-    );
+    _requireVersionedKeys(json, const {
+      'readingStatus',
+      'startedAt',
+      'completedAt',
+      'rating',
+      'notes',
+      'updatedAt',
+    }, schemaVersion: schemaVersion);
     return UserSeriesStatePayload(
       readingStatus: _enumValue(
         json,
@@ -274,28 +270,24 @@ class UserIssueStatePayload extends SyncEntityPayload {
     Map<String, Object?> json, {
     int schemaVersion = 1,
   }) {
-    _requireVersionedKeys(
-      json,
-      const {
-        'readStatus',
-        'currentPage',
-        'progress',
-        'readAt',
-        'rating',
-        'notes',
-        'ownershipStatus',
-        'ownedFormat',
-        'condition',
-        'grade',
-        'purchasePriceMinor',
-        'purchaseCurrency',
-        'purchaseStore',
-        'purchaseDate',
-        'updatedAt',
-        'readStateIsManual',
-      },
-      schemaVersion: schemaVersion,
-    );
+    _requireVersionedKeys(json, const {
+      'readStatus',
+      'currentPage',
+      'progress',
+      'readAt',
+      'rating',
+      'notes',
+      'ownershipStatus',
+      'ownedFormat',
+      'condition',
+      'grade',
+      'purchasePriceMinor',
+      'purchaseCurrency',
+      'purchaseStore',
+      'purchaseDate',
+      'updatedAt',
+      'readStateIsManual',
+    }, schemaVersion: schemaVersion);
     final currency = _nullableString(json, 'purchaseCurrency', maxLength: 3);
     if (currency != null && !RegExp(r'^[A-Z]{3}$').hasMatch(currency)) {
       throw const FormatException('Invalid purchase currency code.');
