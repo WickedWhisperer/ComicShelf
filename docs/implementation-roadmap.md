@@ -437,7 +437,8 @@ Acceptance:
 **Validation gates**
 - [ ] Transport tests cover authenticated headers, request envelopes, batch bounds, ordered pull pages and invalid cursors.
 - [ ] Database tests prove page/cursor atomicity, rollback on a missing dependency and cursor race rejection.
-- [ ] Flutter format, analyze, full tests and Android debug APK build pass.
+- [x] Flutter format, analyze and full tests pass.
+- [x] Android debug APK build passes.
 - [ ] Two-device offline edit/retry/recovery tests remain a separate gate before enabling sync in the UI.
 - [ ] Verify first-link choice is enforced before the coordinator is made reachable from the application UI.
 
@@ -509,6 +510,8 @@ Acceptance:
 - Exclude comic archives/page bytes, sync outbox/checkpoints, credentials, OAuth tokens and account secrets.
 - Strip source URL user-info, query and fragment components before exporting repository definitions.
 - Cap each dataset at 200,000 rows and the uncompressed/compressed archive at 64 MiB.
+- Add per-dataset SHA-256 checksums to the manifest for future restore validation.
+- Persist the last successful export timestamp, compressed file size, filename and included scope; show these in Backup status.
 - Add Android Storage Access Framework `ACTION_CREATE_DOCUMENT` export through the existing storage method channel.
 - Add a Backup & restore entry under More and an explicit metadata-only explanation.
 
