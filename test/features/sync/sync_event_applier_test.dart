@@ -461,36 +461,43 @@ void main() {
     },
   );
 
-  test('defers legacy reading-list item deletes until a full revision arrives', () async {
-    await database.customStatement(
-      "INSERT INTO reading_list (id, title, list_type, created_at, updated_at) VALUES ('list-1', 'Event', 'event', 1, 1)",
-    );
-    await database.customStatement(
-      "INSERT INTO reading_list_item (id, reading_list_id, series_title_snapshot, sequence_index) VALUES ('entry-1', 'list-1', 'Batman', 0)",
-    );
-    final remote = event(
-      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-      type: 'reading_list_item',
-      entityId: 'entry-1',
-      payload: const {},
-      operation: SyncOperation.delete,
-    );
+  test(
+    'defers legacy reading-list item deletes until a full revision arrives',
+    () async {
+      await database.customStatement(
+        "INSERT INTO reading_list (id, title, list_type, created_at, updated_at) VALUES ('list-1', 'Event', 'event', 1, 1)",
+      );
+      await database.customStatement(
+        "INSERT INTO reading_list_item (id, reading_list_id, series_title_snapshot, sequence_index) VALUES ('entry-1', 'list-1', 'Batman', 0)",
+      );
+      final remote = event(
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        type: 'reading_list_item',
+        entityId: 'entry-1',
+        payload: const {},
+        operation: SyncOperation.delete,
+      );
 
-    final result = await database.applyRemoteSyncEvent(remote);
-    final item = await database.customSelect(
-      'SELECT id FROM reading_list_item WHERE id = ?',
-      variables: [Variable.withString('entry-1')],
-    ).getSingleOrNull();
-    final receipt = await database.customSelect(
-      'SELECT 1 FROM sync_applied_event WHERE event_id = ?',
-      variables: [Variable.withString(remote.eventId)],
-    ).getSingleOrNull();
+      final result = await database.applyRemoteSyncEvent(remote);
+      final item = await database
+          .customSelect(
+            'SELECT id FROM reading_list_item WHERE id = ?',
+            variables: [Variable.withString('entry-1')],
+          )
+          .getSingleOrNull();
+      final receipt = await database
+          .customSelect(
+            'SELECT 1 FROM sync_applied_event WHERE event_id = ?',
+            variables: [Variable.withString(remote.eventId)],
+          )
+          .getSingleOrNull();
 
-    expect(result.status, SyncApplyStatus.deferred);
-    expect(result.reason, 'reading_list_revision_required');
-    expect(item, isNotNull);
-    expect(receipt, isNull);
-  });
+      expect(result.status, SyncApplyStatus.deferred);
+      expect(result.reason, 'reading_list_revision_required');
+      expect(item, isNotNull);
+      expect(receipt, isNull);
+    },
+  );
 
   test('explicit local read actions persist the manual-state marker', () async {
     await database.customStatement(
