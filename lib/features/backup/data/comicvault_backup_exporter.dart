@@ -39,129 +39,133 @@ class ComicVaultBackupExporter {
           .toList(growable: false);
     }
 
-    await add('data/publishers.json', 'SELECT * FROM publisher ORDER BY id');
-    await add('data/imprints.json', 'SELECT * FROM imprint ORDER BY id');
-    await add('data/creators.json', 'SELECT * FROM creator ORDER BY id');
-    await add('data/series.json', 'SELECT * FROM series ORDER BY id');
-    await add('data/issues.json', 'SELECT * FROM issue ORDER BY id');
-    await add(
-      'data/issue_variants.json',
-      'SELECT * FROM issue_variant ORDER BY id',
-    );
-    await add('data/editions.json', 'SELECT * FROM edition ORDER BY id');
-    await add(
-      'data/edition_issues.json',
-      'SELECT * FROM edition_issue ORDER BY edition_id, issue_id',
-    );
-    await add(
-      'data/issue_credits.json',
-      'SELECT * FROM issue_credit ORDER BY issue_id, display_order',
-    );
-    await add(
-      'data/external_identifiers.json',
-      'SELECT * FROM external_identifier ORDER BY id',
-    );
-    await add('data/story_arcs.json', 'SELECT * FROM story_arc ORDER BY id');
-    await add(
-      'data/story_arc_issues.json',
-      'SELECT * FROM story_arc_issue ORDER BY story_arc_id, sequence_index',
-    );
-
-    await add(
-      'data/categories.json',
-      'SELECT id, name, position, is_hidden, created_at FROM library_categories ORDER BY position, id',
-    );
-    await add(
-      'data/library_series.json',
-      'SELECT * FROM library_series ORDER BY id',
-    );
-    await add(
-      'data/library_issues.json',
-      'SELECT * FROM library_issue ORDER BY id',
-    );
-    await add(
-      'data/local_library.json',
-      '''SELECT sha256 AS contentSha256, file_name AS fileName,
-                file_size AS fileSize, imported_at AS importedAt,
-                page_count AS pageCount, series, title, issue_number AS issueNumber,
-                volume, publisher, summary, year,
-                title_override AS titleOverride, series_override AS seriesOverride,
-                issue_number_override AS issueNumberOverride,
-                volume_override AS volumeOverride,
-                publisher_override AS publisherOverride,
-                summary_override AS summaryOverride, year_override AS yearOverride
-         FROM local_comics WHERE sha256 IS NOT NULL AND sha256 <> '' ORDER BY sha256''',
-    );
-    await add(
-      'data/local_category_assignments.json',
-      '''SELECT c.sha256 AS contentSha256, a.category_id AS categoryId
-         FROM comic_category_assignments a
-         JOIN local_comics c ON c.id = a.comic_id
-         WHERE c.sha256 IS NOT NULL AND c.sha256 <> ''
-         ORDER BY c.sha256, a.category_id''',
-    );
-    await add(
-      'data/local_file_links.json',
-      '''SELECT c.sha256 AS contentSha256, l.target_type AS targetType,
-                l.target_id AS targetId, l.match_confidence AS matchConfidence,
-                l.match_source AS matchSource, l.linked_at AS linkedAt
-         FROM local_file_link l
-         JOIN local_comics c ON c.id = l.local_comic_id
-         WHERE c.sha256 IS NOT NULL AND c.sha256 <> ''
-         ORDER BY c.sha256, l.target_type, l.target_id''',
-    );
-    await add(
-      'data/tracking.json',
-      'SELECT * FROM user_series_state ORDER BY series_id',
-    );
-    await add(
-      'data/issue_tracking.json',
-      'SELECT * FROM user_issue_state ORDER BY issue_id',
-    );
-    await add(
-      'data/read_sessions.json',
-      'SELECT * FROM read_session ORDER BY id',
-    );
-    await add('data/lists.json', 'SELECT * FROM reading_list ORDER BY id');
-    await add(
-      'data/list_items.json',
-      'SELECT * FROM reading_list_item ORDER BY reading_list_id, sequence_index',
-    );
-    await add(
-      'data/bookmarks.json',
-      '''SELECT c.sha256 AS contentSha256, b.page_index AS pageIndex,
-                b.label, b.created_at AS createdAt
-         FROM comic_reader_bookmarks b
-         JOIN local_comics c ON c.id = b.comic_id
-         WHERE c.sha256 IS NOT NULL AND c.sha256 <> ''
-         ORDER BY c.sha256, b.page_index''',
-    );
-    await add(
-      'data/local_reading_progress.json',
-      '''SELECT c.sha256 AS contentSha256,
-                p.current_page_index AS currentPageIndex,
-                p.updated_at AS updatedAt
-         FROM comic_reader_progress p
-         JOIN local_comics c ON c.id = p.comic_id
-         WHERE c.sha256 IS NOT NULL AND c.sha256 <> ''
-         ORDER BY c.sha256''',
-    );
-    await add(
-      'data/settings.json',
-      'SELECT preference_key AS key, preference_value AS value FROM library_preferences ORDER BY preference_key',
-    );
-    await add(
-      'data/source_repositories.json',
-      'SELECT id, name, kind, base_uri AS baseUri, is_enabled AS isEnabled, added_at AS addedAt FROM comic_sources ORDER BY id',
-    );
-    await add(
-      'data/saved_source_searches.json',
-      'SELECT id, source_id AS sourceId, query, created_at AS createdAt FROM source_saved_searches ORDER BY id',
-    );
-    await add(
-      'data/metadata_providers.json',
-      'SELECT id, display_name AS displayName, is_enabled AS isEnabled, configured_at AS configuredAt FROM metadata_provider_config ORDER BY id',
-    );
+    // Read every dataset in one SQLite snapshot so concurrent mutations
+    // cannot produce a backup containing mixed database states.
+    await database.transaction(() async {
+      await add('data/publishers.json', 'SELECT * FROM publisher ORDER BY id');
+      await add('data/imprints.json', 'SELECT * FROM imprint ORDER BY id');
+      await add('data/creators.json', 'SELECT * FROM creator ORDER BY id');
+      await add('data/series.json', 'SELECT * FROM series ORDER BY id');
+      await add('data/issues.json', 'SELECT * FROM issue ORDER BY id');
+      await add(
+        'data/issue_variants.json',
+        'SELECT * FROM issue_variant ORDER BY id',
+      );
+      await add('data/editions.json', 'SELECT * FROM edition ORDER BY id');
+      await add(
+        'data/edition_issues.json',
+        'SELECT * FROM edition_issue ORDER BY edition_id, issue_id',
+      );
+      await add(
+        'data/issue_credits.json',
+        'SELECT * FROM issue_credit ORDER BY issue_id, display_order',
+      );
+      await add(
+        'data/external_identifiers.json',
+        'SELECT * FROM external_identifier ORDER BY id',
+      );
+      await add('data/story_arcs.json', 'SELECT * FROM story_arc ORDER BY id');
+      await add(
+        'data/story_arc_issues.json',
+        'SELECT * FROM story_arc_issue ORDER BY story_arc_id, sequence_index',
+      );
+  
+      await add(
+        'data/categories.json',
+        'SELECT id, name, position, is_hidden, created_at FROM library_categories ORDER BY position, id',
+      );
+      await add(
+        'data/library_series.json',
+        'SELECT * FROM library_series ORDER BY id',
+      );
+      await add(
+        'data/library_issues.json',
+        'SELECT * FROM library_issue ORDER BY id',
+      );
+      await add(
+        'data/local_library.json',
+        '''SELECT sha256 AS contentSha256, file_name AS fileName,
+                  file_size AS fileSize, imported_at AS importedAt,
+                  page_count AS pageCount, series, title, issue_number AS issueNumber,
+                  volume, publisher, summary, year,
+                  title_override AS titleOverride, series_override AS seriesOverride,
+                  issue_number_override AS issueNumberOverride,
+                  volume_override AS volumeOverride,
+                  publisher_override AS publisherOverride,
+                  summary_override AS summaryOverride, year_override AS yearOverride
+           FROM local_comics WHERE sha256 IS NOT NULL AND sha256 <> '' ORDER BY sha256''',
+      );
+      await add(
+        'data/local_category_assignments.json',
+        '''SELECT c.sha256 AS contentSha256, a.category_id AS categoryId
+           FROM comic_category_assignments a
+           JOIN local_comics c ON c.id = a.comic_id
+           WHERE c.sha256 IS NOT NULL AND c.sha256 <> ''
+           ORDER BY c.sha256, a.category_id''',
+      );
+      await add(
+        'data/local_file_links.json',
+        '''SELECT c.sha256 AS contentSha256, l.target_type AS targetType,
+                  l.target_id AS targetId, l.match_confidence AS matchConfidence,
+                  l.match_source AS matchSource, l.linked_at AS linkedAt
+           FROM local_file_link l
+           JOIN local_comics c ON c.id = l.local_comic_id
+           WHERE c.sha256 IS NOT NULL AND c.sha256 <> ''
+           ORDER BY c.sha256, l.target_type, l.target_id''',
+      );
+      await add(
+        'data/tracking.json',
+        'SELECT * FROM user_series_state ORDER BY series_id',
+      );
+      await add(
+        'data/issue_tracking.json',
+        'SELECT * FROM user_issue_state ORDER BY issue_id',
+      );
+      await add(
+        'data/read_sessions.json',
+        'SELECT * FROM read_session ORDER BY id',
+      );
+      await add('data/lists.json', 'SELECT * FROM reading_list ORDER BY id');
+      await add(
+        'data/list_items.json',
+        'SELECT * FROM reading_list_item ORDER BY reading_list_id, sequence_index',
+      );
+      await add(
+        'data/bookmarks.json',
+        '''SELECT c.sha256 AS contentSha256, b.page_index AS pageIndex,
+                  b.label, b.created_at AS createdAt
+           FROM comic_reader_bookmarks b
+           JOIN local_comics c ON c.id = b.comic_id
+           WHERE c.sha256 IS NOT NULL AND c.sha256 <> ''
+           ORDER BY c.sha256, b.page_index''',
+      );
+      await add(
+        'data/local_reading_progress.json',
+        '''SELECT c.sha256 AS contentSha256,
+                  p.current_page_index AS currentPageIndex,
+                  p.updated_at AS updatedAt
+           FROM comic_reader_progress p
+           JOIN local_comics c ON c.id = p.comic_id
+           WHERE c.sha256 IS NOT NULL AND c.sha256 <> ''
+           ORDER BY c.sha256''',
+      );
+      await add(
+        'data/settings.json',
+        'SELECT preference_key AS key, preference_value AS value FROM library_preferences ORDER BY preference_key',
+      );
+      await add(
+        'data/source_repositories.json',
+        'SELECT id, name, kind, base_uri AS baseUri, is_enabled AS isEnabled, added_at AS addedAt FROM comic_sources ORDER BY id',
+      );
+      await add(
+        'data/saved_source_searches.json',
+        'SELECT id, source_id AS sourceId, query, created_at AS createdAt FROM source_saved_searches ORDER BY id',
+      );
+      await add(
+        'data/metadata_providers.json',
+        'SELECT id, display_name AS displayName, is_enabled AS isEnabled, configured_at AS configuredAt FROM metadata_provider_config ORDER BY id',
+      );
+    });
 
     final sourceRepositories =
         datasets['data/source_repositories.json']!
