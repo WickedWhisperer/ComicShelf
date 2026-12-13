@@ -1,6 +1,7 @@
 import 'package:comic_shelf/features/library/data/comic_shelf_database.dart';
 import 'package:comic_shelf/features/sync/data/sync_conflict_copy_store.dart';
 import 'package:comic_shelf/features/sync/domain/sync_conflict_resolver.dart';
+import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
