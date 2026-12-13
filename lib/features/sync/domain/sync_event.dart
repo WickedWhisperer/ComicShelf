@@ -136,3 +136,17 @@ class SyncCheckpoint {
   final int lastPulledCursor;
   final DateTime? lastSuccessAt;
 }
+
+class SyncRemoteEvent {
+  const SyncRemoteEvent({required this.serverRevision, required this.event});
+
+  final int serverRevision;
+  final SyncEvent event;
+}
+
+class SyncPullPage {
+  const SyncPullPage({required this.events, required this.nextCursor});
+
+  final List<SyncRemoteEvent> events;
+  final int nextCursor;
+}

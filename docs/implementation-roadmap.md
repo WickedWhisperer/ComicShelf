@@ -417,3 +417,27 @@ Acceptance:
 - [ ] RLS and function authorization prevent cross-user/device access.
 - [ ] `supabase db reset` and `supabase test db` pass on a disposable local stack.
 - [ ] Flutter CI remains green; no client sync is enabled until local atomic page/cursor integration is implemented.
+
+
+## PR 17 — Authenticated Flutter transport and atomic pull pages
+
+**Branch:** `feat/sync-client-transport`  
+**Base:** `feat/sync-bounded-server-transport` (PR #16)  
+**Status:** Implementation in progress; CI validation pending.  
+**Milestone:** 7 — Sync, accounts and backup.
+
+**Implemented in this slice**
+- Add an authenticated Supabase RPC client that uses the publishable key plus the active user's JWT; no service-role key is accepted.
+- Register the installation's persistent UUID device identity through the authenticated user's RLS-scoped `devices` endpoint.
+- Enforce the server's 50-event push and 100-event pull limits, validate event/device ownership in outbound batches, and strictly validate revision order and cursor consistency in returned pages.
+- Add a bounded foreground coordinator that uploads pending outbox events, acknowledges only the exact submitted event IDs after a successful idempotent RPC response, pulls from the saved cursor and records retry timing/failure codes for failed uploads.
+- Apply all events in a remote page and persist the next cursor in the same local SQLite transaction. Deferred events, missing dependencies, malformed pages or cursor races leave the previous cursor intact and roll back earlier page mutations.
+- Keep sync optional and avoid adding sync claims or controls to the Mihon/Komikku-inspired five-destination shell in this infrastructure PR.
+
+**Validation gates**
+- [ ] Transport tests cover authenticated headers, request envelopes, batch bounds, ordered pull pages and invalid cursors.
+- [ ] Database tests prove page/cursor atomicity, rollback on a missing dependency and cursor race rejection.
+- [ ] Flutter format, analyze, full tests and Android debug APK build pass.
+- [ ] Two-device offline edit/retry/recovery tests remain a separate gate before enabling sync in the UI.
+- [ ] Verify first-link choice is enforced before the coordinator is made reachable from the application UI.
+

@@ -5,6 +5,7 @@ import '../domain/sync_conflict_resolver.dart';
 import '../domain/sync_event.dart';
 import '../domain/sync_payload_codec.dart';
 import 'sync_conflict_copy_store.dart';
+import 'sync_database_extension.dart';
 
 enum SyncApplyStatus { applied, duplicate, deferred }
 
@@ -13,6 +14,16 @@ class SyncApplyResult {
 
   final SyncApplyStatus status;
   final String? reason;
+}
+
+class SyncDeferredEventException implements Exception {
+  const SyncDeferredEventException(this.eventId, this.reason);
+
+  final String eventId;
+  final String reason;
+
+  @override
+  String toString() => 'Remote event $eventId was deferred ($reason).';
 }
 
 class SyncDependencyException implements Exception {
@@ -30,6 +41,65 @@ class SyncDependencyException implements Exception {
 /// The event receipt, entity mutation and conflict clock share one SQLite
 /// transaction. Callers must not advance a pull cursor for a deferred event.
 extension SyncEventApplier on ComicShelfDatabase {
+  /// Applies a complete server page and advances its cursor atomically.
+  ///
+  /// If any event is deferred or fails validation/dependency checks, all
+  /// earlier event mutations and the cursor update are rolled back together.
+  Future<void> applyRemoteSyncPageAndCheckpoint({
+    required String userId,
+    required String deviceId,
+    required int afterRevision,
+    required SyncPullPage page,
+    DateTime? appliedAt,
+  }) async {
+    if (userId.isEmpty ||
+        deviceId.isEmpty ||
+        afterRevision < 0 ||
+        page.nextCursor < afterRevision ||
+        (page.events.isEmpty
+            ? page.nextCursor != afterRevision
+            : page.nextCursor != page.events.last.serverRevision)) {
+      throw ArgumentError('Invalid remote sync page or checkpoint.');
+    }
+
+    var previousRevision = afterRevision;
+    for (final remote in page.events) {
+      if (remote.serverRevision <= previousRevision) {
+        throw ArgumentError('Remote sync revisions must be strictly ordered.');
+      }
+      previousRevision = remote.serverRevision;
+    }
+
+    await transaction(() async {
+      final current = await getSyncCheckpoint(
+        userId: userId,
+        deviceId: deviceId,
+      );
+      if ((current?.lastPulledCursor ?? 0) != afterRevision) {
+        throw StateError('The local sync cursor changed before page apply.');
+      }
+
+      for (final remote in page.events) {
+        final result = await applyRemoteSyncEvent(remote.event);
+        if (result.status == SyncApplyStatus.deferred) {
+          throw SyncDeferredEventException(
+            remote.event.eventId,
+            result.reason ?? 'remote_event_deferred',
+          );
+        }
+      }
+
+      await saveSyncCheckpoint(
+        SyncCheckpoint(
+          userId: userId,
+          deviceId: deviceId,
+          lastPulledCursor: page.nextCursor,
+          lastSuccessAt: (appliedAt ?? DateTime.now()).toUtc(),
+        ),
+      );
+    });
+  }
+
   Future<SyncApplyResult> applyRemoteSyncEvent(SyncEvent event) async {
     return transaction(() async {
       await _ensureRemoteApplySchema();
