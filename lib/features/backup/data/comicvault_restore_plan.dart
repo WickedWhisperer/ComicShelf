@@ -458,6 +458,10 @@ class ComicVaultRestorePlanner {
             conflicts,
           ),
         );
+        await _validateUnmatchedLocalFileLinks(
+          matchedLocalFileIds,
+          conflicts,
+        );
       }
 
       // The preview already reports unmatched/ambiguous file records. Include
@@ -887,6 +891,47 @@ class ComicVaultRestorePlanner {
           ),
         );
       }
+    }
+  }
+
+  Future<void> _validateUnmatchedLocalFileLinks(
+    Set<String> matchedLocalFileIds,
+    List<ComicVaultRestoreConflict> conflicts,
+  ) async {
+    const targetTables = <String, String>{
+      'issue': 'issue',
+      'series': 'series',
+      'edition': 'edition',
+      'story_arc': 'story_arc',
+      'publisher': 'publisher',
+    };
+    final links = await database
+        .customSelect(
+          'SELECT local_comic_id, target_type, target_id FROM local_file_link',
+        )
+        .get();
+    for (final row in links) {
+      final localComicId = row.data['local_comic_id'] as String;
+      if (matchedLocalFileIds.contains(localComicId)) continue;
+      final targetType = row.data['target_type'] as String;
+      final targetId = row.data['target_id'] as String;
+      final table = targetTables[targetType];
+      if (table == null || !_replaceManagedTables.contains(table)) continue;
+      final target = await database
+          .customSelect(
+            'SELECT 1 FROM $table WHERE id = ? LIMIT 1',
+            variables: [Variable.withString(targetId)],
+          )
+          .get();
+      if (target.isEmpty) continue;
+      conflicts.add(
+        ComicVaultRestoreConflict(
+          dataset: 'local file links',
+          record: '$localComicId · $targetType · $targetId',
+          reason:
+              'Replace would delete a catalogue record linked from an unmatched local comic. Use merge or resolve this local link before replacing.',
+        ),
+      );
     }
   }
 
