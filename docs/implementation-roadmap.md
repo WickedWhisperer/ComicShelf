@@ -531,7 +531,7 @@ Acceptance:
 
 **Branch:** `feat/comicvault-restore-validation`  
 **Base:** `feat/comicvault-backup-export` (PR #20)  
-**Status:** Draft; archive validation implementation started.  
+**Status:** Draft; archive validation and automated validation in progress.  
 **Milestone:** 7 — Sync, accounts and backup.
 
 **Implemented in this slice**
