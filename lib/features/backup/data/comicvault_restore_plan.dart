@@ -103,6 +103,8 @@ class ComicVaultRestorePlanner {
 
   static const _fingerprintTables = <String>[
     'comic_category_assignments',
+    'metadata_field_candidate',
+    'metadata_field_provenance',
     'comic_reader_bookmarks',
     'comic_reader_progress',
     'creator',
