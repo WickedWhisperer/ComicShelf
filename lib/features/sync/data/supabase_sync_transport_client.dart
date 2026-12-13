@@ -91,10 +91,7 @@ class SupabaseSyncTransportClient {
     }
     headers['Prefer'] = 'resolution=merge-duplicates,return=minimal';
     final response = await _transport.post(
-      _restUri(
-        'devices',
-        queryParameters: const {'on_conflict': 'user_id,id'},
-      ),
+      _restUri('devices', queryParameters: const {'on_conflict': 'user_id,id'}),
       headers: headers,
       body: jsonEncode({
         'user_id': userId,
