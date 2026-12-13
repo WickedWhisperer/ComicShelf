@@ -423,7 +423,7 @@ Acceptance:
 
 **Branch:** `feat/sync-client-transport`  
 **Base:** `feat/sync-bounded-server-transport` (PR #16)  
-**Status:** Implementation in progress; CI validation pending.  
+**Status:** Implemented; Flutter CI passed. First-link enforcement and two-device/offline recovery remain follow-up gates.  
 **Milestone:** 7 — Sync, accounts and backup.
 
 **Implemented in this slice**
@@ -441,3 +441,31 @@ Acceptance:
 - [ ] Two-device offline edit/retry/recovery tests remain a separate gate before enabling sync in the UI.
 - [ ] Verify first-link choice is enforced before the coordinator is made reachable from the application UI.
 
+
+
+## PR 18 — Enforce first-link account choice
+
+**Branch:** `feat/sync-account-link-enforcement`  
+**Base:** `feat/sync-client-transport` (PR #17)  
+**Status:** Implementation in progress; validation pending.  
+**Milestone:** 7 — Sync, accounts and backup.
+
+**Implemented in this slice**
+- Require an explicitly saved first-link choice before the sync coordinator registers a device or sends any request.
+- Block transport when no choice exists or when the user selected `keepSeparate`.
+- Fail closed for `downloadCloud` until a safe restore/merge preview and transactional import path are implemented; this prevents the current upload-first coordinator from violating the user's download-only choice.
+- Permit only the currently supported `uploadLocalAndMerge` mode through the coordinator gate.
+- Remove the default first-link radio selection; the user must actively choose an option before saving.
+- Add policy regression tests and document the gate.
+
+**Acceptance**
+- [ ] No saved choice causes zero transport calls.
+- [ ] `keepSeparate` causes zero transport calls.
+- [ ] `downloadCloud` causes zero transport calls until safe import exists.
+- [ ] `uploadLocalAndMerge` is the only choice allowed to enter the current coordinator.
+- [ ] Flutter format, analyze, tests and Android debug build pass.
+
+**Next Milestone 7 work**
+- Add database snapshot extraction and user-selected `.comicvault` export.
+- Add validated restore preview and explicit merge/replace transaction.
+- Complete two-device offline/retry/recovery tests before any sync UI activation.
