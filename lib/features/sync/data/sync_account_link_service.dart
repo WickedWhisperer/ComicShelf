@@ -14,8 +14,7 @@ enum SyncAccountLinkChoice {
   };
 
   String get description => switch (this) {
-    SyncAccountLinkChoice.uploadLocalAndMerge =>
-      'Preserve local records and merge them with the account when sync is enabled.',
+    SyncAccountLinkChoice.uploadLocalAndMerge => 'Preserve local records and merge them with the account when sync is enabled.',
     SyncAccountLinkChoice.downloadCloud =>
       'Download cloud data after safe restore and merge preview are available.',
     SyncAccountLinkChoice.keepSeparate =>
@@ -55,8 +54,7 @@ class SyncAccountLinkSeparateException implements Exception {
   const SyncAccountLinkSeparateException();
 
   @override
-  String toString() =>
-      'This local profile is configured to stay separate.';
+  String toString() => 'This local profile is configured to stay separate.';
 }
 
 class SyncAccountLinkModeUnavailableException implements Exception {
