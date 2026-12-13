@@ -209,7 +209,7 @@ void main() {
         .where((event) => event.entityType == 'user_issue_state')
         .toList();
     final readEvent = issueEvents.singleWhere(
-      (event) => event.payload['readStatus'] == 'read',
+      (event) => event.payload['ownershipStatus'] == 'owned',
     );
     final ownershipEvent = issueEvents.singleWhere(
       (event) => event.payload['ownershipStatus'] == 'borrowed',
