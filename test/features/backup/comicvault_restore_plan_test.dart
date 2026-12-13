@@ -112,7 +112,9 @@ void main() {
     },
   );
 
-  test('blocks replace when unmatched local comics link to replaceable catalogue rows', () async {
+  test(
+    'blocks replace when unmatched local comics link to replaceable catalogue rows',
+    () async {
     final source = ComicShelfDatabase(NativeDatabase.memory());
     addTearDown(source.close);
     await target.customStatement(
@@ -262,7 +264,9 @@ void main() {
     );
   });
 
-  test('allows replace when backup retains a catalogue target linked by an unmatched comic', () async {
+  test(
+    'allows replace when backup retains a catalogue target linked by an unmatched comic',
+    () async {
     final source = ComicShelfDatabase(NativeDatabase.memory());
     addTearDown(source.close);
     for (final database in [source, target]) {
