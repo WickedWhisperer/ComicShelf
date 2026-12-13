@@ -390,3 +390,30 @@ Acceptance:
 - Release APK is signed with protected secrets; keystore is never committed.
 - SHA-256, changelog, version and commit SHA accompany release assets.
 - No mock sources, test data or debug menus ship enabled.
+
+
+## PR 16 — Bounded authenticated sync transport primitives
+
+**Branch:** `feat/sync-bounded-server-transport`  
+**Base:** `feat/sync-tracking-state-events` (PR #15)  
+**Status:** Open — implementation in progress; backend SQL tests and CI validation pending.  
+**Milestone:** 7 — Sync, accounts and backup.
+
+**Scope**
+- Add authenticated Supabase RPCs for idempotent event upload (maximum 50 per request) and bounded event download (maximum 100 per page).
+- Verify the registered device belongs to the authenticated user; keep the event log append-only.
+- Return a server-revision cursor without advancing a durable server acknowledgement. The Flutter client must commit remote event application and its local cursor in one SQLite transaction.
+- Add pgTAP coverage and document retry/cursor semantics.
+
+**Out of scope**
+- No Flutter transport activation, background worker, automatic sync toggle or UI claim that sync is enabled.
+- No hosted Supabase migration push. Validate against a disposable local Supabase stack first.
+- No comic files, page bytes, source credentials, APKs or SAF paths in event payloads.
+
+**Acceptance**
+- [ ] Push accepts at most 50 events and rejects malformed envelopes or unregistered devices.
+- [ ] Duplicate event IDs are idempotently ignored.
+- [ ] Pull returns an ordered bounded page and a cursor matching the final returned server revision.
+- [ ] RLS and function authorization prevent cross-user/device access.
+- [ ] `supabase db reset` and `supabase test db` pass on a disposable local stack.
+- [ ] Flutter CI remains green; no client sync is enabled until local atomic page/cursor integration is implemented.
