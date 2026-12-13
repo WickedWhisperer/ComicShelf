@@ -25,10 +25,10 @@ class ComicVaultBackupExporter {
   final DateTime Function() clock;
 
   Future<Uint8List> buildArchive({required String appVersion}) async {
-    final datasets = <String, List<Map<String, Object?>>>{};
+    final datasets = <String, Object?>{};
 
     Future<void> add(String path, String sql) async {
-      final result = await database.customSelect(sql).get();
+      final result = await database.customSelect('$sql LIMIT ${maximumRows + 1}').get();
       if (result.length > maximumRows) {
         throw const FormatException('Backup dataset exceeds the row limit.');
       }
@@ -130,6 +130,33 @@ class ComicVaultBackupExporter {
       };
     }).toList(growable: false);
 
+    final userLibrary = <String, Object?>{
+      'categories': datasets.remove('data/categories.json'),
+      'series': datasets.remove('data/library_series.json'),
+      'issues': datasets.remove('data/library_issues.json'),
+      'localComics': datasets.remove('data/local_library.json'),
+      'localCategoryAssignments': datasets.remove('data/local_category_assignments.json'),
+      'localFileLinks': datasets.remove('data/local_file_links.json'),
+    };
+    final tracking = <String, Object?>{
+      'series': datasets.remove('data/tracking.json'),
+      'issues': datasets.remove('data/issue_tracking.json'),
+      'localReadingProgress': datasets.remove('data/local_reading_progress.json'),
+    };
+    final lists = <String, Object?>{
+      'lists': datasets.remove('data/lists.json'),
+      'items': datasets.remove('data/list_items.json'),
+    };
+    final settings = <String, Object?>{
+      'preferences': datasets.remove('data/settings.json'),
+      'metadataProviders': datasets.remove('data/metadata_providers.json'),
+      'savedSourceSearches': datasets.remove('data/saved_source_searches.json'),
+    };
+    datasets['data/user_library.json'] = userLibrary;
+    datasets['data/tracking.json'] = tracking;
+    datasets['data/lists.json'] = lists;
+    datasets['data/settings.json'] = settings;
+
     final manifestBytes = utf8.encode(jsonEncode({
       'format': 'comicvault-backup',
       'formatVersion': formatVersion,
@@ -138,7 +165,7 @@ class ComicVaultBackupExporter {
       'databaseSchemaVersion': database.schemaVersion,
       'includes': [
         'catalogue', 'library', 'tracking', 'bookmarks', 'lists',
-        'settings', 'sourceRepositories',
+        'settings', 'sourceRepositories', 'localReadingProgress',
       ],
       'excludes': [
         'comicFiles', 'comicPageBytes', 'absolutePaths', 'safUris',
