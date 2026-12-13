@@ -138,20 +138,14 @@ class SyncCheckpoint {
 }
 
 class SyncRemoteEvent {
-  const SyncRemoteEvent({
-    required this.serverRevision,
-    required this.event,
-  });
+  const SyncRemoteEvent({required this.serverRevision, required this.event});
 
   final int serverRevision;
   final SyncEvent event;
 }
 
 class SyncPullPage {
-  const SyncPullPage({
-    required this.events,
-    required this.nextCursor,
-  });
+  const SyncPullPage({required this.events, required this.nextCursor});
 
   final List<SyncRemoteEvent> events;
   final int nextCursor;
