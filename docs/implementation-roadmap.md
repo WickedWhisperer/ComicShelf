@@ -503,7 +503,7 @@ Acceptance:
 **Milestone:** 7 — Sync, accounts and backup.
 
 **Implemented in this slice**
-- Extract a bounded, deterministic database snapshot from the local Drift database.
+- Extract a bounded, deterministic database snapshot from one SQLite read transaction so concurrent mutations cannot create mixed-state backups.
 - Write the version-1 `.comicvault` ZIP layout with a manifest and JSON datasets for catalogue, user library, tracking, reading lists, bookmarks, settings and source repositories.
 - Preserve local file associations through content SHA-256 fingerprints without exporting SAF URIs, absolute paths, cover cache paths or archive page paths.
 - Exclude comic archives/page bytes, sync outbox/checkpoints, credentials, OAuth tokens and account secrets.
