@@ -86,7 +86,7 @@ class ComicVaultRestoreApplier {
       final foreignKeys = await database
           .customSelect('PRAGMA foreign_keys')
           .getSingle();
-      if (foreignKeys.data.values.single != 1) {
+      if (foreignKeys.data['foreign_keys'] != 1) {
         throw StateError('SQLite foreign-key enforcement is not enabled.');
       }
 

@@ -72,6 +72,33 @@ class ComicVaultRestorePlanner {
 
   final ComicShelfDatabase database;
 
+  static const _replaceManagedTables = <String>{
+    'creator',
+    'edition',
+    'edition_issue',
+    'external_identifier',
+    'imprint',
+    'issue',
+    'issue_credit',
+    'issue_variant',
+    'library_categories',
+    'library_issue',
+    'library_preferences',
+    'library_series',
+    'metadata_provider_config',
+    'publisher',
+    'read_session',
+    'reading_list',
+    'reading_list_item',
+    'series',
+    'source_saved_searches',
+    'comic_sources',
+    'story_arc',
+    'story_arc_issue',
+    'user_issue_state',
+    'user_series_state',
+  };
+
   static const _fingerprintTables = <String>[
     'comic_category_assignments',
     'comic_reader_bookmarks',
@@ -409,6 +436,13 @@ class ComicVaultRestorePlanner {
         );
       }
 
+      await _validateExternalIdentifiers(
+        staged['external_identifier'] ?? const [],
+        staged,
+        mode,
+        conflicts,
+      );
+
       if (mode == ComicVaultRestoreMode.replace) {
         preservedCategoryIds.addAll(
           await _collectPreservedCategories(
@@ -642,7 +676,9 @@ class ComicVaultRestorePlanner {
             (parent) => parent.values[parentColumn] == value,
           );
         }
-        if (!parentExists && mode == ComicVaultRestoreMode.merge) {
+        if (!parentExists &&
+            (mode == ComicVaultRestoreMode.merge ||
+                !_replaceManagedTables.contains(parentTable))) {
           final rows = await database
               .customSelect(
                 'SELECT 1 FROM $parentTable WHERE "$parentColumn" IS ? LIMIT 1',
@@ -650,7 +686,9 @@ class ComicVaultRestorePlanner {
               )
               .get();
           parentExists = rows.isNotEmpty;
-        } else if (!parentExists && parentOperations == null) {
+        } else if (!parentExists &&
+            parentOperations == null &&
+            !_replaceManagedTables.contains(parentTable)) {
           final rows = await database
               .customSelect(
                 'SELECT 1 FROM $parentTable WHERE "$parentColumn" IS ? LIMIT 1',
@@ -707,6 +745,65 @@ class ComicVaultRestorePlanner {
             ),
           );
         }
+      }
+    }
+  }
+
+
+  Future<void> _validateExternalIdentifiers(
+    List<ComicVaultRestoreOperation> operations,
+    Map<String, List<ComicVaultRestoreOperation>> staged,
+    ComicVaultRestoreMode mode,
+    List<ComicVaultRestoreConflict> conflicts,
+  ) async {
+    const entityTables = <String, String>{
+      'publisher': 'publisher',
+      'imprint': 'imprint',
+      'creator': 'creator',
+      'series': 'series',
+      'issue': 'issue',
+      'edition': 'edition',
+      'story_arc': 'story_arc',
+      'storyArc': 'story_arc',
+      'local_comic': 'local_comics',
+      'localComic': 'local_comics',
+    };
+    for (final operation in operations) {
+      final entityType = operation.values['entity_type'];
+      final entityId = operation.values['entity_id'];
+      final parentTable = entityType is String ? entityTables[entityType] : null;
+      if (parentTable == null || entityId is! String || entityId.isEmpty) {
+        conflicts.add(
+          ComicVaultRestoreConflict(
+            dataset: 'external identifiers',
+            record: jsonEncode(operation.identity),
+            reason: 'The external identifier has an unsupported entity type or missing entity ID.',
+          ),
+        );
+        continue;
+      }
+      final parentOperations = staged[parentTable];
+      var exists = parentOperations?.any(
+            (parent) => parent.values['id'] == entityId,
+          ) ??
+          false;
+      if (!exists &&
+          (mode == ComicVaultRestoreMode.merge ||
+              !_replaceManagedTables.contains(parentTable))) {
+        final rows = await database.customSelect(
+          'SELECT 1 FROM $parentTable WHERE id = ? LIMIT 1',
+          variables: [Variable.withString(entityId)],
+        ).get();
+        exists = rows.isNotEmpty;
+      }
+      if (!exists) {
+        conflicts.add(
+          ComicVaultRestoreConflict(
+            dataset: 'external identifiers',
+            record: jsonEncode(operation.identity),
+            reason: 'The referenced $parentTable record is missing.',
+          ),
+        );
       }
     }
   }
