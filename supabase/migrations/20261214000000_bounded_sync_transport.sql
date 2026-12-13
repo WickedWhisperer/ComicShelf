@@ -67,13 +67,13 @@ begin
   select
     v_user_id,
     p_device_id,
-    e.event_id,
-    e.entity_type,
-    e.entity_id,
+    e."eventId",
+    e."entityType",
+    e."entityId",
     e.operation,
     e.payload,
-    e.schema_version,
-    coalesce(e.created_at, now())
+    e."schemaVersion",
+    coalesce(e."createdAt", now())
   from jsonb_to_recordset(p_events) as e(
     "eventId" uuid,
     "deviceId" uuid,
