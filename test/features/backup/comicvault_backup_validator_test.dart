@@ -77,9 +77,8 @@ void main() {
 
   test('rejects missing required datasets', () {
     expect(
-      () => validator.validate(
-        _buildArchive(omittedPaths: {'data/issues.json'}),
-      ),
+      () =>
+          validator.validate(_buildArchive(omittedPaths: {'data/issues.json'})),
       throwsA(isA<FormatException>()),
     );
   });
@@ -202,3 +201,4 @@ Object _emptyDataset(String path) {
       return <Object?>[];
   }
 }
+Formatted 2 files (2 changed) in 0.01 seconds.
