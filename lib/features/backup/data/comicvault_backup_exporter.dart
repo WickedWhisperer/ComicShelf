@@ -28,7 +28,9 @@ class ComicVaultBackupExporter {
     final datasets = <String, Object?>{};
 
     Future<void> add(String path, String sql) async {
-      final result = await database.customSelect('$sql LIMIT ${maximumRows + 1}').get();
+      final result = await database
+          .customSelect('$sql LIMIT ${maximumRows + 1}')
+          .get();
       if (result.length > maximumRows) {
         throw const FormatException('Backup dataset exceeds the row limit.');
       }
@@ -42,17 +44,41 @@ class ComicVaultBackupExporter {
     await add('data/creators.json', 'SELECT * FROM creator ORDER BY id');
     await add('data/series.json', 'SELECT * FROM series ORDER BY id');
     await add('data/issues.json', 'SELECT * FROM issue ORDER BY id');
-    await add('data/issue_variants.json', 'SELECT * FROM issue_variant ORDER BY id');
+    await add(
+      'data/issue_variants.json',
+      'SELECT * FROM issue_variant ORDER BY id',
+    );
     await add('data/editions.json', 'SELECT * FROM edition ORDER BY id');
-    await add('data/edition_issues.json', 'SELECT * FROM edition_issue ORDER BY edition_id, issue_id');
-    await add('data/issue_credits.json', 'SELECT * FROM issue_credit ORDER BY issue_id, display_order');
-    await add('data/external_identifiers.json', 'SELECT * FROM external_identifier ORDER BY id');
+    await add(
+      'data/edition_issues.json',
+      'SELECT * FROM edition_issue ORDER BY edition_id, issue_id',
+    );
+    await add(
+      'data/issue_credits.json',
+      'SELECT * FROM issue_credit ORDER BY issue_id, display_order',
+    );
+    await add(
+      'data/external_identifiers.json',
+      'SELECT * FROM external_identifier ORDER BY id',
+    );
     await add('data/story_arcs.json', 'SELECT * FROM story_arc ORDER BY id');
-    await add('data/story_arc_issues.json', 'SELECT * FROM story_arc_issue ORDER BY story_arc_id, sequence_index');
+    await add(
+      'data/story_arc_issues.json',
+      'SELECT * FROM story_arc_issue ORDER BY story_arc_id, sequence_index',
+    );
 
-    await add('data/categories.json', 'SELECT id, name, position, is_hidden, created_at FROM library_categories ORDER BY position, id');
-    await add('data/library_series.json', 'SELECT * FROM library_series ORDER BY id');
-    await add('data/library_issues.json', 'SELECT * FROM library_issue ORDER BY id');
+    await add(
+      'data/categories.json',
+      'SELECT id, name, position, is_hidden, created_at FROM library_categories ORDER BY position, id',
+    );
+    await add(
+      'data/library_series.json',
+      'SELECT * FROM library_series ORDER BY id',
+    );
+    await add(
+      'data/library_issues.json',
+      'SELECT * FROM library_issue ORDER BY id',
+    );
     await add(
       'data/local_library.json',
       '''SELECT sha256 AS contentSha256, file_name AS fileName,
@@ -84,11 +110,23 @@ class ComicVaultBackupExporter {
          WHERE c.sha256 IS NOT NULL AND c.sha256 <> ''
          ORDER BY c.sha256, l.target_type, l.target_id''',
     );
-    await add('data/tracking.json', 'SELECT * FROM user_series_state ORDER BY series_id');
-    await add('data/issue_tracking.json', 'SELECT * FROM user_issue_state ORDER BY issue_id');
-    await add('data/read_sessions.json', 'SELECT * FROM read_session ORDER BY id');
+    await add(
+      'data/tracking.json',
+      'SELECT * FROM user_series_state ORDER BY series_id',
+    );
+    await add(
+      'data/issue_tracking.json',
+      'SELECT * FROM user_issue_state ORDER BY issue_id',
+    );
+    await add(
+      'data/read_sessions.json',
+      'SELECT * FROM read_session ORDER BY id',
+    );
     await add('data/lists.json', 'SELECT * FROM reading_list ORDER BY id');
-    await add('data/list_items.json', 'SELECT * FROM reading_list_item ORDER BY reading_list_id, sequence_index');
+    await add(
+      'data/list_items.json',
+      'SELECT * FROM reading_list_item ORDER BY reading_list_id, sequence_index',
+    );
     await add(
       'data/bookmarks.json',
       '''SELECT c.sha256 AS contentSha256, b.page_index AS pageIndex,
@@ -108,42 +146,59 @@ class ComicVaultBackupExporter {
          WHERE c.sha256 IS NOT NULL AND c.sha256 <> ''
          ORDER BY c.sha256''',
     );
-    await add('data/settings.json', 'SELECT preference_key AS key, preference_value AS value FROM library_preferences ORDER BY preference_key');
+    await add(
+      'data/settings.json',
+      'SELECT preference_key AS key, preference_value AS value FROM library_preferences ORDER BY preference_key',
+    );
     await add(
       'data/source_repositories.json',
       'SELECT id, name, kind, base_uri AS baseUri, is_enabled AS isEnabled, added_at AS addedAt FROM comic_sources ORDER BY id',
     );
-    await add('data/saved_source_searches.json', 'SELECT id, source_id AS sourceId, query, created_at AS createdAt FROM source_saved_searches ORDER BY id');
-    await add('data/metadata_providers.json', 'SELECT id, display_name AS displayName, is_enabled AS isEnabled, configured_at AS configuredAt FROM metadata_provider_config ORDER BY id');
+    await add(
+      'data/saved_source_searches.json',
+      'SELECT id, source_id AS sourceId, query, created_at AS createdAt FROM source_saved_searches ORDER BY id',
+    );
+    await add(
+      'data/metadata_providers.json',
+      'SELECT id, display_name AS displayName, is_enabled AS isEnabled, configured_at AS configuredAt FROM metadata_provider_config ORDER BY id',
+    );
 
     final sourceRepositories =
-        datasets['data/source_repositories.json']! as List<Map<String, Object?>>;
-    datasets['data/source_repositories.json'] =
-        sourceRepositories.map((row) {
-      final raw = row['baseUri'];
-      if (raw is! String) return row;
-      final uri = Uri.tryParse(raw);
-      if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
-        return {...row, 'baseUri': null};
-      }
-      return {
-        ...row,
-        'baseUri': uri.replace(userInfo: '', query: null, fragment: null).toString(),
-      };
-    }).toList(growable: false);
+        datasets['data/source_repositories.json']!
+            as List<Map<String, Object?>>;
+    datasets['data/source_repositories.json'] = sourceRepositories
+        .map((row) {
+          final raw = row['baseUri'];
+          if (raw is! String) return row;
+          final uri = Uri.tryParse(raw);
+          if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+            return {...row, 'baseUri': null};
+          }
+          return {
+            ...row,
+            'baseUri': uri
+                .replace(userInfo: '', query: null, fragment: null)
+                .toString(),
+          };
+        })
+        .toList(growable: false);
 
     final userLibrary = <String, Object?>{
       'categories': datasets.remove('data/categories.json'),
       'series': datasets.remove('data/library_series.json'),
       'issues': datasets.remove('data/library_issues.json'),
       'localComics': datasets.remove('data/local_library.json'),
-      'localCategoryAssignments': datasets.remove('data/local_category_assignments.json'),
+      'localCategoryAssignments': datasets.remove(
+        'data/local_category_assignments.json',
+      ),
       'localFileLinks': datasets.remove('data/local_file_links.json'),
     };
     final tracking = <String, Object?>{
       'series': datasets.remove('data/tracking.json'),
       'issues': datasets.remove('data/issue_tracking.json'),
-      'localReadingProgress': datasets.remove('data/local_reading_progress.json'),
+      'localReadingProgress': datasets.remove(
+        'data/local_reading_progress.json',
+      ),
     };
     final lists = <String, Object?>{
       'lists': datasets.remove('data/lists.json'),
@@ -159,22 +214,37 @@ class ComicVaultBackupExporter {
     datasets['data/lists.json'] = lists;
     datasets['data/settings.json'] = settings;
 
-    final manifestBytes = utf8.encode(jsonEncode({
-      'format': 'comicvault-backup',
-      'formatVersion': formatVersion,
-      'createdAt': clock().toUtc().toIso8601String(),
-      'appVersion': appVersion,
-      'databaseSchemaVersion': database.schemaVersion,
-      'includes': [
-        'catalogue', 'library', 'tracking', 'bookmarks', 'lists',
-        'settings', 'sourceRepositories', 'localReadingProgress',
-      ],
-      'excludes': [
-        'comicFiles', 'comicPageBytes', 'absolutePaths', 'safUris',
-        'coverCachePaths', 'sourceCredentials', 'oauthTokens',
-        'syncTokens', 'syncOutbox', 'syncCheckpoints',
-      ],
-    }));
+    final manifestBytes = utf8.encode(
+      jsonEncode({
+        'format': 'comicvault-backup',
+        'formatVersion': formatVersion,
+        'createdAt': clock().toUtc().toIso8601String(),
+        'appVersion': appVersion,
+        'databaseSchemaVersion': database.schemaVersion,
+        'includes': [
+          'catalogue',
+          'library',
+          'tracking',
+          'bookmarks',
+          'lists',
+          'settings',
+          'sourceRepositories',
+          'localReadingProgress',
+        ],
+        'excludes': [
+          'comicFiles',
+          'comicPageBytes',
+          'absolutePaths',
+          'safUris',
+          'coverCachePaths',
+          'sourceCredentials',
+          'oauthTokens',
+          'syncTokens',
+          'syncOutbox',
+          'syncCheckpoints',
+        ],
+      }),
+    );
 
     final archive = Archive()
       ..addFile(ArchiveFile.bytes('manifest.json', manifestBytes));
@@ -183,14 +253,18 @@ class ComicVaultBackupExporter {
       final bytes = utf8.encode(jsonEncode(entry.value));
       totalBytes += bytes.length;
       if (totalBytes > maximumBytes) {
-        throw const FormatException('Backup exceeds the 64 MiB uncompressed size limit.');
+        throw const FormatException(
+          'Backup exceeds the 64 MiB uncompressed size limit.',
+        );
       }
       archive.addFile(ArchiveFile.bytes(entry.key, bytes));
     }
 
     final encoded = ZipEncoder().encode(archive);
     if (encoded.length > maximumBytes) {
-      throw const FormatException('Backup exceeds the 64 MiB archive size limit.');
+      throw const FormatException(
+        'Backup exceeds the 64 MiB archive size limit.',
+      );
     }
     return Uint8List.fromList(encoded);
   }

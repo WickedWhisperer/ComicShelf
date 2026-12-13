@@ -32,9 +32,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Backup export failed: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Backup export failed: $error')));
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -55,7 +55,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 children: [
                   const Icon(Icons.backup_outlined, size: 32),
                   const SizedBox(height: 12),
-                  Text('Manual backup', style: Theme.of(context).textTheme.titleLarge),
+                  Text(
+                    'Manual backup',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                   const SizedBox(height: 8),
                   const Text(
                     'Export your catalogue, library, tracking, reading lists, '
@@ -79,7 +82,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.file_upload_outlined),
-                    label: Text(_exporting ? 'Preparing backup…' : 'Export backup'),
+                    label: Text(
+                      _exporting ? 'Preparing backup…' : 'Export backup',
+                    ),
                   ),
                 ],
               ),

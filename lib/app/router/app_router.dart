@@ -68,10 +68,7 @@ final GoRouter appRouter = GoRouter(
         ),
       ],
     ),
-    GoRoute(
-      path: '/backup',
-      builder: (context, state) => const BackupScreen(),
-    ),
+    GoRoute(path: '/backup', builder: (context, state) => const BackupScreen()),
     GoRoute(
       path: '/account-sync',
       builder: (context, state) => const SyncAccountScreen(),

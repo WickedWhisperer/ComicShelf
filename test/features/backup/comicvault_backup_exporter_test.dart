@@ -68,7 +68,8 @@ void main() {
         file.name: utf8.decode(file.content as List<int>),
     };
 
-    final manifest = jsonDecode(files['manifest.json']!) as Map<String, dynamic>;
+    final manifest =
+        jsonDecode(files['manifest.json']!) as Map<String, dynamic>;
     expect(manifest['format'], 'comicvault-backup');
     expect(manifest['formatVersion'], 1);
     expect(manifest['databaseSchemaVersion'], database.schemaVersion);
@@ -78,9 +79,15 @@ void main() {
     expect(files['data/bookmarks.json'], contains('Favourite page'));
     expect(files['data/settings.json'], contains('dark'));
     expect(files.containsKey('data/user_library.json'), isTrue);
-    expect(files['data/source_repositories.json'], contains('https://example.org/api'));
+    expect(
+      files['data/source_repositories.json'],
+      contains('https://example.org/api'),
+    );
     expect(files['data/source_repositories.json'], isNot(contains('password')));
-    expect(files['data/source_repositories.json'], isNot(contains('token=secret')));
+    expect(
+      files['data/source_repositories.json'],
+      isNot(contains('token=secret')),
+    );
 
     final allContents = files.values.join('\n');
     expect(allContents, isNot(contains('content://private')));
