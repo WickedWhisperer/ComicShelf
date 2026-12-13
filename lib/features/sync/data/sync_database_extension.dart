@@ -38,6 +38,19 @@ extension SyncDatabaseExtension on ComicShelfDatabase {
     });
   }
 
+  Future<T> commitWithSyncEventFactory<T>({
+    required Future<SyncEvent> Function() eventBuilder,
+    required Future<T> Function() mutation,
+  }) {
+    return transaction(() async {
+      final event = await eventBuilder();
+      final result = await mutation();
+      await enqueueSyncEvent(event);
+      await _recordTextFieldClocks(event);
+      return result;
+    });
+  }
+
   Future<void> _recordTextFieldClocks(SyncEvent event) async {
     if (event.schemaVersion < 2) return;
 
@@ -73,6 +86,7 @@ extension SyncDatabaseExtension on ComicShelfDatabase {
           (currentValue != null && currentValue is! String)) {
         throw const FormatException('Invalid text field base value.');
       }
+      if (baseValue == currentValue) continue;
 
       await customInsert(
         '''

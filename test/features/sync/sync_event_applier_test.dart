@@ -579,6 +579,11 @@ void main() {
       final outbox = await database
           .customSelect('SELECT COUNT(*) AS count FROM sync_outbox')
           .getSingle();
+      final otherClocks = await database.customSelect('''
+              SELECT COUNT(*) AS count FROM sync_field_clock
+              WHERE entity_type = 'user_issue_state' AND entity_id = 'issue-1'
+                AND field_name <> 'notes'
+            ''').getSingle();
 
       expect(result.status, SyncApplyStatus.applied);
       expect(state.data['notes'], 'Remote edit');
@@ -591,6 +596,7 @@ void main() {
       expect(copy.data['status'], 'unresolved');
       expect(clock.data['current_value'], 'Remote edit');
       expect(clock.data['event_id'], remote.eventId);
+      expect(otherClocks.data['count'], 0);
       expect(outbox.data['count'], 0);
     },
   );

@@ -215,6 +215,7 @@ class IssueTrackingState {
     this.purchaseCurrency,
     this.purchaseStore,
     this.purchaseDate,
+    this.readStateIsManual = false,
   });
 
   final String issueId;
@@ -232,4 +233,8 @@ class IssueTrackingState {
   final String? purchaseCurrency;
   final String? purchaseStore;
   final DateTime? purchaseDate;
+
+  /// True only when read/unread was changed by an explicit user action.
+  /// Reader page-progress updates must leave this false.
+  final bool readStateIsManual;
 }

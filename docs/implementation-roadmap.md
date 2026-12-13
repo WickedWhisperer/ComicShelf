@@ -360,7 +360,7 @@ The UI keeps Mihon/Komikku's separation between local library, browse/search and
 - Supabase migration and RLS tests have passed in the local Supabase CI workflow. Flutter CI passed on the initial sync foundation; the latest auth/UI commits are awaiting their CI run.
   
 **Remaining implementation sequence:**
-- Conflict-copy storage foundation (schema v14) is implemented in PR #13. PR #14 adds schema v15 field clocks, backward-compatible v2 text base-value payloads, transaction-bound local event clock capture and remote applier conflict-copy integration. Actual UI/domain write call sites still need to emit v2 events, followed by two-device conflict/recovery validation.
+- Conflict-copy storage foundation (schema v14) is implemented in PR #13. PR #14 adds schema v15 field clocks, backward-compatible v2 text base-value payloads, transaction-bound local event clock capture and remote applier conflict-copy integration. Series and issue tracking-state database write APIs now emit schema-v2 events with prior text values captured before mutation; issue writes preserve the caller's explicit manual-read marker. The local row, outbox event and field clocks are transactionally committed. Two-device conflict/recovery validation remains outstanding.
 1. `feat(sync): add account-link preview and initial merge choice`
 2. `feat(sync): complete dependency-aware transactional appliers for typed sync entities, including list-revision conflict handling`
 3. `feat(sync): implement authenticated bounded upload/pull and atomic cursors`

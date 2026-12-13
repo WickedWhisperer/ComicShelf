@@ -184,6 +184,8 @@ extension SyncEventApplier on ComicShelfDatabase {
       final fieldName = entry.key as String;
       final remoteBaseValue = entry.value as String?;
       final remoteValue = payload[fieldName] as String?;
+      if (remoteBaseValue == remoteValue) continue;
+
       final localRow = await customSelect(
         '''
           SELECT base_value, current_value, updated_at, device_id, event_id
