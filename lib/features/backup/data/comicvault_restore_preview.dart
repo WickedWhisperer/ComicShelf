@@ -62,10 +62,7 @@ class ComicVaultRestorePreviewBuilder {
       ['id'],
     ),
     'data/story_arcs.json': _DatasetIdentity('story_arc', ['id']),
-    'data/story_arc_issues.json': _DatasetIdentity(
-      'story_arc_issue',
-      ['id'],
-    ),
+    'data/story_arc_issues.json': _DatasetIdentity('story_arc_issue', ['id']),
     'data/read_sessions.json': _DatasetIdentity('read_session', ['id']),
     'data/bookmarks.json': _DatasetIdentity(
       'comic_reader_bookmarks',
