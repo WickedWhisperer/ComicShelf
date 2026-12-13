@@ -116,8 +116,10 @@ class ComicVaultBackupExporter {
     await add('data/saved_source_searches.json', 'SELECT id, source_id AS sourceId, query, created_at AS createdAt FROM source_saved_searches ORDER BY id');
     await add('data/metadata_providers.json', 'SELECT id, display_name AS displayName, is_enabled AS isEnabled, configured_at AS configuredAt FROM metadata_provider_config ORDER BY id');
 
+    final sourceRepositories =
+        datasets['data/source_repositories.json']! as List<Map<String, Object?>>;
     datasets['data/source_repositories.json'] =
-        datasets['data/source_repositories.json']!.map((row) {
+        sourceRepositories.map((row) {
       final raw = row['baseUri'];
       if (raw is! String) return row;
       final uri = Uri.tryParse(raw);
