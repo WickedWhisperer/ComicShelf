@@ -182,6 +182,10 @@ begin
 end;
 $$;
 
+-- Force authenticated clients through the serialized RPC; direct table inserts could
+-- otherwise bypass per-user cursor serialization and idempotent batch validation.
+revoke insert on table public.sync_events from authenticated;
+
 revoke all on function public.push_sync_events(uuid, jsonb) from public, anon;
 revoke all on function public.pull_sync_events(uuid, bigint, integer) from public, anon;
 grant execute on function public.push_sync_events(uuid, jsonb) to authenticated;
