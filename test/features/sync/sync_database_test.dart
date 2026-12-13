@@ -153,7 +153,9 @@ void main() {
     expect(event.payload['readingStatus'], 'completed');
   });
 
-  test('issue tracking writes v2 field bases and preserves manual read state', () async {
+  test(
+    'issue tracking writes v2 field bases and preserves manual read state',
+    () async {
     await database.customStatement(
       "INSERT INTO series (id, title, sort_title, created_at, updated_at) VALUES ('series-issue-sync', 'Series', 'Series', 1, 1)",
     );
