@@ -469,3 +469,29 @@ Acceptance:
 - Add database snapshot extraction and user-selected `.comicvault` export.
 - Add validated restore preview and explicit merge/replace transaction.
 - Complete two-device offline/retry/recovery tests before any sync UI activation.
+
+
+## PR 19 — Two-device offline sync and retry recovery tests
+
+**Branch:** `test/sync-two-device-recovery`  
+**Base:** `feat/sync-account-link-enforcement` (PR #18)  
+**Status:** Implementation in progress; validation pending.  
+**Milestone:** 7 — Sync, accounts and backup.
+
+**Implemented in this slice**
+- Add a deterministic in-memory Supabase transport fake for auth, device registration, idempotent push and ordered pull.
+- Exercise two independent Drift databases sharing one server event log.
+- Simulate concurrent offline edits to the same category, synchronize in separate passes and verify deterministic convergence on both devices.
+- Verify each device advances only its own durable cursor.
+- Simulate an upload outage, assert the event remains unacknowledged with a bounded failure code and retry timestamp, then recover after the retry becomes due.
+- Verify successful retry is idempotent and the recovered event is applied/checkpointed.
+
+**Acceptance**
+- [ ] Two-device offline edits converge deterministically.
+- [ ] Each device checkpoint is independent and reaches the server revision it applied.
+- [ ] Failed upload does not acknowledge or lose the event.
+- [ ] Retry after the stored retry time uploads once and advances the cursor.
+- [ ] Flutter format, analyze, full tests and Android debug build pass.
+
+**Remaining physical-device gate**
+- Run the refresh-token, offline/online, account-switch and concurrent-edit flows on two real Android devices or emulators. The in-memory integration tests are not a substitute for physical-device verification.
