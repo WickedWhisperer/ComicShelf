@@ -58,7 +58,7 @@ void main() {
   SupabaseHttpResponse authResponse() => const SupabaseHttpResponse(
     200,
     '{"access_token":"user-jwt","refresh_token":"refresh","expires_in":3600,'
-        '"user":{"id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}}',
+    '"user":{"id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}}',
   );
 
   SyncEvent sampleEvent() => SyncEvent(
@@ -114,10 +114,7 @@ void main() {
         200,
         jsonEncode({
           'events': [
-            {
-              ...sampleEvent().toJson(),
-              'serverRevision': 7,
-            },
+            {...sampleEvent().toJson(), 'serverRevision': 7},
           ],
           'nextCursor': 7,
         }),
@@ -155,10 +152,7 @@ void main() {
   test('pull rejects a cursor that does not match the returned page', () async {
     final fake = FakeTransport([
       authResponse(),
-      const SupabaseHttpResponse(
-        200,
-        '{"events":[],"nextCursor":9}',
-      ),
+      const SupabaseHttpResponse(200, '{"events":[],"nextCursor":9}'),
     ]);
     final config = SupabaseAuthConfig(
       baseUrl: Uri.parse('https://example.supabase.co'),
@@ -182,7 +176,9 @@ void main() {
     );
   });
 
-  test('push rejects batches outside the server limit before networking', () async {
+  test(
+    'push rejects batches outside the server limit before networking',
+    () async {
     final fake = FakeTransport([authResponse()]);
     final config = SupabaseAuthConfig(
       baseUrl: Uri.parse('https://example.supabase.co'),
@@ -207,6 +203,7 @@ void main() {
       ),
       throwsArgumentError,
     );
-    expect(fake.requests, hasLength(1));
-  });
+      expect(fake.requests, hasLength(1));
+    },
+  );
 }
