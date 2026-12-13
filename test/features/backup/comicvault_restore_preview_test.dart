@@ -78,4 +78,3 @@ void main() {
     expect(publisherPreview.newRecords, 1);
   });
 }
-Formatted 3 files (3 changed) in 0.03 seconds.
