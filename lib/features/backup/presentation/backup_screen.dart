@@ -69,9 +69,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           _lastBackupSizeBytes = result.sizeBytes;
           _lastBackupScope = result.scope;
           _lastBackupFileName = result.fileName;
-          _statusError = result.statusSaved
-              ? null
-              : 'Backup was exported, but its status could not be saved locally.';
+          _statusError = result.statusSaved ? null : 'Backup was exported, but its status could not be saved locally.';
         });
       }
 
@@ -80,9 +78,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           : result.statusSaved
           ? 'Backup saved · ${_formatSize(result.sizeBytes)}'
           : 'Backup saved, but status details could not be saved.';
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -105,7 +102,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       final documents = await storage.pickComicFiles();
       if (documents.isEmpty) return;
       final candidates = documents
-          .where((document) => document.name.toLowerCase().endsWith('.comicvault'))
+          .where(
+            (document) => document.name.toLowerCase().endsWith('.comicvault'),
+          )
           .toList(growable: false);
       if (candidates.isEmpty) {
         throw const FormatException(
@@ -113,9 +112,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         );
       }
       if (candidates.length > 1) {
-        throw const FormatException(
-          'Select one .comicvault file at a time.',
-        );
+        throw const FormatException('Select one .comicvault file at a time.');
       }
 
       cached = await storage.copyToCache(
@@ -127,9 +124,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       final validation = ComicVaultBackupValidator(
         supportedDatabaseSchemaVersion: database.schemaVersion,
       ).validate(bytes);
-      final preview = await ComicVaultRestorePreviewBuilder(
-        database: database,
-      ).build(validation);
+      final preview = await ComicVaultRestorePreviewBuilder(database: database)
+          .build(validation);
       if (!mounted) return;
       setState(() => _preview = preview);
     } catch (error) {
@@ -303,7 +299,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                     Text(
                       'Backup created: ${_formatDate(preview.validation.createdAt.toIso8601String())}',
                     ),
-                    Text('Created with app version ${preview.validation.appVersion}'),
+                    Text(
+                      'Created with app version ${preview.validation.appVersion}',
+                    ),
                     const SizedBox(height: 12),
                     Row(
                       children: [
@@ -371,10 +369,7 @@ class _PreviewTotal extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          value.toString(),
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
+        Text(value.toString(), style: Theme.of(context).textTheme.titleLarge),
         Text(label, style: Theme.of(context).textTheme.bodySmall),
       ],
     );
