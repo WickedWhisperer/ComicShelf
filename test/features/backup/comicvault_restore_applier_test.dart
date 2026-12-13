@@ -170,6 +170,45 @@ void main() {
     },
   );
 
+  test('replace clears stale metadata provenance and candidates', () async {
+    final source = ComicShelfDatabase(NativeDatabase.memory());
+    addTearDown(source.close);
+    await target.customStatement(
+      "INSERT INTO publisher (id, name, slug, created_at) "
+      "VALUES ('local-publisher', 'Local Press', 'local-press', 1)",
+    );
+    await target.customStatement(
+      "INSERT INTO series (id, title, sort_title, publisher_id, created_at, updated_at) "
+      "VALUES ('local-series', 'Local Series', 'local series', 'local-publisher', 1, 1)",
+    );
+    await target.customStatement(
+      "INSERT INTO metadata_field_provenance "
+      "(id, entity_type, entity_id, field_name, provider, retrieved_at) "
+      "VALUES ('provenance-1', 'series', 'local-series', 'title', 'provider', 1)",
+    );
+    await target.customStatement(
+      "INSERT INTO metadata_field_candidate "
+      "(id, entity_type, entity_id, field_name, provider, candidate_value, retrieved_at) "
+      "VALUES ('candidate-1', 'series', 'local-series', 'title', 'provider', 'Old title', 1)",
+    );
+
+    final plan = await planFrom(source, mode: ComicVaultRestoreMode.replace);
+    await ComicVaultRestoreApplier(database: target).apply(
+      plan,
+      confirmedMode: ComicVaultRestoreMode.replace,
+      userConfirmed: true,
+    );
+
+    final provenance = await target
+        .customSelect('SELECT COUNT(*) AS count FROM metadata_field_provenance')
+        .getSingle();
+    final candidates = await target
+        .customSelect('SELECT COUNT(*) AS count FROM metadata_field_candidate')
+        .getSingle();
+    expect(provenance.data['count'], 0);
+    expect(candidates.data['count'], 0);
+  });
+
   test('requires explicit confirmation and matching mode', () async {
     final source = ComicShelfDatabase(NativeDatabase.memory());
     addTearDown(source.close);
