@@ -22,7 +22,7 @@ begin
   end if;
 
   if p_device_id is null
-     or jsonb_typeof(p_events) <> 'array'
+     or jsonb_typeof(p_events) is distinct from 'array'
      or jsonb_array_length(p_events) < 1
      or jsonb_array_length(p_events) > 50 then
     raise exception 'invalid_sync_batch' using errcode = '22023';
@@ -38,13 +38,14 @@ begin
   if exists (
     select 1
     from jsonb_array_elements(p_events) e(value)
-    where jsonb_typeof(e.value) <> 'object'
+    where jsonb_typeof(e.value) is distinct from 'object'
        or e.value->>'deviceId' is distinct from p_device_id::text
        or nullif(e.value->>'eventId', '') is null
        or nullif(e.value->>'entityType', '') is null
        or nullif(e.value->>'entityId', '') is null
-       or e.value->>'operation' not in ('upsert', 'delete')
-       or jsonb_typeof(e.value->'payload') <> 'object'
+       or (e.value->>'operation' is distinct from 'upsert'
+        and e.value->>'operation' is distinct from 'delete')
+       or jsonb_typeof(e.value->'payload') is distinct from 'object'
        or coalesce((e.value->>'schemaVersion')::integer, 0) < 1
        or pg_column_size(e.value->'payload') > 262144
   ) then
