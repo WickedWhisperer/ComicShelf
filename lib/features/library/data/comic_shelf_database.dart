@@ -1854,7 +1854,8 @@ class ComicShelfDatabase extends GeneratedDatabase {
               readAt: status == IssueReadingStatus.read ? updatedAt : null,
               rating: (data['rating'] as num?)?.toDouble(),
               notes: data['notes'] as String?,
-              ownershipStatus: data['ownership_status'] as String? ?? 'notOwned',
+              ownershipStatus:
+                  data['ownership_status'] as String? ?? 'notOwned',
               ownedFormat: data['owned_format'] as String?,
               condition: data['condition'] as String?,
               grade: data['grade'] as String?,
