@@ -130,7 +130,7 @@ void main() {
     );
     expect(
       await database.getLibraryPreference('backup.lastExportScope'),
-      BackupExportResult.scope,
+      BackupExportResult.defaultScope,
     );
     expect(
       await database.getLibraryPreference('backup.lastExportFileName'),
