@@ -132,19 +132,16 @@ void main() {
     );
 
     final preview = await previewFrom(source);
-    final plan = await ComicVaultRestorePlanner(database: target).build(
-      preview,
-      mode: ComicVaultRestoreMode.merge,
-    );
+    final plan = await ComicVaultRestorePlanner(database: target)
+        .build(preview, mode: ComicVaultRestoreMode.merge);
 
     expect(plan.canApply, isFalse);
     expect(
       plan.conflicts.any(
-        (conflict) => conflict.reason.contains('linked issue record is missing'),
+        (conflict) =>
+            conflict.reason.contains('linked issue record is missing'),
       ),
       isTrue,
     );
   });
-
-
 }

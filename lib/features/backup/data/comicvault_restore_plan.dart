@@ -773,7 +773,6 @@ class ComicVaultRestorePlanner {
     }
   }
 
-
   Future<void> _validateLocalFileLinks(
     List<ComicVaultRestoreOperation> operations,
     Map<String, List<ComicVaultRestoreOperation>> staged,
@@ -790,7 +789,9 @@ class ComicVaultRestorePlanner {
     for (final operation in operations) {
       final targetType = operation.values['target_type'];
       final targetId = operation.values['target_id'];
-      final targetTable = targetType is String ? targetTables[targetType] : null;
+      final targetTable = targetType is String
+          ? targetTables[targetType]
+          : null;
       if (targetTable == null || targetId is! String || targetId.isEmpty) {
         conflicts.add(
           ComicVaultRestoreConflict(
@@ -802,17 +803,18 @@ class ComicVaultRestorePlanner {
         continue;
       }
       final targetOperations = staged[targetTable];
-      var exists = targetOperations?.any(
-            (target) => target.values['id'] == targetId,
-          ) ??
+      var exists =
+          targetOperations?.any((target) => target.values['id'] == targetId) ??
           false;
       if (!exists &&
           (mode == ComicVaultRestoreMode.merge ||
               !_replaceManagedTables.contains(targetTable))) {
-        final rows = await database.customSelect(
-          'SELECT 1 FROM $targetTable WHERE id = ? LIMIT 1',
-          variables: [Variable.withString(targetId)],
-        ).get();
+        final rows = await database
+            .customSelect(
+              'SELECT 1 FROM $targetTable WHERE id = ? LIMIT 1',
+              variables: [Variable.withString(targetId)],
+            )
+            .get();
         exists = rows.isNotEmpty;
       }
       if (!exists) {

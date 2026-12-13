@@ -194,61 +194,59 @@ void main() {
     );
   });
 
-  test('replace preserves categories assigned to unmatched local files', () async {
-    final source = ComicShelfDatabase(NativeDatabase.memory());
-    addTearDown(source.close);
-    await target.customStatement(
-      'INSERT INTO local_comics '
-      '(id, source_uri, file_name, file_size, imported_at, page_count, cover_path, sha256) '
-      "VALUES ('unmatched-file', 'content://local', 'local.cbz', 100, 1, 1, '/local.jpg', 'local-only-hash')",
-    );
-    await target.customStatement(
-      "INSERT INTO library_categories (id, name, position, created_at) "
-      "VALUES ('local-category', 'Local category', 0, 1)",
-    );
-    await target.customStatement(
-      "INSERT INTO comic_category_assignments (comic_id, category_id) "
-      "VALUES ('unmatched-file', 'local-category')",
-    );
+  test(
+    'replace preserves categories assigned to unmatched local files',
+    () async {
+      final source = ComicShelfDatabase(NativeDatabase.memory());
+      addTearDown(source.close);
+      await target.customStatement(
+        'INSERT INTO local_comics '
+        '(id, source_uri, file_name, file_size, imported_at, page_count, cover_path, sha256) '
+        "VALUES ('unmatched-file', 'content://local', 'local.cbz', 100, 1, 1, '/local.jpg', 'local-only-hash')",
+      );
+      await target.customStatement(
+        "INSERT INTO library_categories (id, name, position, created_at) "
+        "VALUES ('local-category', 'Local category', 0, 1)",
+      );
+      await target.customStatement(
+        "INSERT INTO comic_category_assignments (comic_id, category_id) "
+        "VALUES ('unmatched-file', 'local-category')",
+      );
 
-    final plan = await planFrom(
-      source,
-      mode: ComicVaultRestoreMode.replace,
-    );
-    expect(plan.preservedCategoryIds, contains('local-category'));
-    await ComicVaultRestoreApplier(database: target).apply(
-      plan,
-      confirmedMode: ComicVaultRestoreMode.replace,
-      userConfirmed: true,
-    );
+      final plan = await planFrom(source, mode: ComicVaultRestoreMode.replace);
+      expect(plan.preservedCategoryIds, contains('local-category'));
+      await ComicVaultRestoreApplier(database: target).apply(
+        plan,
+        confirmedMode: ComicVaultRestoreMode.replace,
+        userConfirmed: true,
+      );
 
-    final category = await target
-        .customSelect(
-          'SELECT name FROM library_categories WHERE id = ?',
-          variables: [Variable.withString('local-category')],
-        )
-        .getSingle();
-    final assignment = await target
-        .customSelect(
-          'SELECT COUNT(*) AS count FROM comic_category_assignments '
-          'WHERE comic_id = ? AND category_id = ?',
-          variables: [
-            Variable.withString('unmatched-file'),
-            Variable.withString('local-category'),
-          ],
-        )
-        .getSingle();
-    final file = await target
-        .customSelect(
-          'SELECT id FROM local_comics WHERE id = ?',
-          variables: [Variable.withString('unmatched-file')],
-        )
-        .getSingle();
+      final category = await target
+          .customSelect(
+            'SELECT name FROM library_categories WHERE id = ?',
+            variables: [Variable.withString('local-category')],
+          )
+          .getSingle();
+      final assignment = await target
+          .customSelect(
+            'SELECT COUNT(*) AS count FROM comic_category_assignments '
+            'WHERE comic_id = ? AND category_id = ?',
+            variables: [
+              Variable.withString('unmatched-file'),
+              Variable.withString('local-category'),
+            ],
+          )
+          .getSingle();
+      final file = await target
+          .customSelect(
+            'SELECT id FROM local_comics WHERE id = ?',
+            variables: [Variable.withString('unmatched-file')],
+          )
+          .getSingle();
 
-    expect(category.data['name'], 'Local category');
-    expect(assignment.data['count'], 1);
-    expect(file.data['id'], 'unmatched-file');
-  });
-
-
+      expect(category.data['name'], 'Local category');
+      expect(assignment.data['count'], 1);
+      expect(file.data['id'], 'unmatched-file');
+    },
+  );
 }
