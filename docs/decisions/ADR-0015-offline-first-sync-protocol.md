@@ -28,7 +28,7 @@ A naive direct-to-cloud write path would make user actions dependent on network 
 
 ## Versioned text conflict payloads
 
-Schema v2 preserves the existing typed entity contract while adding explicit prior-value snapshots for allowlisted text fields on series/issue user state. Schema v1 remains readable and does not require base values. V2 codec validation is implemented, but local write-path capture and transactional remote conflict-copy integration must be completed before this policy is end-to-end.
+Schema v2 preserves the existing typed entity contract while adding explicit prior-value snapshots for allowlisted text fields on series/issue user state. Schema v1 remains readable and does not require base values. A local `sync_field_clock` records the base/current value and event identity in the same transaction as a v2 outbox event. The remote applier uses those clocks to detect same-base divergent edits, applies the deterministic winner and stores the losing text in `sync_conflict_copy` in the same transaction as the receipt. UI/domain edit call sites still need to produce v2 events; older v1 events remain compatible but cannot preserve text conflicts.
 
 ## Consequences
 
