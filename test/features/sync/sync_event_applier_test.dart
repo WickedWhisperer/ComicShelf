@@ -275,6 +275,83 @@ void main() {
     expect(rows.map((row) => row.data['id']).toList(), ['existing']);
   });
 
+  test('equal concurrent revisions converge by event ordering, not arrival order', () async {
+    final earlier = event(
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      type: 'reading_list_revision',
+      entityId: 'list-1',
+      createdAt: DateTime.utc(2026, 12, 12, 1),
+      payload: const {
+        'revision': 1,
+        'items': [
+          {
+            'id': 'earlier-entry',
+            'issueId': null,
+            'seriesId': null,
+            'seriesTitleSnapshot': 'Earlier',
+            'displayNumberSnapshot': '1',
+            'issueTitleSnapshot': null,
+            'role': 'main',
+            'isOptional': false,
+            'sequenceIndex': 0,
+            'notes': null,
+          },
+        ],
+      },
+    );
+    final later = event(
+      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      type: 'reading_list_revision',
+      entityId: 'list-1',
+      createdAt: DateTime.utc(2026, 12, 12, 2),
+      payload: const {
+        'revision': 1,
+        'items': [
+          {
+            'id': 'later-entry',
+            'issueId': null,
+            'seriesId': null,
+            'seriesTitleSnapshot': 'Later',
+            'displayNumberSnapshot': '2',
+            'issueTitleSnapshot': null,
+            'role': 'main',
+            'isOptional': false,
+            'sequenceIndex': 0,
+            'notes': null,
+          },
+        ],
+      },
+    );
+
+    await database.customStatement(
+      "INSERT INTO reading_list (id, title, list_type, created_at, updated_at) VALUES ('list-1', 'Event', 'event', 1, 1)",
+    );
+    await database.applyRemoteSyncEvent(earlier);
+    await database.applyRemoteSyncEvent(later);
+    final firstOrder = await database.customSelect(
+      'SELECT id FROM reading_list_item WHERE reading_list_id = ?',
+      variables: [Variable.withString('list-1')],
+    ).get();
+
+    final reverseDatabase = ComicShelfDatabase(NativeDatabase.memory());
+    try {
+      await reverseDatabase.customStatement(
+        "INSERT INTO reading_list (id, title, list_type, created_at, updated_at) VALUES ('list-1', 'Event', 'event', 1, 1)",
+      );
+      await reverseDatabase.applyRemoteSyncEvent(later);
+      await reverseDatabase.applyRemoteSyncEvent(earlier);
+      final reverseOrder = await reverseDatabase.customSelect(
+        'SELECT id FROM reading_list_item WHERE reading_list_id = ?',
+        variables: [Variable.withString('list-1')],
+      ).get();
+
+      expect(firstOrder.single.data['id'], 'later-entry');
+      expect(reverseOrder.single.data['id'], 'later-entry');
+    } finally {
+      await reverseDatabase.close();
+    }
+  });
+
   test('missing reading-list item dependency rolls back the whole revision', () async {
     await database.customStatement(
       "INSERT INTO reading_list (id, title, list_type, created_at, updated_at, revision) VALUES ('list-1', 'Event', 'event', 1, 1, 1)",
