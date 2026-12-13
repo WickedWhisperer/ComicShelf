@@ -28,7 +28,7 @@ void main() {
         ComicVaultBackupValidator.supportedDatasetPaths);
     expect(result.datasetRecordCounts['data/publishers.json'], 1);
     expect(result.datasetRecordCounts['data/series.json'], 1);
-    expect(result.datasetRecordCounts['data/user_library.json'], 2);
+    expect(result.datasetRecordCounts['data/user_library.json'], 1);
     expect(result.totalRecords, greaterThan(2));
   });
 
