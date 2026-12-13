@@ -153,41 +153,6 @@ void main() {
     );
   });
 
-  test('reports replace deletions and preserved local files', () async {
-    final source = ComicShelfDatabase(NativeDatabase.memory());
-    addTearDown(source.close);
-    await target.customStatement(
-      'INSERT INTO local_comics '
-      '(id, source_uri, file_name, file_size, imported_at, page_count, cover_path, sha256) '
-      "VALUES ('unmatched-file', 'content://local', 'local.cbz', 100, 1, 1, '/local.jpg', 'local-only-hash')",
-    );
-    await target.customStatement(
-      "INSERT INTO publisher (id, name, slug, created_at) "
-      "VALUES ('local-publisher', 'Local Press', 'local-press', 1)",
-    );
-    await target.customStatement(
-      "INSERT INTO series (id, title, sort_title, publisher_id, created_at, updated_at) "
-      "VALUES ('local-series', 'Local Series', 'local series', 'local-publisher', 1, 1)",
-    );
-    await target.customStatement(
-      "INSERT INTO issue (id, series_id, display_number, created_at, updated_at) "
-      "VALUES ('local-issue', 'local-series', '1', 1, 1)",
-    );
-
-    final preview = await previewFrom(source);
-    final plan = await ComicVaultRestorePlanner(database: target).build(
-      preview,
-      mode: ComicVaultRestoreMode.replace,
-    );
-
-    expect(plan.canApply, isTrue);
-    expect(plan.deleteCounts['publisher'], 1);
-    expect(plan.deleteCounts['series'], 1);
-    expect(plan.deleteCounts['issue'], 1);
-    expect(plan.deleteCount, greaterThanOrEqualTo(3));
-    expect(plan.preservedLocalFileCount, 1);
-  });
-
   test('blocks local file links to missing catalogue records', () async {
     final source = ComicShelfDatabase(NativeDatabase.memory());
     addTearDown(source.close);
@@ -221,49 +186,44 @@ void main() {
     );
   });
 
-  test(
-    'allows replace when backup retains a catalogue target linked by an unmatched comic',
-    () async {
-      final source = ComicShelfDatabase(NativeDatabase.memory());
-      addTearDown(source.close);
-      for (final database in [source, target]) {
-        await database.customStatement(
-          "INSERT INTO publisher (id, name, slug, created_at) "
-          "VALUES ('publisher-1', 'Press', 'press', 1)",
-        );
-        await database.customStatement(
-          "INSERT INTO series (id, title, sort_title, publisher_id, created_at, updated_at) "
-          "VALUES ('series-1', 'Series', 'series', 'publisher-1', 1, 1)",
-        );
-        await database.customStatement(
-          "INSERT INTO issue (id, series_id, display_number, created_at, updated_at) "
-          "VALUES ('issue-1', 'series-1', '1', 1, 1)",
-        );
-      }
-      await target.customStatement(
-        'INSERT INTO local_comics '
-        '(id, source_uri, file_name, file_size, imported_at, page_count, cover_path, sha256) '
-        "VALUES ('unmatched-file', 'content://local', 'local.cbz', 100, 1, 1, '/local.jpg', 'local-only-hash')",
+  test('allows replace when backup retains a catalogue target linked by an unmatched comic', () async {
+    final source = ComicShelfDatabase(NativeDatabase.memory());
+    addTearDown(source.close);
+    for (final database in [source, target]) {
+      await database.customStatement(
+        "INSERT INTO publisher (id, name, slug, created_at) "
+        "VALUES ('publisher-1', 'Press', 'press', 1)",
       );
-      await target.customStatement(
-        "INSERT INTO local_file_link "
-        "(id, local_comic_id, target_type, target_id, match_confidence, match_source, linked_at) "
-        "VALUES ('local-link', 'unmatched-file', 'issue', 'issue-1', 1.0, 'manual', 1)",
+      await database.customStatement(
+        "INSERT INTO series (id, title, sort_title, publisher_id, created_at, updated_at) "
+        "VALUES ('series-1', 'Series', 'series', 'publisher-1', 1, 1)",
       );
-
-      final preview = await previewFrom(source);
-      final plan = await ComicVaultRestorePlanner(database: target).build(
-        preview,
-        mode: ComicVaultRestoreMode.replace,
+      await database.customStatement(
+        "INSERT INTO issue (id, series_id, display_number, created_at, updated_at) "
+        "VALUES ('issue-1', 'series-1', '1', 1, 1)",
       );
+    }
+    await target.customStatement(
+      'INSERT INTO local_comics '
+      '(id, source_uri, file_name, file_size, imported_at, page_count, cover_path, sha256) '
+      "VALUES ('unmatched-file', 'content://local', 'local.cbz', 100, 1, 1, '/local.jpg', 'local-only-hash')",
+    );
+    await target.customStatement(
+      "INSERT INTO local_file_link "
+      "(id, local_comic_id, target_type, target_id, match_confidence, match_source, linked_at) "
+      "VALUES ('local-link', 'unmatched-file', 'issue', 'issue-1', 1.0, 'manual', 1)",
+    );
 
-      expect(plan.canApply, isTrue);
-      expect(
-        plan.conflicts.where((conflict) => conflict.dataset == 'local file links'),
-        isEmpty,
-      );
-    },
-  );
+    final preview = await previewFrom(source);
+    final plan = await ComicVaultRestorePlanner(database: target)
+        .build(preview, mode: ComicVaultRestoreMode.replace);
 
-
+    expect(plan.canApply, isTrue);
+    expect(
+      plan.conflicts.where(
+        (conflict) => conflict.dataset == 'local file links',
+      ),
+      isEmpty,
+    );
+  });
 }

@@ -51,8 +51,6 @@ class ComicVaultRestorePlan {
     required this.ambiguousFileRecords,
     required this.matchedLocalFileIds,
     required this.preservedCategoryIds,
-    required this.deleteCounts,
-    required this.preservedLocalFileCount,
   });
 
   final ComicVaultRestoreMode mode;
@@ -63,48 +61,16 @@ class ComicVaultRestorePlan {
   final int ambiguousFileRecords;
   final Set<String> matchedLocalFileIds;
   final Set<String> preservedCategoryIds;
-  final Map<String, int> deleteCounts;
-  final int preservedLocalFileCount;
 
   bool get canApply => conflicts.isEmpty && ambiguousFileRecords == 0;
   int get insertCount => operations.where((item) => !item.isUpdate).length;
   int get updateCount => operations.where((item) => item.isUpdate).length;
-  int get deleteCount =>
-      deleteCounts.values.fold(0, (total, count) => total + count);
 }
 
 class ComicVaultRestorePlanner {
   const ComicVaultRestorePlanner({required this.database});
 
   final ComicShelfDatabase database;
-
-  static const replaceDeleteOrder = <String>[
-    'metadata_field_candidate',
-    'metadata_field_provenance',
-    'reading_list_item',
-    'reading_list',
-    'story_arc_issue',
-    'story_arc',
-    'read_session',
-    'user_issue_state',
-    'user_series_state',
-    'library_issue',
-    'library_series',
-    'issue_credit',
-    'issue_variant',
-    'edition_issue',
-    'external_identifier',
-    'issue',
-    'edition',
-    'series',
-    'imprint',
-    'creator',
-    'publisher',
-    'source_saved_searches',
-    'comic_sources',
-    'metadata_provider_config',
-    'library_preferences',
-  ];
 
   static const _replaceManagedTables = <String>{
     'creator',
@@ -180,8 +146,6 @@ class ComicVaultRestorePlanner {
     late String fingerprint;
     final matchedLocalFileIds = <String>{};
     final preservedCategoryIds = <String>{};
-    late Map<String, int> deleteCounts;
-    var preservedLocalFileCount = 0;
 
     await database.transaction(() async {
       final localFiles = await _localFileMatches();
@@ -503,18 +467,6 @@ class ComicVaultRestorePlanner {
           staged,
           conflicts,
         );
-        deleteCounts = await _countReplaceDeletions(
-          matchedLocalFileIds,
-          preservedCategoryIds,
-        );
-        final localComicCount = await database
-            .customSelect('SELECT COUNT(*) AS count FROM local_comics')
-            .getSingle();
-        preservedLocalFileCount =
-            (localComicCount.data['count'] as int) -
-            matchedLocalFileIds.length;
-      } else {
-        deleteCounts = const {};
       }
 
       // The preview already reports unmatched/ambiguous file records. Include
@@ -537,8 +489,6 @@ class ComicVaultRestorePlanner {
       ambiguousFileRecords: ambiguousFiles,
       matchedLocalFileIds: Set.unmodifiable(matchedLocalFileIds),
       preservedCategoryIds: Set.unmodifiable(preservedCategoryIds),
-      deleteCounts: Map.unmodifiable(deleteCounts),
-      preservedLocalFileCount: preservedLocalFileCount,
     );
   }
 
@@ -994,72 +944,6 @@ class ComicVaultRestorePlanner {
         ),
       );
     }
-  }
-
-  Future<Map<String, int>> _countReplaceDeletions(
-    Set<String> matchedLocalFileIds,
-    Set<String> preservedCategoryIds,
-  ) async {
-    final counts = <String, int>{};
-
-    Future<void> countTable(
-      String table, {
-      String? where,
-      List<String> ids = const [],
-    }) async {
-      final sql = 'SELECT COUNT(*) AS count FROM "$table"'
-          '${where == null ? '' : ' WHERE $where'}';
-      final result = await database
-          .customSelect(
-            sql,
-            variables: ids.map(Variable.withString).toList(),
-          )
-          .getSingle();
-      final count = result.data['count'] as int;
-      if (count > 0) counts[table] = count;
-    }
-
-    for (final table in replaceDeleteOrder) {
-      await countTable(table);
-    }
-
-    if (matchedLocalFileIds.isNotEmpty) {
-      final ids = matchedLocalFileIds.toList(growable: false);
-      final placeholders = List.filled(ids.length, '?').join(', ');
-      await countTable(
-        'comic_category_assignments',
-        where: 'comic_id IN ($placeholders)',
-        ids: ids,
-      );
-      await countTable(
-        'local_file_link',
-        where: 'local_comic_id IN ($placeholders)',
-        ids: ids,
-      );
-      await countTable(
-        'comic_reader_bookmarks',
-        where: 'comic_id IN ($placeholders)',
-        ids: ids,
-      );
-      await countTable(
-        'comic_reader_progress',
-        where: 'comic_id IN ($placeholders)',
-        ids: ids,
-      );
-    }
-
-    if (preservedCategoryIds.isEmpty) {
-      await countTable('library_categories');
-    } else {
-      final ids = preservedCategoryIds.toList(growable: false);
-      final placeholders = List.filled(ids.length, '?').join(', ');
-      await countTable(
-        'library_categories',
-        where: 'id NOT IN ($placeholders)',
-        ids: ids,
-      );
-    }
-    return Map.unmodifiable(counts);
   }
 
   Future<Set<String>> _collectPreservedCategories(
