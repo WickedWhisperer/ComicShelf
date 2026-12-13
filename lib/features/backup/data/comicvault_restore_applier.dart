@@ -22,10 +22,7 @@ class ComicVaultRestoreApplyResult {
 /// constraint failure, injected cancellation or foreign-key failure aborts the
 /// transaction and leaves the database unchanged.
 class ComicVaultRestoreApplier {
-  ComicVaultRestoreApplier({
-    required this.database,
-    this.beforeOperation,
-  });
+  ComicVaultRestoreApplier({required this.database, this.beforeOperation});
 
   final ComicShelfDatabase database;
   final Future<void> Function(int operationIndex)? beforeOperation;
