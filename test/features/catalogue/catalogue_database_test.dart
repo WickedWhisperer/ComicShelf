@@ -15,11 +15,11 @@ void main() {
     await database.close();
   });
 
-  test('creates schema v14 and keeps issue display numbers as text', () async {
+  test('creates schema v15 and keeps issue display numbers as text', () async {
     final version = await database
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(version.data['user_version'], 14);
+    expect(version.data['user_version'], 15);
 
     await database.insertPublisher(
       const Publisher(id: 'dc', name: 'DC Comics', slug: 'dc-comics'),
