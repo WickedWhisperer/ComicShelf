@@ -867,6 +867,10 @@ Map<String, String?> _nullableStringMap(
     }
     result[entry.key as String] = value as String?;
   }
+  if (result.keys.toSet().length != allowedFields.length ||
+      !allowedFields.every(result.containsKey)) {
+    throw FormatException('Incomplete sync field-base map: ' + key);
+  }
   return result;
 }
 
