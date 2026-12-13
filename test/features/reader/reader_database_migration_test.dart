@@ -128,7 +128,7 @@ void main() {
     });
 
     test(
-      'upgrades a schema v2 database through v3, v4 and v5 to v10',
+      'upgrades a schema v2 database through v3, v4 and v5 to v13',
       () async {
         final directory = await Directory.systemTemp.createTemp(
           'comic-shelf-schema-v2-',
