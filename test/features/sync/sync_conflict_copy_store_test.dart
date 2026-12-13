@@ -31,7 +31,9 @@ void main() {
     );
   }
 
-  test('stores losing concurrent note and lists it for review', () async {
+  test(
+    'stores losing concurrent note and lists it for review',
+    () async {
     final result = await database.mergeAndStoreTextConflict(
       entityType: 'user_series_state',
       entityId: 'series-1',
@@ -59,9 +61,12 @@ void main() {
     expect(copies.single.losingValue, 'Local edit');
     expect(copies.single.winningValue, 'Remote edit');
     expect(copies.single.status, 'unresolved');
-  });
+    },
+  );
 
-  test('does not create a copy for edits based on different values', () async {
+  test(
+    'does not create a copy for edits based on different values',
+    () async {
     await database.mergeAndStoreTextConflict(
       entityType: 'user_issue_state',
       entityId: 'issue-1',
@@ -82,7 +87,8 @@ void main() {
       ),
     );
     expect(await database.getUnresolvedSyncConflictCopies(), isEmpty);
-  });
+    },
+  );
 
   test(
     'resolves and dismisses copies without deleting their history',
