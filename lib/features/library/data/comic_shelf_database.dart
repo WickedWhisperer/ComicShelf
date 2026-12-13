@@ -241,27 +241,11 @@ class ComicShelfDatabase extends GeneratedDatabase {
         final readingListColumns = await customSelect(
           'PRAGMA table_info(reading_list)',
         ).get();
-        final existingColumns = readingListColumns
-            .map((row) => row.data['name'] as String)
-            .toSet();
-        if (!existingColumns.contains('revision')) {
+        if (!readingListColumns.any(
+          (row) => row.data['name'] == 'revision',
+        )) {
           await customStatement(
             'ALTER TABLE reading_list ADD COLUMN revision INTEGER NOT NULL DEFAULT 0',
-          );
-        }
-        if (!existingColumns.contains('revision_created_at')) {
-          await customStatement(
-            'ALTER TABLE reading_list ADD COLUMN revision_created_at INTEGER',
-          );
-        }
-        if (!existingColumns.contains('revision_device_id')) {
-          await customStatement(
-            'ALTER TABLE reading_list ADD COLUMN revision_device_id TEXT',
-          );
-        }
-        if (!existingColumns.contains('revision_event_id')) {
-          await customStatement(
-            'ALTER TABLE reading_list ADD COLUMN revision_event_id TEXT',
           );
         }
       }
@@ -577,10 +561,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
         story_arc_id TEXT REFERENCES story_arc(id) ON DELETE SET NULL,
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL,
-        revision INTEGER NOT NULL DEFAULT 0,
-        revision_created_at INTEGER,
-        revision_device_id TEXT,
-        revision_event_id TEXT
+        revision INTEGER NOT NULL DEFAULT 0
       )
     ''');
     await customStatement(
