@@ -73,10 +73,11 @@ void main() {
     expect(manifest['formatVersion'], 1);
     expect(manifest['databaseSchemaVersion'], database.schemaVersion);
     expect(files['data/series.json'], contains('Example Series'));
-    expect(files['data/issue_tracking.json'], contains('owned'));
-    expect(files['data/local_reading_progress.json'], contains('abc123'));
+    expect(files['data/tracking.json'], contains('owned'));
+    expect(files['data/tracking.json'], contains('abc123'));
     expect(files['data/bookmarks.json'], contains('Favourite page'));
     expect(files['data/settings.json'], contains('dark'));
+    expect(files.containsKey('data/user_library.json'), isTrue);
     expect(files['data/source_repositories.json'], contains('https://example.org/api'));
     expect(files['data/source_repositories.json'], isNot(contains('password')));
     expect(files['data/source_repositories.json'], isNot(contains('token=secret')));
