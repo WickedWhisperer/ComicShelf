@@ -39,6 +39,7 @@ void main() {
       final publisherPreview = preview.datasets.singleWhere(
         (dataset) => dataset.path == 'data/publishers.json',
       );
+
       expect(publisherPreview.backupRecords, 1);
       expect(publisherPreview.existingRecords, 1);
       expect(publisherPreview.newRecords, 0);
@@ -104,6 +105,7 @@ void main() {
           [id, 'content://$id', '$id.cbz', '/covers/$id.jpg', sharedHash],
         );
       }
+
       final source = ComicShelfDatabase(NativeDatabase.memory());
       addTearDown(source.close);
       final bytes = await ComicVaultBackupExporter(database: source)
@@ -125,6 +127,7 @@ void main() {
         datasetRecordCounts: validation.datasetRecordCounts,
         totalRecords: validation.totalRecords + 1,
       );
+
       final preview = await ComicVaultRestorePreviewBuilder(database: database)
           .build(withLocalComic);
       final localComics = preview.datasets.singleWhere(
