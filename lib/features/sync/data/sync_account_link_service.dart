@@ -56,7 +56,7 @@ class SyncAccountLinkSeparateException implements Exception {
 
   @override
   String toString() =>
-      'This local profile is configured to stay separate';
+      'This local profile is configured to stay separate.';
 }
 
 class SyncAccountLinkModeUnavailableException implements Exception {
