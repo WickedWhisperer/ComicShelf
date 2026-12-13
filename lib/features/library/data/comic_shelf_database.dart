@@ -25,7 +25,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
@@ -139,6 +139,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
       await _createMetadataProviderConfigTable();
       await _createSyncTables();
       await _createRemoteApplyTables();
+      await _createSyncConflictCopyTable();
     },
     onUpgrade: (migrator, from, to) async {
       if (from < 2) {
@@ -236,6 +237,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
       }
       if (from < 12) {
         await _createRemoteApplyTables();
+      }
+      if (from < 14) {
+        await _createSyncConflictCopyTable();
       }
       if (from < 13) {
         final readingListColumns = await customSelect(
@@ -2515,6 +2519,28 @@ class ComicShelfDatabase extends GeneratedDatabase {
         'ALTER TABLE user_issue_state ADD COLUMN read_state_is_manual INTEGER NOT NULL DEFAULT 0',
       );
     }
+  }
+
+  Future<void> _createSyncConflictCopyTable() async {
+    await customStatement('''
+      CREATE TABLE IF NOT EXISTS sync_conflict_copy (
+        id TEXT PRIMARY KEY NOT NULL,
+        entity_type TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        field_name TEXT NOT NULL,
+        losing_value TEXT,
+        winning_value TEXT,
+        source_event_id TEXT NOT NULL,
+        source_device_id TEXT NOT NULL,
+        occurred_at INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'unresolved'
+          CHECK(status IN ('unresolved', 'resolved', 'dismissed')),
+        UNIQUE(source_event_id, entity_type, entity_id, field_name)
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS sync_conflict_copy_unresolved ON sync_conflict_copy(status, occurred_at DESC)',
+    );
   }
 
   Future<void> _createMetadataProviderConfigTable() async {
