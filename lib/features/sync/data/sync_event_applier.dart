@@ -51,6 +51,15 @@ extension SyncEventApplier on ComicShelfDatabase {
           reason: 'reading_list_revision_required',
         );
       }
+      if (payload is ReadingListRevisionPayload) {
+        final result = await _applyReadingListRevision(
+          event.entityId,
+          event.createdAt,
+          payload,
+        );
+        await _recordAppliedEvent(event);
+        return result;
+      }
       if (await _shouldIgnoreStaleEvent(event, payload.toJson())) {
         await customInsert(
           'INSERT INTO sync_applied_event (event_id, entity_type, entity_id, applied_at) VALUES (?, ?, ?, ?)',
@@ -76,6 +85,77 @@ extension SyncEventApplier on ComicShelfDatabase {
       await _recordAppliedEvent(event);
       return const SyncApplyResult(SyncApplyStatus.applied);
     });
+  }
+
+  Future<SyncApplyResult> _applyReadingListRevision(
+    String readingListId,
+    DateTime eventCreatedAt,
+    ReadingListRevisionPayload payload,
+  ) async {
+    final list = await customSelect(
+      'SELECT revision FROM reading_list WHERE id = ?',
+      variables: [Variable.withString(readingListId)],
+    ).getSingleOrNull();
+    if (list == null) {
+      throw SyncDependencyException('reading_list', readingListId);
+    }
+
+    final currentRevision = list.data['revision'] as int? ?? 0;
+    if (payload.revision <= currentRevision) {
+      return const SyncApplyResult(
+        SyncApplyStatus.applied,
+        reason: 'stale_list_revision_ignored',
+      );
+    }
+
+    // Validate every catalogue dependency before replacing any rows. The
+    // surrounding transaction also guarantees rollback if an insert fails.
+    for (final item in payload.items) {
+      if (item.issueId != null) {
+        await _requireRow('issue', 'id', item.issueId!);
+      }
+      if (item.seriesId != null) {
+        await _requireRow('series', 'id', item.seriesId!);
+      }
+    }
+
+    await customStatement(
+      'DELETE FROM reading_list_item WHERE reading_list_id = ?',
+      [readingListId],
+    );
+    for (final item in payload.items) {
+      await customStatement(
+        '''
+        INSERT INTO reading_list_item (
+          id, reading_list_id, issue_id, series_id, series_title_snapshot,
+          display_number_snapshot, issue_title_snapshot, role, is_optional,
+          sequence_index, notes
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ''',
+        [
+          item.id,
+          readingListId,
+          item.issueId,
+          item.seriesId,
+          item.seriesTitleSnapshot,
+          item.displayNumberSnapshot,
+          item.issueTitleSnapshot,
+          item.role,
+          _boolInt(item.isOptional),
+          item.sequenceIndex,
+          item.notes,
+        ],
+      );
+    }
+    await customStatement(
+      'UPDATE reading_list SET revision = ?, updated_at = ? WHERE id = ?',
+      [
+        payload.revision,
+        eventCreatedAt.toUtc().millisecondsSinceEpoch,
+        readingListId,
+      ],
+    );
+    return const SyncApplyResult(SyncApplyStatus.applied);
   }
 
   Future<void> _recordAppliedEvent(SyncEvent event) async {
