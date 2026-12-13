@@ -16,42 +16,43 @@ void main() {
     await database.close();
   });
 
-  test('matches existing records by stable identity without writing data', () async {
-    await database.customStatement(
-      "INSERT INTO publisher (id, name, slug, created_at) "
-      "VALUES ('publisher-1', 'Example Press', 'example-press', 1)",
-    );
-    await database.customStatement(
-      "INSERT INTO series (id, title, sort_title, publisher_id, created_at, updated_at) "
-      "VALUES ('series-1', 'Example Series', 'example series', 'publisher-1', 1, 1)",
-    );
+  test(
+    'matches existing records by stable identity without writing data',
+    () async {
+      await database.customStatement(
+        "INSERT INTO publisher (id, name, slug, created_at) "
+        "VALUES ('publisher-1', 'Example Press', 'example-press', 1)",
+      );
+      await database.customStatement(
+        "INSERT INTO series (id, title, sort_title, publisher_id, created_at, updated_at) "
+        "VALUES ('series-1', 'Example Series', 'example series', 'publisher-1', 1, 1)",
+      );
 
-    final bytes = await ComicVaultBackupExporter(
-      database: database,
-    ).buildArchive(appVersion: '1.0.0+1');
-    final validation = ComicVaultBackupValidator(
-      supportedDatabaseSchemaVersion: database.schemaVersion,
-    ).validate(bytes);
+      final bytes = await ComicVaultBackupExporter(database: database)
+          .buildArchive(appVersion: '1.0.0+1');
+      final validation = ComicVaultBackupValidator(
+        supportedDatabaseSchemaVersion: database.schemaVersion,
+      ).validate(bytes);
 
-    final before = await database.customSelect(
-      'SELECT COUNT(*) AS count FROM publisher',
-    ).getSingle();
-    final preview = await ComicVaultRestorePreviewBuilder(
-      database: database,
-    ).build(validation);
-    final after = await database.customSelect(
-      'SELECT COUNT(*) AS count FROM publisher',
-    ).getSingle();
+      final before = await database
+          .customSelect('SELECT COUNT(*) AS count FROM publisher')
+          .getSingle();
+      final preview = await ComicVaultRestorePreviewBuilder(database: database)
+          .build(validation);
+      final after = await database
+          .customSelect('SELECT COUNT(*) AS count FROM publisher')
+          .getSingle();
 
-    final publisherPreview = preview.datasets.singleWhere(
-      (dataset) => dataset.path == 'data/publishers.json',
-    );
-    expect(publisherPreview.backupRecords, 1);
-    expect(publisherPreview.existingRecords, 1);
-    expect(publisherPreview.newRecords, 0);
-    expect(preview.existingRecords, greaterThanOrEqualTo(2));
-    expect(after.data['count'], before.data['count']);
-  });
+      final publisherPreview = preview.datasets.singleWhere(
+        (dataset) => dataset.path == 'data/publishers.json',
+      );
+      expect(publisherPreview.backupRecords, 1);
+      expect(publisherPreview.existingRecords, 1);
+      expect(publisherPreview.newRecords, 0);
+      expect(preview.existingRecords, greaterThanOrEqualTo(2));
+      expect(after.data['count'], before.data['count']);
+    },
+  );
 
   test('counts records absent from the current database as new', () async {
     final source = ComicShelfDatabase(NativeDatabase.memory());
@@ -60,16 +61,14 @@ void main() {
       "INSERT INTO publisher (id, name, slug, created_at) "
       "VALUES ('publisher-new', 'New Press', 'new-press', 1)",
     );
-    final bytes = await ComicVaultBackupExporter(
-      database: source,
-    ).buildArchive(appVersion: '1.0.0+1');
+    final bytes = await ComicVaultBackupExporter(database: source)
+        .buildArchive(appVersion: '1.0.0+1');
     final validation = ComicVaultBackupValidator(
       supportedDatabaseSchemaVersion: source.schemaVersion,
     ).validate(bytes);
 
-    final preview = await ComicVaultRestorePreviewBuilder(
-      database: database,
-    ).build(validation);
+    final preview = await ComicVaultRestorePreviewBuilder(database: database)
+        .build(validation);
     final publisherPreview = preview.datasets.singleWhere(
       (dataset) => dataset.path == 'data/publishers.json',
     );
@@ -79,3 +78,4 @@ void main() {
     expect(publisherPreview.newRecords, 1);
   });
 }
+Formatted 3 files (3 changed) in 0.03 seconds.
