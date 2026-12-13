@@ -53,8 +53,7 @@ extension SyncEventApplier on ComicShelfDatabase {
       }
       if (payload is ReadingListRevisionPayload) {
         final result = await _applyReadingListRevision(
-          event.entityId,
-          event.createdAt,
+          event,
           payload,
         );
         await _recordAppliedEvent(event);
@@ -88,10 +87,10 @@ extension SyncEventApplier on ComicShelfDatabase {
   }
 
   Future<SyncApplyResult> _applyReadingListRevision(
-    String readingListId,
-    DateTime eventCreatedAt,
+    SyncEvent event,
     ReadingListRevisionPayload payload,
   ) async {
+    final readingListId = event.entityId;
     final list = await customSelect(
       'SELECT revision FROM reading_list WHERE id = ?',
       variables: [Variable.withString(readingListId)],
@@ -101,7 +100,8 @@ extension SyncEventApplier on ComicShelfDatabase {
     }
 
     final currentRevision = list.data['revision'] as int? ?? 0;
-    if (payload.revision <= currentRevision) {
+    if (payload.revision < currentRevision ||
+        (payload.revision == currentRevision && await _isStale(event))) {
       return const SyncApplyResult(
         SyncApplyStatus.applied,
         reason: 'stale_list_revision_ignored',
@@ -151,7 +151,7 @@ extension SyncEventApplier on ComicShelfDatabase {
       'UPDATE reading_list SET revision = ?, updated_at = ? WHERE id = ?',
       [
         payload.revision,
-        eventCreatedAt.toUtc().millisecondsSinceEpoch,
+        event.createdAt.toUtc().millisecondsSinceEpoch,
         readingListId,
       ],
     );
