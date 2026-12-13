@@ -230,7 +230,6 @@ class ComicVaultBackupValidator {
     );
   }
 
-
   static const maximumCompressionRatio = 200;
 
   /// Inspects ZIP metadata without inflating entry contents.
@@ -256,7 +255,9 @@ class ComicVaultBackupValidator {
       }
     }
     if (eocdOffset == null) {
-      throw const FormatException('The ZIP end directory is missing or invalid.');
+      throw const FormatException(
+        'The ZIP end directory is missing or invalid.',
+      );
     }
 
     final end = eocdOffset;
@@ -332,7 +333,9 @@ class ComicVaultBackupValidator {
           path.startsWith('/') ||
           path.contains('\\') ||
           path.endsWith('/') ||
-          path.split('/').any((part) => part.isEmpty || part == '.' || part == '..') ||
+          path
+              .split('/')
+              .any((part) => part.isEmpty || part == '.' || part == '..') ||
           !names.add(path)) {
         throw const FormatException(
           'The backup contains an unsafe or duplicate ZIP entry.',
@@ -410,11 +413,7 @@ class ComicVaultBackupValidator {
           localFlags != flags ||
           localMethod != method ||
           localNameLength != nameLength ||
-          !_bytesEqual(
-            bytes,
-            localOffset + 30,
-            nameBytes,
-          ) ||
+          !_bytesEqual(bytes, localOffset + 30, nameBytes) ||
           ((flags & 0x0008) == 0 &&
               (localCompressed != compressedSize ||
                   localExpanded != expandedSize)) ||
@@ -447,7 +446,9 @@ class ComicVaultBackupValidator {
     }
 
     if (cursor != end) {
-      throw const FormatException('The ZIP central directory has trailing data.');
+      throw const FormatException(
+        'The ZIP central directory has trailing data.',
+      );
     }
 
     ranges.sort((a, b) => a.start.compareTo(b.start));
@@ -538,3 +539,5 @@ class ComicVaultBackupValidator {
     return 0;
   }
 }
+Formatted 1 file (1 changed) in 0.01 seconds.
+##[group]Run 

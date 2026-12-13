@@ -90,7 +90,6 @@ void main() {
     );
   });
 
-
   test('rejects declared expansion above the limit before ZIP decoding', () {
     final archive = _buildArchive();
     final centralSignature = [0x50, 0x4b, 0x01, 0x02];
@@ -108,14 +107,10 @@ void main() {
     final mutated = Uint8List.fromList(archive);
     final expandedSize = ComicVaultBackupValidator.maximumUncompressedBytes + 1;
     for (var byte = 0; byte < 4; byte++) {
-      mutated[centralOffset + 24 + byte] =
-          (expandedSize >> (byte * 8)) & 0xff;
+      mutated[centralOffset + 24 + byte] = (expandedSize >> (byte * 8)) & 0xff;
     }
 
-    expect(
-      () => validator.validate(mutated),
-      throwsA(isA<FormatException>()),
-    );
+    expect(() => validator.validate(mutated), throwsA(isA<FormatException>()));
   });
 
   test('rejects an implausible compression ratio', () {
