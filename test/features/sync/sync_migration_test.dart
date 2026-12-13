@@ -25,7 +25,9 @@ void main() {
             db.execute(
               'CREATE TABLE user_issue_state (issue_id TEXT PRIMARY KEY NOT NULL)',
             );
-            db.execute('''CREATE TABLE reading_list (id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, list_type TEXT NOT NULL DEFAULT 'custom', story_arc_id TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)''');
+            db.execute(
+              '''CREATE TABLE reading_list (id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, list_type TEXT NOT NULL DEFAULT 'custom', story_arc_id TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)''',
+            );
             db.execute('PRAGMA user_version = 10');
           },
         ),

@@ -134,15 +134,17 @@ void main() {
   });
 
   test('rejects malformed reading-list revision snapshots', () {
-    final valid = (payloads
-        .whereType<ReadingListRevisionPayload>()
-        .single)
+    final valid = (payloads.whereType<ReadingListRevisionPayload>().single)
         .toJson();
     final duplicateIds = {
       'revision': 4,
       'items': [
         {...(valid['items'] as List).first as Map, 'id': 'same'},
-        {...(valid['items'] as List).first as Map, 'id': 'same', 'sequenceIndex': 1},
+        {
+          ...(valid['items'] as List).first as Map,
+          'id': 'same',
+          'sequenceIndex': 1,
+        },
       ],
     };
     final nonContiguous = {
@@ -157,11 +159,14 @@ void main() {
     };
 
     expect(
-      () => registry.decodeEvent(eventFor('reading_list_revision', duplicateIds)),
+      () =>
+          registry.decodeEvent(eventFor('reading_list_revision', duplicateIds)),
       throwsFormatException,
     );
     expect(
-      () => registry.decodeEvent(eventFor('reading_list_revision', nonContiguous)),
+      () => registry.decodeEvent(
+        eventFor('reading_list_revision', nonContiguous),
+      ),
       throwsFormatException,
     );
     expect(

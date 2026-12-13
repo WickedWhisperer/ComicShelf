@@ -241,9 +241,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
         final readingListColumns = await customSelect(
           'PRAGMA table_info(reading_list)',
         ).get();
-        if (!readingListColumns.any(
-          (row) => row.data['name'] == 'revision',
-        )) {
+        if (!readingListColumns.any((row) => row.data['name'] == 'revision')) {
           await customStatement(
             'ALTER TABLE reading_list ADD COLUMN revision INTEGER NOT NULL DEFAULT 0',
           );

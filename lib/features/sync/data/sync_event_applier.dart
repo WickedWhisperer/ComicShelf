@@ -52,10 +52,7 @@ extension SyncEventApplier on ComicShelfDatabase {
         );
       }
       if (payload is ReadingListRevisionPayload) {
-        final result = await _applyReadingListRevision(
-          event,
-          payload,
-        );
+        final result = await _applyReadingListRevision(event, payload);
         await _recordAppliedEvent(
           event,
           updateClock: result.reason != 'stale_list_revision_ignored',

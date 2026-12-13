@@ -551,9 +551,21 @@ class ReadingListRevisionItemPayload {
       id: _string(json, 'id'),
       issueId: _nullableString(json, 'issueId'),
       seriesId: _nullableString(json, 'seriesId'),
-      seriesTitleSnapshot: _nullableString(json, 'seriesTitleSnapshot', maxLength: 500),
-      displayNumberSnapshot: _nullableString(json, 'displayNumberSnapshot', maxLength: 100),
-      issueTitleSnapshot: _nullableString(json, 'issueTitleSnapshot', maxLength: 500),
+      seriesTitleSnapshot: _nullableString(
+        json,
+        'seriesTitleSnapshot',
+        maxLength: 500,
+      ),
+      displayNumberSnapshot: _nullableString(
+        json,
+        'displayNumberSnapshot',
+        maxLength: 100,
+      ),
+      issueTitleSnapshot: _nullableString(
+        json,
+        'issueTitleSnapshot',
+        maxLength: 500,
+      ),
       role: _enumValue(
         json,
         'role',
@@ -593,14 +605,16 @@ class ReadingListRevisionPayload extends SyncEntityPayload {
     if (rawItems is! List || rawItems.length > 500) {
       throw const FormatException('Invalid reading-list revision items.');
     }
-    final items = rawItems.map((raw) {
-      if (raw is! Map) {
-        throw const FormatException('Invalid reading-list revision item.');
-      }
-      return ReadingListRevisionItemPayload.fromJson(
-        Map<String, Object?>.from(raw),
-      );
-    }).toList(growable: false);
+    final items = rawItems
+        .map((raw) {
+          if (raw is! Map) {
+            throw const FormatException('Invalid reading-list revision item.');
+          }
+          return ReadingListRevisionItemPayload.fromJson(
+            Map<String, Object?>.from(raw),
+          );
+        })
+        .toList(growable: false);
     final ids = items.map((item) => item.id).toSet();
     final positions = items.map((item) => item.sequenceIndex).toSet();
     if (ids.length != items.length ||
@@ -611,14 +625,18 @@ class ReadingListRevisionPayload extends SyncEntityPayload {
         'Reading-list revision items must have unique contiguous positions and IDs.',
       );
     }
-    final encodedSize = utf8.encode(
-      jsonEncode({
-        'revision': revision,
-        'items': items.map((item) => item.toJson()).toList(growable: false),
-      }),
-    ).length;
+    final encodedSize = utf8
+        .encode(
+          jsonEncode({
+            'revision': revision,
+            'items': items.map((item) => item.toJson()).toList(growable: false),
+          }),
+        )
+        .length;
     if (encodedSize > 200 * 1024) {
-      throw const FormatException('Reading-list revision exceeds the payload size limit.');
+      throw const FormatException(
+        'Reading-list revision exceeds the payload size limit.',
+      );
     }
     return ReadingListRevisionPayload(revision: revision, items: items);
   }
