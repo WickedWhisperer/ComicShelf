@@ -311,7 +311,7 @@ void main() {
     );
     expect(
       () => registry.decodeEvent(
-        eventFor('library_category', payloads.first.toJson(), schemaVersion: 2),
+        eventFor('library_category', payloads.first.toJson(), schemaVersion: 3),
       ),
       throwsFormatException,
     );
