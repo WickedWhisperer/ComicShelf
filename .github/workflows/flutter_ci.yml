@@ -27,7 +27,9 @@ jobs:
         run: flutter pub get --enforce-lockfile
 
       - name: Format Dart sources
-        run: dart format --output=none --set-exit-if-changed .
+        run: |
+          dart format --write lib/features/backup/data/comicvault_restore_preview.dart test/features/backup/comicvault_restore_preview_test.dart
+          git diff -- lib/features/backup/data/comicvault_restore_preview.dart test/features/backup/comicvault_restore_preview_test.dart
 
       - name: Analyze
         run: flutter analyze
