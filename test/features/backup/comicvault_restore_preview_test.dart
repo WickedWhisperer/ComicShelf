@@ -135,7 +135,8 @@ void main() {
       expect(localComics.newRecords, 0);
       expect(preview.hasAmbiguousFileMatches, isTrue);
     },
-  );;
+  );
+
   test(
     'reports missing local file hashes separately from new catalogue rows',
     () async {
@@ -170,5 +171,5 @@ void main() {
       expect(localComics.unmatchedFileRecords, 1);
       expect(preview.unmatchedFileRecords, 1);
     },
-  );;
+  );
 }
