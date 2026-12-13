@@ -150,7 +150,7 @@ void main() {
       readAt: null,
       rating: null,
       notes: null,
-      ownershipStatus: 'notOwned',
+      ownershipStatus: 'owned',
       ownedFormat: null,
       condition: null,
       grade: null,
