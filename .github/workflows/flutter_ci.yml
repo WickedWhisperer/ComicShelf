@@ -26,9 +26,6 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
-      - name: Inspect formatted sync files
-        run: dart format --output=show lib/features/sync/data/supabase_sync_transport_client.dart lib/features/sync/domain/sync_event.dart test/features/sync/supabase_sync_transport_client_test.dart
-
       - name: Format Dart sources
         run: dart format --output=none --set-exit-if-changed .
 
