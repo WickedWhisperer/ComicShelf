@@ -28,7 +28,7 @@ jobs:
 
       - name: Format Dart sources
         run: |
-          dart format --write lib/features/backup/data/comicvault_restore_preview.dart test/features/backup/comicvault_restore_preview_test.dart
+          dart format lib/features/backup/data/comicvault_restore_preview.dart test/features/backup/comicvault_restore_preview_test.dart
           git diff -- lib/features/backup/data/comicvault_restore_preview.dart test/features/backup/comicvault_restore_preview_test.dart
 
       - name: Analyze
