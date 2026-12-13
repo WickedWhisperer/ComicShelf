@@ -4,6 +4,7 @@ import '../../library/data/comic_shelf_database.dart';
 import '../domain/sync_event.dart';
 import '../domain/sync_retry_policy.dart';
 import 'supabase_sync_transport_client.dart';
+import 'sync_account_link_service.dart';
 import 'sync_database_extension.dart';
 import 'sync_event_applier.dart';
 
@@ -56,6 +57,9 @@ class SyncTransportCoordinator {
     }
     _running = true;
     try {
+      SyncAccountLinkPolicy.requireTransportPermission(
+        await database.getSyncAccountLinkChoice(userId),
+      );
       final startedAt = (now ?? DateTime.now()).toUtc();
       await transport.registerDevice(
         userId: userId,
