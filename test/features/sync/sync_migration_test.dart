@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
-    'upgrades schema v10 to v13 without replacing existing records',
+    'upgrades schema v10 to v14 without replacing existing records',
     () async {
       final directory = await Directory.systemTemp.createTemp(
         'comic-shelf-sync-v10-',
