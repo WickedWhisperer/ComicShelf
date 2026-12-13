@@ -7,7 +7,7 @@ on:
     branches: [main, "feat/**"]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   analyze-test-build:
@@ -15,6 +15,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -27,9 +29,20 @@ jobs:
         run: flutter pub get --enforce-lockfile
 
       - name: Format Dart sources
+        run: dart format .
+
+      - name: Commit formatter output
+        if: github.event_name == 'push'
         run: |
-          dart format .
-          git diff -- lib/features/library/data/comic_shelf_database.dart lib/features/sync/data/sync_event_applier.dart lib/features/sync/domain/sync_payload_codec.dart test/features/sync/sync_event_applier_test.dart test/features/sync/sync_migration_test.dart test/features/sync/sync_payload_codec_test.dart
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lib/features/library/data/comic_shelf_database.dart lib/features/sync/data/sync_event_applier.dart lib/features/sync/domain/sync_payload_codec.dart test/features/sync/sync_event_applier_test.dart test/features/sync/sync_migration_test.dart test/features/sync/sync_payload_codec_test.dart
+          if git diff --cached --quiet; then
+            echo "No formatter changes to commit."
+            exit 0
+          fi
+          git commit -m "style: format revisioned sync implementation"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: Analyze
         run: flutter analyze
