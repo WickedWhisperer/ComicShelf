@@ -28,6 +28,11 @@ class ComicVaultRestoreApplier {
   final Future<void> Function(int operationIndex)? beforeOperation;
 
   static const _replaceDeleteOrder = <String>[
+    // These provider-derived rows are not part of the backup format. Clear
+    // them when their catalogue snapshot is replaced so they cannot become
+    // stale provenance/candidate data attached to newly restored entities.
+    'metadata_field_candidate',
+    'metadata_field_provenance',
     'reading_list_item',
     'reading_list',
     'story_arc_issue',
