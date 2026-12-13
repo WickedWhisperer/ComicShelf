@@ -24,8 +24,7 @@ class ComicVaultRestoreApplyResult {
 class ComicVaultRestoreApplier {
   ComicVaultRestoreApplier({
     required this.database,
-    Future<void> Function(int operationIndex)? beforeOperation,
-  }) : beforeOperation = beforeOperation;
+    this.beforeOperation,
 
   final ComicShelfDatabase database;
   final Future<void> Function(int operationIndex)? beforeOperation;
@@ -217,7 +216,7 @@ class ComicVaultRestoreApplier {
   }
 
   Variable<Object> _toVariable(Object? value) {
-    if (value == null) return Variable.withString(null);
+    if (value == null) return Variable.withNull();
     if (value is String) return Variable.withString(value);
     if (value is int) return Variable.withInt(value);
     if (value is double) return Variable.withReal(value);
