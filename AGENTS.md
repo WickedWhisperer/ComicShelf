@@ -4570,3 +4570,45 @@ Do not add more placeholder UI while P0/P1 gaps remain. Every new feature should
 - GitHub Actions success was checked, but no local Flutter commands, emulator run or physical-device test was executed during this audit.
 - The category red-screen root cause remains unconfirmed until the runtime stack trace is captured.
 - Keep observed implementation, inferred risk and planned architecture clearly distinguished in future updates.
+
+
+---
+
+## 89. Keiyoushi comic-source research update (14 December 2026)
+
+A separate code-level survey is recorded in `docs/research/KEYOUSHI_COMIC_EXTENSION_AUDIT.md`. The inspected repositories are Keiyoushi's extension catalogue and its linked `extensions-source` code repository.
+
+Findings:
+- XOXO Comics is present in the current source tree and extends the shared WPComics implementation. Its overrides cover search/latest/filter behavior, paginated issue/chapter updates and a source-specific image-response workaround.
+- BatCave is present and actively maintained in the inspected tree. It is a custom KeiSource implementation with HTML catalogue parsing, JSON reader API page retrieval, filters and a DLE guard resolver that uses Android WebView/cookie handling. This is not a plain declarative HTTP source.
+- Read Comics Online is present in the inspected tree, uses the MMRCMS shared implementation with site-specific selectors and page parsing, and currently identifies `readcomicsonline.ru` as its base URL. Do not conflate it with other similarly named domains.
+- ReadAllComics is absent from the inspected current Keiyoushi source tree. The 15 October 2026 Keiyoushi commit removing 31 dead 1.4 extensions explicitly lists ReadAllComics. Historical March 2026 commits show earlier search/chapter/popular-list repairs before its later removal.
+- The Yuzono catalogue identified in this research describes Aniyomi/AniKku extensions; no target Western-comic sources were verified there.
+
+Product/architecture decision:
+- Give Western-comic sources first-class priority in Browse and the provider roadmap, but do not bypass the existing source security requirements.
+- Start with constrained, fixture-tested HTTP/JSON/HTML providers and source-specific transport/parser strategies. The source contract must model series, issues and pages, pagination, filters, page headers, cookies, image-host behavior and per-source failure state.
+- Explicitly model interactive challenge requirements. BatCave's WebView guard must not be represented as a generic HTML parser capability.
+- Do not load arbitrary executable APK/Dart/Kotlin code as the first implementation. Any executable extension bridge remains subject to a separate threat model, trust UX and compatibility review.
+- Source repository presence and recent commits are not a live uptime check. Run health checks for search, details, issue pagination and image retrieval before marking a source working.
+- Treat upstream code as behavioral reference; do not copy it wholesale. Review and preserve applicable per-file license notices if code is adapted.
+
+## 90. Library loading and dialog assertion report (14 December 2026)
+
+The owner reports that a CBZ import persists but does not appear in Library, which remains in a loading state. The owner also reports a Flutter assertion described as `dependents.isEmpty` (line 6286, position 12) after cancelling Add series and during category creation.
+
+A concrete defect was found in the current source:
+- `LibraryQuery` is passed as the argument to `libraryQueryProvider`, a `FutureProvider.family`.
+- `LibraryScreen.build` creates a new `LibraryQuery` object on every build.
+- `LibraryQuery` did not implement value equality or `hashCode`, so equivalent filters could be treated as distinct family keys. Provider rebuilds could therefore start a new database query instead of reusing the existing family instance, producing repeated loading/provider churn.
+- The corrective branch adds field-by-field value equality and a matching `Object.hash`, with unit coverage. A widget test now exercises initial Library loading, category creation and cancelling the Add series dialog against an in-memory database.
+
+The broad catch in `LibraryScreen._createCategory` was also removed. It previously labelled every exception as a duplicate-name error, including unrelated database/provider failures. Category errors should remain diagnosable until a precise duplicate constraint mapping is implemented.
+
+Dialog assertion diagnosis from the widget regression test:
+- The test reproduced the exact Flutter framework assertion at `framework.dart:6286`, in `InheritedElement.debugDeactivated`, while closing a dialog.
+- The preceding exception was `A TextEditingController was used after being disposed`, originating in `material_ui`'s TextField. The dialog's `showDialog` future had returned when the route was popped, but its reverse transition and overlay removal had not finished. The caller disposed the controller while the TextField was still mounted; Flutter then failed while deactivating the Navigator overlay.
+- This shared lifecycle defect explains the category and Add series dialog reports. The same pattern existed in other controller-backed dialogs, so the fix introduces `showManagedDialog`, which awaits the dialog route's `completed` future before returning and allowing caller-owned controllers to be disposed.
+- The Manage categories -> Add category action also previously opened a second dialog immediately after popping the first. It now waits for the manager dialog to finish before opening the category form.
+- The query-key equality defect is a separate confirmed bug and explains the endless Library loading/provider churn.
+- Keep the imported CBZ and database intact. The widget test seeds a persisted comic and verifies that it is rendered, then exercises category creation and cancelling Add series. CI and physical-device verification are still required before declaring the fix complete.

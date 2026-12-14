@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:comic_shelf/app/dialogs/show_managed_dialog.dart';
+
 import '../../library/presentation/library_providers.dart';
 import '../domain/catalogue_models.dart';
 import 'catalogue_inspection_screen.dart';
@@ -27,7 +29,7 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
     final title = TextEditingController();
     final volume = TextEditingController();
     final year = TextEditingController();
-    final result = await showDialog<bool>(
+    final result = await showManagedDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Add series'),
@@ -89,7 +91,7 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
   Future<void> _createIssue(ComicSeries series) async {
     final number = TextEditingController();
     final title = TextEditingController();
-    final result = await showDialog<bool>(
+    final result = await showManagedDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Add issue to ${series.title}'),
@@ -169,7 +171,7 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
       text: current.purchaseCurrency ?? '',
     );
     final store = TextEditingController(text: current.purchaseStore ?? '');
-    final result = await showDialog<bool>(
+    final result = await showManagedDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Issue #${issue.displayNumber} details'),
@@ -290,7 +292,7 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
   Future<void> _manageIssueCredits(ComicIssue issue) async {
     final name = TextEditingController();
     var role = CreatorCreditRole.writer;
-    final saved = await showDialog<bool>(
+    final saved = await showManagedDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
