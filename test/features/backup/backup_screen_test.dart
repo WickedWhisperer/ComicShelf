@@ -94,13 +94,13 @@ void main() {
   testWidgets('merge confirmation can be cancelled without changing data', (
     tester,
   ) async {
-    final database = ComicShelfDatabase(NativeDatabase.memory());
-    addTearDown(database.close);
     final backup = await _createBackup(
       publisherId: 'backup-publisher',
       publisherName: 'Backup Press',
       publisherSlug: 'backup-press',
     );
+    final database = ComicShelfDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
     await _pumpBackupScreen(tester, database: database, backupBytes: backup);
 
     await _loadPreview(tester);
@@ -122,16 +122,16 @@ void main() {
   });
 
   testWidgets('merge conflicts disable the apply action', (tester) async {
+    final backup = await _createBackup(
+      publisherId: 'backup-publisher',
+      publisherName: 'Backup Press',
+      publisherSlug: 'shared-slug',
+    );
     final database = ComicShelfDatabase(NativeDatabase.memory());
     addTearDown(database.close);
     await database.customStatement(
       "INSERT INTO publisher (id, name, slug, created_at) "
       "VALUES ('local-publisher', 'Local Press', 'shared-slug', 1)",
-    );
-    final backup = await _createBackup(
-      publisherId: 'backup-publisher',
-      publisherName: 'Backup Press',
-      publisherSlug: 'shared-slug',
     );
     await _pumpBackupScreen(tester, database: database, backupBytes: backup);
 
@@ -149,13 +149,13 @@ void main() {
   testWidgets('replace requires confirmation and displays apply success', (
     tester,
   ) async {
-    final database = ComicShelfDatabase(NativeDatabase.memory());
-    addTearDown(database.close);
     final backup = await _createBackup(
       publisherId: 'backup-publisher',
       publisherName: 'Backup Press',
       publisherSlug: 'backup-press',
     );
+    final database = ComicShelfDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
     await _pumpBackupScreen(tester, database: database, backupBytes: backup);
 
     await _loadPreview(tester);
@@ -175,13 +175,13 @@ void main() {
   });
 
   testWidgets('stale restore plan displays an apply error', (tester) async {
-    final database = ComicShelfDatabase(NativeDatabase.memory());
-    addTearDown(database.close);
     final backup = await _createBackup(
       publisherId: 'backup-publisher',
       publisherName: 'Backup Press',
       publisherSlug: 'backup-press',
     );
+    final database = ComicShelfDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
     await _pumpBackupScreen(tester, database: database, backupBytes: backup);
 
     await _loadPreview(tester);
