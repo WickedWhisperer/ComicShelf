@@ -102,11 +102,7 @@ void main() {
       publisherName: 'Backup Press',
       publisherSlug: 'backup-press',
     );
-    await _pumpBackupScreen(
-      tester,
-      database: database,
-      backupBytes: backup,
-    );
+    await _pumpBackupScreen(tester, database: database, backupBytes: backup);
 
     await _loadPreview(tester);
     await tester.tap(find.text('Prepare merge'));
@@ -138,11 +134,7 @@ void main() {
       publisherName: 'Backup Press',
       publisherSlug: 'shared-slug',
     );
-    await _pumpBackupScreen(
-      tester,
-      database: database,
-      backupBytes: backup,
-    );
+    await _pumpBackupScreen(tester, database: database, backupBytes: backup);
 
     await _loadPreview(tester);
     await tester.tap(find.text('Prepare merge'));
@@ -165,11 +157,7 @@ void main() {
       publisherName: 'Backup Press',
       publisherSlug: 'backup-press',
     );
-    await _pumpBackupScreen(
-      tester,
-      database: database,
-      backupBytes: backup,
-    );
+    await _pumpBackupScreen(tester, database: database, backupBytes: backup);
 
     await _loadPreview(tester);
     await tester.tap(find.text('Prepare replace'));
@@ -183,9 +171,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Restore complete · 1 added'), findsOneWidget);
-    final rows = await database
-        .customSelect('SELECT id FROM publisher')
-        .get();
+    final rows = await database.customSelect('SELECT id FROM publisher').get();
     expect(rows.single.data['id'], 'backup-publisher');
   });
 
@@ -197,11 +183,7 @@ void main() {
       publisherName: 'Backup Press',
       publisherSlug: 'backup-press',
     );
-    await _pumpBackupScreen(
-      tester,
-      database: database,
-      backupBytes: backup,
-    );
+    await _pumpBackupScreen(tester, database: database, backupBytes: backup);
 
     await _loadPreview(tester);
     await tester.tap(find.text('Prepare merge'));
