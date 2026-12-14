@@ -44,7 +44,20 @@ void main() {
     expect(find.text('Reading direction'), findsOneWidget);
     expect(find.text('Page appearance'), findsOneWidget);
     expect(find.text('Single page'), findsOneWidget);
-    expect(find.byIcon(Icons.check), findsNWidgets(5));
+    final singlePageTile = tester.widget<ListTile>(
+      find.ancestor(
+        of: find.text('Single page'),
+        matching: find.byType(ListTile),
+      ),
+    );
+    final directionTile = tester.widget<ListTile>(
+      find.ancestor(
+        of: find.text('Left to right'),
+        matching: find.byType(ListTile),
+      ),
+    );
+    expect(singlePageTile.selected, isTrue);
+    expect(directionTile.selected, isTrue);
 
     await tester.tap(find.text('Continuous vertical'));
     await tester.pumpAndSettle();
