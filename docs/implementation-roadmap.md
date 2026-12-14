@@ -601,7 +601,8 @@ Acceptance:
 - [ ] Verify local comic bytes, page rows, SAF URIs/permissions, unmatched local file state, sync transport tables and credentials remain untouched.
 - [ ] Keep the PR in draft until dependent preview/export device checks and restore apply checks are complete.
 
-**Next slice**
-- Add widget coverage for Merge/Replace planning, conflict gating, confirmation cancellation and apply-result/error states.
-- Run the complete automated workflow on the final head.
-- Perform physical-device backup/export/preview/restore validation before promoting the stacked backup PRs.
+**Next slice / current validation**
+- [x] Add widget coverage for Merge/Replace planning, conflict gating, confirmation cancellation and apply success/stale-plan error states in `test/features/backup/backup_screen_test.dart`.
+- [ ] Run the complete automated workflow on the final head, including formatter, analyzer, full tests and Android debug APK build.
+- [ ] Perform physical-device backup/export/preview/restore validation before promoting the stacked backup PRs.
+- [ ] Verify that local comic bytes, page rows, SAF permissions/URIs, unmatched local state, sync transport tables and credentials remain untouched through both restore modes.
