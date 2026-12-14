@@ -4,7 +4,9 @@ import 'package:comic_shelf/features/reader/data/page_request_limiter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('limits concurrent page work and releases queued requests in order', () async {
+  test(
+    'limits concurrent page work and releases queued requests in order',
+    () async {
     final limiter = PageRequestLimiter(maxConcurrentRequests: 2);
     final release = Completer<void>();
     final started = <int>[];
@@ -32,8 +34,9 @@ void main() {
     expect(await Future.wait(requests), [1, 2, 3, 4]);
     expect(started, [1, 2, 3, 4]);
     expect(active, 0);
-    expect(limiter.activeRequests, 0);
-  });
+      expect(limiter.activeRequests, 0);
+    },
+  );
 
   test('releases a slot when a page request throws', () async {
     final limiter = PageRequestLimiter(maxConcurrentRequests: 1);
