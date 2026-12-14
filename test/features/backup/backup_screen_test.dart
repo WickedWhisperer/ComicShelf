@@ -87,11 +87,15 @@ Future<void> _pumpBackupScreen(
   await tester.pumpAndSettle();
 }
 
-Future<void> _loadPreview(WidgetTester tester) async {
-  final chooseBackup = find.text('Choose backup');
-  await tester.ensureVisible(chooseBackup);
+Future<void> _tapText(WidgetTester tester, String text) async {
+  final target = find.text(text);
+  await tester.ensureVisible(target);
   await tester.pumpAndSettle();
-  await tester.tap(chooseBackup);
+  await tester.tap(target);
+}
+
+Future<void> _loadPreview(WidgetTester tester) async {
+  await _tapText(tester, 'Choose backup');
   await _pumpUntilText(tester, 'Dataset comparison');
 }
 
@@ -108,7 +112,7 @@ Future<void> _pumpUntilText(
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
-    if (find.text(text).evaluate().isNotEmpty) return;
+    if (find.textContaining(text).evaluate().isNotEmpty) return;
   }
   fail('Timed out waiting for "$text".');
 }
@@ -129,13 +133,13 @@ void main() {
     await _pumpBackupScreen(tester, database: database, backupBytes: backup);
 
     await _loadPreview(tester);
-    await tester.tap(find.text('Prepare merge'));
+    await _tapText(tester, 'Prepare merge');
     await _pumpUntilText(tester, 'Merge plan');
 
-    await tester.tap(find.text('Confirm merge'));
+    await _tapText(tester, 'Confirm merge');
     await tester.pumpAndSettle();
     expect(find.text('Confirm merge restore'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
+    await _tapText(tester, 'Cancel');
     await tester.pumpAndSettle();
 
     final rows = await database
@@ -160,7 +164,7 @@ void main() {
     await _pumpBackupScreen(tester, database: database, backupBytes: backup);
 
     await _loadPreview(tester);
-    await tester.tap(find.text('Prepare merge'));
+    await _tapText(tester, 'Prepare merge');
     await _pumpUntilText(tester, 'conflict(s) must be resolved');
     final applyButton = tester.widget<FilledButton>(
       find.widgetWithText(FilledButton, 'Confirm merge'),
@@ -181,13 +185,13 @@ void main() {
     await _pumpBackupScreen(tester, database: database, backupBytes: backup);
 
     await _loadPreview(tester);
-    await tester.tap(find.text('Prepare replace'));
+    await _tapText(tester, 'Prepare replace');
     await _pumpUntilText(tester, 'Replace plan');
 
-    await tester.tap(find.text('Confirm replace'));
+    await _tapText(tester, 'Confirm replace');
     await tester.pumpAndSettle();
     expect(find.text('Confirm replace restore'), findsOneWidget);
-    await tester.tap(find.text('Replace library data'));
+    await _tapText(tester, 'Replace library data');
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Restore complete · 1 added'), findsOneWidget);
@@ -206,16 +210,16 @@ void main() {
     await _pumpBackupScreen(tester, database: database, backupBytes: backup);
 
     await _loadPreview(tester);
-    await tester.tap(find.text('Prepare merge'));
+    await _tapText(tester, 'Prepare merge');
     await _pumpUntilText(tester, 'Merge plan');
     await database.customStatement(
       "INSERT INTO publisher (id, name, slug, created_at) "
       "VALUES ('concurrent-publisher', 'Concurrent Press', 'concurrent-press', 2)",
     );
 
-    await tester.tap(find.text('Confirm merge'));
+    await _tapText(tester, 'Confirm merge');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Merge backup'));
+    await _tapText(tester, 'Merge backup');
     await _pumpUntilText(tester, 'Restore failed:');
     final rows = await database
         .customSelect('SELECT id FROM publisher ORDER BY id')
