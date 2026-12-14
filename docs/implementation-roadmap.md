@@ -15,19 +15,19 @@ This status block supersedes older planning labels below where implementation st
 | 4 — Reading orders, events and personal lists | **Not started** | Begin only after the local reader/catalogue foundations are stable. |
 | 5 — Browse and source engine | **Research completed; implementation not started** | Build the comic-native source contract, OPDS and constrained declarative providers. Keiyoushi source findings prioritize XOXO, BatCave and Read Comics Online for adapter investigation; ReadAllComics is held as retired/unverified. Do not treat source-tree presence as live uptime. |
 | 6 — External catalogue and remote libraries | **Deferred** | Harden GCD only after API/licensing validation; optional Metron/Open Library/Komga/Kavita integrations remain independent. |
-| 7 — Sync, accounts and backup | **Partially implemented; restore work is stacked and unmerged** | PR #20 export is merged. PRs #21 → #22 → #23 form a restore-validation/preview/apply dependency chain; PR #25 depends on #23. All reported CI runs are green, but real-device SAF and restore/lifecycle checks remain before merge. |
+| 7 — Sync, accounts and backup | **Partially implemented on feature branches; not promoted to main** | PR #20 export was merged into its feature parent branch, not main. PR #21 is stacked on PR #20's head branch; PRs #22 → #23 depend in sequence, and PR #25 depends on #23. All reported CI runs are green, but real-device SAF and restore/lifecycle checks remain before merge. |
 | 8 — Advanced features and polish | **Deferred** | No social/statistics expansion ahead of reader, source and core reliability. |
 
 ### Open pull-request review order
 
 - **PR #26 — Library loading/dialog lifecycle:** independent of the backup stack; CI format, analyze, tests and Android debug build all pass on head `40047d7`. The widget regression test reproduces and closes the reported dialog lifecycle failure and verifies the imported comic renders. Ready for human review; keep it focused and do not fold reader work into it.
-- **PR #21 — ComicVault validation:** based on the already-merged PR #20 export branch; CI green. Review/retarget to `main` after checking its base, then merge before PR #22.
+- **PR #21 — ComicVault validation:** based on PR #20's head branch (`feat/comicvault-backup-export`); PR #20 itself merged into `feat/sync-account-link-enforcement`, not `main`. Keep the stack intact until its parent feature branch is promoted/reviewed; CI green.
 - **PR #22 — ComicVault preview:** depends on PR #21; CI green. Do not merge ahead of #21.
 - **PR #23 — ComicVault transactional restore:** depends on PR #22; CI green. Do not merge ahead of #22.
 - **PR #25 — Reader-session history:** depends on PR #23; CI green. Physical Android lifecycle verification is still required.
 - **Reader performance/UI follow-up:** separate Milestone 2 work; do not mix it into PR #26 or the backup/restore stack.
 
-All four backup/history PRs remain drafts in the GitHub snapshot. Their green automation is not a substitute for physical Android validation. Keep the dependency order intact and avoid merging a child branch before its parent.
+PRs #21, #22, #23 and #25 remain drafts in the GitHub snapshot. Their green automation is not a substitute for physical Android validation. PR #20 is merged only within the feature-branch stack and is not part of main yet. Keep the dependency order intact and avoid merging a child branch before its parent.
 
 ---
 
