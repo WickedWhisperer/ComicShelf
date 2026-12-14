@@ -62,7 +62,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Add series'));
       await tester.pumpAndSettle();
-      expect(find.text('Add series'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsOneWidget);
 
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
