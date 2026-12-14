@@ -475,13 +475,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       return;
     }
     final db = await ref.read(comicShelfDatabaseProvider.future);
-    try {
-      await db.createCategory(name);
+    await db.createCategory(name);
+    if (mounted) {
       ref.invalidate(libraryCategoriesProvider);
-    } catch (_) {
-      if (mounted) {
-        _showMessage('That category already exists.');
-      }
     }
   }
 
