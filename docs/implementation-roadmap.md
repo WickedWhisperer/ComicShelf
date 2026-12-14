@@ -575,3 +575,34 @@ Acceptance:
 **Next slice**
 - Implement explicit merge/replace using staged transactional restore with rollback.
 - Require a final user confirmation before any mutation; never silently replace a populated library.
+
+## PR 23 — Transactional ComicVault restore planning and apply
+
+**Branch:** `feat/comicvault-restore-apply`  
+**Base:** PR #22 restore-preview branch.  
+**Status:** Open draft; staged restore planner and transactional applier are implemented. Physical Android SAF verification remains a release gate.
+
+**Implemented in this slice**
+- Add an immutable Merge/Replace restore plan built from the validated archive and read-only database preview.
+- Preflight stable identities, secondary unique constraints, foreign-key dependencies, local-file SHA-256 matches, ambiguous matches and unmatched file-specific state before writes.
+- Keep Merge additive: existing local records win on stable-identity conflicts and no local records are deleted.
+- Define Replace as replacement of backup-managed metadata/tracking state, never comic bytes or local file records.
+- Preserve unmatched local comics, their file-specific state and categories; block Replace when retaining a local link would otherwise leave a dangling catalogue reference.
+- Apply the selected plan in one SQLite transaction, require an explicit matching confirmation, reject stale database fingerprints, check foreign keys and roll back on any failure.
+- Keep sync transport tables and the encrypted credential vault outside restore.
+- Harden ZIP preflight before decompression, including central/local header consistency, entry overlap, path allowlists, compression ratios and ZIP64/encryption rejection.
+- Add ADR-0016 documenting restore conflict and replacement semantics.
+- Add regression coverage for Merge/Replace, stale plans, duplicate and missing file matches, unmatched links, preservation/deletion counts, confirmation and rollback.
+
+**Validation gates**
+- [ ] Confirm the final PR head passes locked dependency resolution, Dart format, Flutter analyze, full tests and Android debug APK build.
+- [x] Add Merge/Replace planning controls, planned-change summary, conflict gating and explicit mode-specific confirmation before calling the transactional applier.
+- [ ] Exercise export and restore through Android SAF on a physical device using a real backup and a non-empty library, covering both Merge and Replace.
+- [ ] Verify local comic bytes, page rows, SAF URIs/permissions, unmatched local file state, sync transport tables and credentials remain untouched.
+- [ ] Keep the PR in draft until dependent preview/export device checks and restore apply checks are complete.
+
+**Next slice / current validation**
+- [x] Add widget coverage for Merge/Replace planning, conflict gating, confirmation cancellation and apply success/stale-plan error states in `test/features/backup/backup_screen_test.dart`.
+- [ ] Run the complete automated workflow on the final head, including formatter, analyzer, full tests and Android debug APK build.
+- [ ] Perform physical-device backup/export/preview/restore validation before promoting the stacked backup PRs.
+- [ ] Verify that local comic bytes, page rows, SAF permissions/URIs, unmatched local state, sync transport tables and credentials remain untouched through both restore modes.

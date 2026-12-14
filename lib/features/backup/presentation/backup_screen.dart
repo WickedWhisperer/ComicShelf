@@ -7,6 +7,8 @@ import '../../library/data/android_saf_storage.dart';
 import '../../library/presentation/library_providers.dart';
 import '../data/comicvault_backup_exporter.dart';
 import '../data/comicvault_backup_validator.dart';
+import '../data/comicvault_restore_applier.dart';
+import '../data/comicvault_restore_plan.dart';
 import '../data/comicvault_restore_preview.dart';
 
 class BackupScreen extends ConsumerStatefulWidget {
@@ -19,6 +21,8 @@ class BackupScreen extends ConsumerStatefulWidget {
 class _BackupScreenState extends ConsumerState<BackupScreen> {
   bool _exporting = false;
   bool _loadingPreview = false;
+  bool _planningRestore = false;
+  bool _restoring = false;
   String? _lastBackupAt;
   int? _lastBackupSizeBytes;
   String? _lastBackupScope;
@@ -26,6 +30,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   String? _statusError;
   String? _restoreError;
   ComicVaultRestorePreview? _preview;
+  ComicVaultRestorePlan? _restorePlan;
 
   @override
   void initState() {
@@ -95,6 +100,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       _loadingPreview = true;
       _restoreError = null;
       _preview = null;
+      _restorePlan = null;
     });
     CachedSafDocument? cached;
     final storage = AndroidSafStorage();
@@ -140,6 +146,87 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         }
       }
       if (mounted) setState(() => _loadingPreview = false);
+    }
+  }
+
+  Future<void> _prepareRestore(ComicVaultRestoreMode mode) async {
+    final preview = _preview;
+    if (preview == null) return;
+    setState(() {
+      _planningRestore = true;
+      _restoreError = null;
+      _restorePlan = null;
+    });
+    try {
+      final database = await ref.read(comicShelfDatabaseProvider.future);
+      final plan = await ComicVaultRestorePlanner(database: database)
+          .build(preview, mode: mode);
+      if (!mounted) return;
+      setState(() => _restorePlan = plan);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _restoreError = 'Could not prepare restore: $error');
+    } finally {
+      if (mounted) setState(() => _planningRestore = false);
+    }
+  }
+
+  Future<void> _confirmAndApplyRestore() async {
+    final plan = _restorePlan;
+    if (plan == null || !plan.canApply) return;
+    final isReplace = plan.mode == ComicVaultRestoreMode.replace;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          isReplace ? 'Confirm replace restore' : 'Confirm merge restore',
+        ),
+        content: Text(
+          isReplace
+              ? 'Replace the backup-managed catalogue, tracking, reading lists, source definitions and settings. Local comic files and page data will not be deleted. Unmatched local comics and their file-specific state will be preserved. For files matched by SHA-256, backup overrides, reading progress, bookmarks and links replace the current values.'
+              : 'Add records that are missing from this device. Existing records with the same stable identity will be kept as they are.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(isReplace ? 'Replace library data' : 'Merge backup'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _restoring = true;
+      _restoreError = null;
+    });
+    try {
+      final database = await ref.read(comicShelfDatabaseProvider.future);
+      final result = await ComicVaultRestoreApplier(database: database)
+          .apply(plan, confirmedMode: plan.mode, userConfirmed: true);
+      if (!mounted) return;
+      setState(() {
+        _preview = null;
+        _restorePlan = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Restore complete · ${result.insertedRecords} added · '
+            '${result.updatedRecords} updated',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _restoreError = 'Restore failed: $error');
+    } finally {
+      if (mounted) setState(() => _restoring = false);
     }
   }
 
@@ -202,7 +289,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                   ),
                   const SizedBox(height: 20),
                   FilledButton.icon(
-                    onPressed: _exporting ? null : _exportBackup,
+                    onPressed: _exporting || _planningRestore || _restoring
+                        ? null
+                        : _exportBackup,
                     icon: _exporting
                         ? const SizedBox(
                             width: 18,
@@ -273,7 +362,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                   ),
                   const SizedBox(height: 16),
                   FilledButton.icon(
-                    onPressed: _loadingPreview ? null : _selectAndPreviewBackup,
+                    onPressed: _loadingPreview || _planningRestore || _restoring
+                        ? null
+                        : _selectAndPreviewBackup,
                     icon: _loadingPreview
                         ? const SizedBox(
                             width: 18,
@@ -323,6 +414,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                             value: preview.newRecords,
                           ),
                         ),
+                        Expanded(
+                          child: _PreviewTotal(
+                            label: 'Ambiguous',
+                            value: preview.ambiguousRecords,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -342,14 +439,186 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                         ),
                         trailing: Text('${dataset.backupRecords}'),
                       ),
+                    if (preview.unmatchedFileRecords > 0) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        '${preview.unmatchedFileRecords} file-specific records '
+                        'have no matching local comic. They will not create '
+                        'local comic entries.',
+                      ),
+                    ],
+                    if (preview.hasAmbiguousFileMatches) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Some backup file records match multiple local files '
+                        'with the same SHA-256. Restore is blocked for these '
+                        'records until the ambiguity is resolved.',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton.tonalIcon(
+                          onPressed:
+                              _planningRestore || _restoring || _loadingPreview
+                              ? null
+                              : () => _prepareRestore(
+                                  ComicVaultRestoreMode.merge,
+                                ),
+                          icon: _planningRestore
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.merge_type),
+                          label: const Text('Prepare merge'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed:
+                              _planningRestore || _restoring || _loadingPreview
+                              ? null
+                              : () => _prepareRestore(
+                                  ComicVaultRestoreMode.replace,
+                                ),
+                          icon: const Icon(Icons.swap_horiz),
+                          label: const Text('Prepare replace'),
+                        ),
+                      ],
+                    ),
+                    if (_restorePlan != null) ...[
+                      const SizedBox(height: 16),
+                      _RestorePlanSummary(
+                        plan: _restorePlan!,
+                        onApply: _restoring ? null : _confirmAndApplyRestore,
+                        restoring: _restoring,
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     const Text(
-                      'This is a read-only preview. No records have been '
-                      'imported, replaced or modified.',
+                      'No data changes occur until you prepare a restore and '
+                      'confirm the selected action.',
                     ),
                   ],
                 ],
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RestorePlanSummary extends StatelessWidget {
+  const _RestorePlanSummary({
+    required this.plan,
+    required this.onApply,
+    required this.restoring,
+  });
+
+  final ComicVaultRestorePlan plan;
+  final VoidCallback? onApply;
+  final bool restoring;
+
+  @override
+  Widget build(BuildContext context) {
+    final isReplace = plan.mode == ComicVaultRestoreMode.replace;
+    final errorColor = Theme.of(context).colorScheme.error;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        border: Border.all(color: Theme.of(context).dividerColor),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            isReplace ? 'Replace plan' : 'Merge plan',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${plan.insertCount} records to add · '
+            '${plan.updateCount} local file records to update',
+          ),
+          if (isReplace && plan.deleteCount > 0)
+            Text(
+              '${plan.deleteCount} existing records will be replaced or removed.',
+            ),
+          if (isReplace && plan.preservedLocalFileCount > 0)
+            Text(
+              '${plan.preservedLocalFileCount} local comic files and their '
+              'file-specific state will be preserved.',
+            ),
+          if (plan.unmatchedFileRecords > 0)
+            Text(
+              '${plan.unmatchedFileRecords} file-specific records will be skipped because their files are not on this device.',
+            ),
+          if (isReplace && plan.preservedCategoryIds.isNotEmpty)
+            Text(
+              '${plan.preservedCategoryIds.length} categories are retained for unmatched local comics.',
+            ),
+          if (plan.ambiguousFileRecords > 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              '${plan.ambiguousFileRecords} file records have ambiguous SHA-256 matches. Restore is blocked until those matches are resolved.',
+              style: TextStyle(color: errorColor),
+            ),
+          ],
+          if (plan.conflicts.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              '${plan.conflicts.length} conflict(s) must be resolved before restore:',
+              style: TextStyle(color: errorColor),
+            ),
+            for (final conflict in plan.conflicts.take(6))
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  '• ${conflict.dataset}: ${conflict.reason}',
+                  style: TextStyle(color: errorColor),
+                ),
+              ),
+            if (plan.conflicts.length > 6)
+              Text(
+                'And ${plan.conflicts.length - 6} more conflict(s).',
+                style: TextStyle(color: errorColor),
+              ),
+          ],
+          if (!plan.canApply &&
+              plan.conflicts.isEmpty &&
+              plan.ambiguousFileRecords == 0)
+            Text(
+              'This plan cannot be applied. Prepare a new plan after resolving the issue.',
+              style: TextStyle(color: errorColor),
+            ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: plan.canApply ? onApply : null,
+            icon: restoring
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.restore),
+            label: Text(
+              restoring
+                  ? 'Restoring…'
+                  : isReplace
+                  ? 'Confirm replace'
+                  : 'Confirm merge',
             ),
           ),
         ],
