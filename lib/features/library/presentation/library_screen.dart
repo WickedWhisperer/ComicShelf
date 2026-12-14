@@ -95,7 +95,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   Future<void> _manageCategories(List<LibraryCategory> categories) async {
-    await showManagedDialog<void>(
+    final addCategory = await showManagedDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Manage categories'),
@@ -200,16 +200,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             child: const Text('Close'),
           ),
           FilledButton.icon(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              _createCategory();
-            },
+            onPressed: () => Navigator.pop(dialogContext, true),
             icon: const Icon(Icons.add),
             label: const Text('Add category'),
           ),
         ],
       ),
     );
+    if (addCategory == true && mounted) {
+      await _createCategory();
+    }
   }
 
   Future<void> _selectCategory(String? categoryId) async {
