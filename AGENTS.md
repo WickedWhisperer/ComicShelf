@@ -3717,3 +3717,31 @@ For future upstream-dependent tasks:
 - update this addendum when upstream changes materially affect decisions.
 
 This guide is not a substitute for reading the code being changed.
+
+
+### 48.5 Detailed CI publication pattern observed in Keiyoushi
+
+The current extensions-source build_push workflow uses a prepare/build/publish pipeline rather than one monolithic Gradle command:
+- triggers on main changes (with documentation-only paths excluded) and supports a manual full-rebuild input;
+- finds the last successful CI base commit so incremental builds only rebuild changed modules;
+- generates build matrices and deletion lists, splitting large workloads into bounded chunks;
+- builds and lints shared core/library modules and runs unit tests where applicable to warm/validate shared dependencies;
+- builds extension chunks in parallel with pinned GitHub Actions, Java and Gradle actions;
+- injects signing material only in the build job, uploads short-retention APK/JAR/source-info artifacts, and removes the signing keystore in an always-run cleanup step;
+- mirrors source after build completion;
+- publishes only when there are changed artifacts or deletions and the build has not failed/cancelled;
+- checks out main and the separate repo branch, runs the publisher, commits generated index/assets, pushes the repo branch and purges CDN caches.
+
+ComicShelf adaptation: do not copy this pipeline's complexity before there are enough providers to justify it. Do copy the separation of prepare/build/validate/publish, bounded parallelism, incremental builds, pinned actions, secret isolation, cleanup, generated-index validation and publishing the index only after artifacts are ready.
+
+Workflow reference: https://github.com/keiyoushi/extensions-source/blob/main/.github/workflows/build_push.yml
+
+### 48.6 Yūzōnō fork automation
+
+Yūzōnō's extension source fork publishes a repository index independently from its source branch, uses a build workflow and an automated cherry-pick/merge workflow, and documents periodic synchronization from Keiyoushi (every six hours in its README). Some extensions add Komikku Suggestions compatibility. Its published index is hosted from a separate manga-repo repository branch and uses a different index URL from Keiyoushi.
+
+ComicShelf adaptation: if maintaining a downstream/community source fork, document its upstream sync cadence, conflict policy, fork-only patches, provenance and repository signing identity. Do not imply a fork's index is interchangeable with the upstream index without verifying schema, signer and compatibility.
+
+References:
+- https://github.com/yuzono/tachiyomi-extensions
+- https://github.com/yuzono/tachiyomi-extensions/blob/main/AGENTS.md
