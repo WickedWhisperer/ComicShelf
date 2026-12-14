@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:comic_shelf/app/dialogs/show_managed_dialog.dart';
+
 import '../domain/local_comic.dart';
 import '../../catalogue/domain/issue_matcher.dart';
 import 'library_providers.dart';
@@ -27,7 +29,7 @@ class ComicDetailScreen extends ConsumerWidget {
     );
     final year = TextEditingController(text: comic.effectiveYear ?? '');
     final summary = TextEditingController(text: comic.effectiveSummary ?? '');
-    final save = await showDialog<bool>(
+    final save = await showManagedDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Edit comic metadata'),
@@ -140,7 +142,7 @@ class ComicDetailScreen extends ConsumerWidget {
       issueTitle: comic.effectiveTitle,
     );
     final matchResult = rankIssueMatches(input, candidates);
-    final selected = await showDialog<MatchCandidate>(
+    final selected = await showManagedDialog<MatchCandidate>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Match local file to issue'),
