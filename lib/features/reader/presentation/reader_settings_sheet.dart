@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../domain/comic_document.dart';
 import '../domain/reader_layout.dart';
@@ -85,30 +85,30 @@ class ReaderSettingsSheet extends StatelessWidget {
         Text('Reader settings', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),
         _section(context, 'Reading mode', [
-          _option(
+          _option(context,
             'Single page',
             ReaderSettingsAction.singlePage,
             selected: presentationMode == ReaderPresentationMode.singlePage,
           ),
-          _option(
+          _option(context,
             'Continuous vertical',
             ReaderSettingsAction.continuousVertical,
             selected:
                 presentationMode == ReaderPresentationMode.continuousVertical,
           ),
-          _option(
+          _option(context,
             'Double-page spread',
             ReaderSettingsAction.doublePage,
             selected: presentationMode == ReaderPresentationMode.doublePage,
           ),
         ]),
         _section(context, 'Reading direction', [
-          _option(
+          _option(context,
             'Left to right',
             ReaderSettingsAction.setLeftToRight,
             selected: direction == PageDirection.leftToRight,
           ),
-          _option(
+          _option(context,
             'Right to left',
             ReaderSettingsAction.setRightToLeft,
             selected: direction == PageDirection.rightToLeft,
@@ -116,73 +116,73 @@ class ReaderSettingsSheet extends StatelessWidget {
         ]),
         if (presentationMode == ReaderPresentationMode.doublePage)
           _section(context, 'Spread layout', [
-            _option(
+            _option(context,
               'Cover-first spread',
               ReaderSettingsAction.toggleCoverFirst,
               selected: coverFirst,
             ),
           ]),
         _section(context, 'Page appearance', [
-          _option(
+          _option(context,
             'Rotation: 0°',
             ReaderSettingsAction.rotate0,
             selected: rotationQuarterTurns == 0,
           ),
-          _option(
+          _option(context,
             'Rotation: 90°',
             ReaderSettingsAction.rotate90,
             selected: rotationQuarterTurns == 1,
           ),
-          _option(
+          _option(context,
             'Rotation: 180°',
             ReaderSettingsAction.rotate180,
             selected: rotationQuarterTurns == 2,
           ),
-          _option(
+          _option(context,
             'Rotation: 270°',
             ReaderSettingsAction.rotate270,
             selected: rotationQuarterTurns == 3,
           ),
-          _option(
+          _option(context,
             cropMargins ? 'Disable crop' : 'Crop to fill',
             ReaderSettingsAction.toggleCrop,
             selected: cropMargins,
           ),
         ]),
         _section(context, 'Background', [
-          _option(
+          _option(context,
             'Black',
             ReaderSettingsAction.blackBackground,
             selected: background == ReaderBackground.black,
           ),
-          _option(
+          _option(context,
             'Dark grey',
             ReaderSettingsAction.darkGreyBackground,
             selected: background == ReaderBackground.darkGrey,
           ),
-          _option(
+          _option(context,
             'White',
             ReaderSettingsAction.whiteBackground,
             selected: background == ReaderBackground.white,
           ),
         ]),
         _section(context, 'Image fit', [
-          _option(
+          _option(context,
             'Fit screen',
             ReaderSettingsAction.fitScreen,
             selected: fitMode == PageFitMode.fitScreen,
           ),
-          _option(
+          _option(context,
             'Fit width',
             ReaderSettingsAction.fitWidth,
             selected: fitMode == PageFitMode.fitWidth,
           ),
-          _option(
+          _option(context,
             'Fit height',
             ReaderSettingsAction.fitHeight,
             selected: fitMode == PageFitMode.fitHeight,
           ),
-          _option(
+          _option(context,
             'Original size',
             ReaderSettingsAction.originalSize,
             selected: fitMode == PageFitMode.originalSize,
@@ -214,7 +214,7 @@ class ReaderSettingsSheet extends StatelessWidget {
     );
   }
 
-  Widget _option(
+  Widget _option(BuildContext context,
     String label,
     ReaderSettingsAction action, {
     required bool selected,
