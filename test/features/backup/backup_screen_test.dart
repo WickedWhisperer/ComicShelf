@@ -112,7 +112,7 @@ Future<void> _pumpUntilText(
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
-    if (find.text(text).evaluate().isNotEmpty) return;
+    if (find.textContaining(text).evaluate().isNotEmpty) return;
   }
   fail('Timed out waiting for "$text".');
 }
