@@ -2,6 +2,35 @@
 
 The master project specification's milestone order is binding. Each PR should deliver a coherent, testable vertical slice and avoid unrelated refactors. The commit lists below are the intended commit sequence for upcoming PRs; keep commits conventional and independently understandable.
 
+## Current milestone status — 14 December 2026
+
+This status block supersedes older planning labels below where implementation state has since changed. A feature is not considered device-verified merely because CI is green.
+
+| Milestone | Current status | Remaining gate / next work |
+|---|---|---|
+| 0 — Repository foundation | **Complete** | Continue routine CI/toolchain maintenance. |
+| 1 — Local CBZ library and reader | **Implemented; device verification outstanding** | Test SAF grants/relinking, real archives, process recreation and reading on Android hardware. |
+| 2 — Reader polish and file interoperability | **Active; not complete** | Current reader has single/continuous/spread modes, bookmarks and controls, but user testing reports toolbar overflow and choppy page turns. The active reader follow-up compacts controls, bounds decode concurrency, deduplicates in-flight page requests and reduces unnecessary preloading. Profile on physical Android before claiming smoothness. PDF/CBR remain gated by adapter and device validation. |
+| 3 — Comic catalogue and issue tracking | **Local-first implementation present** | Physical Android verification remains; live GCD transport is deferred to Milestone 6 and must retain provenance/licensing safeguards. |
+| 4 — Reading orders, events and personal lists | **Not started** | Begin only after the local reader/catalogue foundations are stable. |
+| 5 — Browse and source engine | **Research completed; implementation not started** | Build the comic-native source contract, OPDS and constrained declarative providers. Keiyoushi source findings prioritize XOXO, BatCave and Read Comics Online for adapter investigation; ReadAllComics is held as retired/unverified. Do not treat source-tree presence as live uptime. |
+| 6 — External catalogue and remote libraries | **Deferred** | Harden GCD only after API/licensing validation; optional Metron/Open Library/Komga/Kavita integrations remain independent. |
+| 7 — Sync, accounts and backup | **Partially implemented; restore work is stacked and unmerged** | PR #20 export is merged. PRs #21 → #22 → #23 form a restore-validation/preview/apply dependency chain; PR #25 depends on #23. All reported CI runs are green, but real-device SAF and restore/lifecycle checks remain before merge. |
+| 8 — Advanced features and polish | **Deferred** | No social/statistics expansion ahead of reader, source and core reliability. |
+
+### Open pull-request review order
+
+- **PR #26 — Library loading/dialog lifecycle:** independent of the backup stack; CI format, analyze, tests and Android debug build all pass on head `40047d7`. The widget regression test reproduces and closes the reported dialog lifecycle failure and verifies the imported comic renders. Ready for human review; keep it focused and do not fold reader work into it.
+- **PR #21 — ComicVault validation:** based on the already-merged PR #20 export branch; CI green. Review/retarget to `main` after checking its base, then merge before PR #22.
+- **PR #22 — ComicVault preview:** depends on PR #21; CI green. Do not merge ahead of #21.
+- **PR #23 — ComicVault transactional restore:** depends on PR #22; CI green. Do not merge ahead of #22.
+- **PR #25 — Reader-session history:** depends on PR #23; CI green. Physical Android lifecycle verification is still required.
+- **Reader performance/UI follow-up:** separate Milestone 2 work; do not mix it into PR #26 or the backup/restore stack.
+
+All four backup/history PRs remain drafts in the GitHub snapshot. Their green automation is not a substitute for physical Android validation. Keep the dependency order intact and avoid merging a child branch before its parent.
+
+---
+
 ## PR 1 — Foundation and app shell
 
 **Branch:** `feat/milestone-0-foundation`  
