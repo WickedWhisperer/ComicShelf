@@ -4197,3 +4197,376 @@ These are recommendations derived from the observed Mihon architecture and selec
 - Before modifying ComicShelf, inspect the current implementation; this guide can become stale. Record test output and device coverage in PR/commit summaries.
 - Before relying on extension compatibility, re-check source API version, index schema, signing/trust behavior and platform install requirements at current revisions.
 - Keep this section updated when upstream changes materially, maintaining distinction between observed code, fork provenance and ComicShelf decisions.
+
+
+# Part XV — Audit of ComicShelf's actual implementation against the Mihon foundation
+
+## 78. Audit snapshot and evidence standard
+
+This audit evaluates the implementation present on main, not the aspirational architecture or unmerged feature branches.
+
+- Repository: WickedWhisperer/ComicShelf
+- Audited branch: main
+- Audited commit/tree: 6c5fd44f99b447f28d6536c9d882a9f505301bdc
+- Tree enumeration: 200 tracked file blobs; GitHub reported truncated=false.
+- Main implementation inspected: library/category/database, Android SAF bridge, CBZ import/indexing and ComicInfo parsing, reader/document/cache/progress/bookmarks, catalogue models and GCD mapper, tests, ADRs, roadmap, README and CI workflow.
+- Key source files: lib/features/library/data/comic_shelf_database.dart (1,925 lines), library_screen.dart (1,211), reader_screen.dart (989), cbz_archive_indexer.dart (467), comic_import_service.dart, MainActivity.kt (361), plus their domain/provider/test files.
+
+The GitHub Actions history showed the latest main run for the audited commit succeeded (Flutter CI run 49299250101). This proves the configured formatter/analyzer/test/Android debug-build job completed successfully for that commit; it does not prove physical Android SAF, lifecycle, storage-provider or performance behavior.
+
+This is a code-review audit, not a local execution or device reproduction. Findings below are classified as:
+- Observed: directly visible in the audited source or tests.
+- Risk / likely defect: a concrete consequence of the observed code that needs a regression test or runtime reproduction.
+- Not established: the available source does not prove the user's reported failure's root cause.
+
+Do not convert a risk into a confirmed bug without a failing test, captured exception or reproduction. Re-fetch the current main files before implementation because this audit is pinned to the commit above.
+
+## 79. Actual implementation status: what exists and what does not
+
+The current main contains meaningful vertical slices, not just a UI mock:
+- Persistent local CBZ/ZIP import and indexing through Android SAF.
+- ComicInfo parsing and app-private cover thumbnail generation.
+- Drift/SQLite local comic/page persistence.
+- Local library querying, category CRUD, display preferences and metadata overrides.
+- A local CBZ reader with page grouping, single/continuous/double-page modes, LTR/RTL, fit options, bookmarks and page progress.
+- A local catalogue/tracker schema and manual catalogue editing/inspection tools.
+- A pure GCD JSON-to-domain mapper with attribution/provenance metadata.
+
+The following remain absent from the audited main implementation:
+- A real remote content-source/provider engine.
+- OPDS parsing or HTTP/declarative provider execution.
+- Provider registry, repository/index management, provider credentials or source-scoped network policy.
+- A remote GCD client; GcdMetadataAdapter only maps a supplied JSON map and explicitly makes no network request.
+- Remote page loading, source-backed chapter/issue resolution and downloads.
+- A full reader page-loader pipeline with in-flight request ownership, cancellation, retry queue and prioritized prefetch.
+- Reader-session history on main; PR #25 is a draft on a separate stacked branch.
+- Complete Updates, History, Downloads and More workflows. Several top-level destinations remain explanatory placeholder screens.
+- PDF, RAR/CBR, 7z/CB7, raw image-folder documents and remote ComicDocument adapters.
+
+The source architecture described in AGENTS.md, docs/architecture.md and ADRs is therefore a target contract, not an implemented provider engine. Never tell the user or another agent that OPDS, source extensions, remote catalogue browsing or remote reading are already available.
+
+## 80. Database and category-flow audit
+
+### 80.1 Current database shape
+
+ComicShelfDatabase is one large GeneratedDatabase subclass using Drift's low-level custom SQL API. It owns schema creation/migrations and methods for local comics, pages, categories, preferences, reader progress/bookmarks, catalogue records, metadata provenance/candidates, local-file links, library membership and tracking state.
+
+Observed:
+- Schema version is 6.
+- open() creates comic_shelf.sqlite under the application-support directory using NativeDatabase.createInBackground.
+- beforeOpen enables PRAGMA foreign_keys = ON and WAL.
+- Comic plus page-index insertion is wrapped in a transaction.
+- Category assignment replacement and bulk add/remove are transactional.
+- Foreign keys cascade local page/category-assignment/bookmark deletion where declared.
+- local_comics.source_uri is unique; page index is unique per comic/page index; category names have a unique lower(name) index; assignment pairs are unique.
+- Migrations are explicit onUpgrade branches from versions 1–5 to v6. Tests exercise historical v1/v2/v3/v4 fixtures and verify important local data survives.
+- Comic bytes are not stored in SQLite. Local archive URI, SHA-256, page descriptors, ComicInfo fields and cover path are stored.
+
+Architecture concern:
+- allTables and allSchemaEntities both return empty lists. The schema is therefore not represented by generated typed Drift table definitions. SQL is manually embedded and result rows are manually cast/mapped.
+- One 1,925-line database class currently acts as schema owner, DAO and repository for several bounded features. Library, catalogue, tracking and reader presentation code call this concrete class directly.
+- There are no distinct repository interfaces or use-case classes around these operations yet. The architecture document's intended Flutter → feature state → domain/use case → repository → Drift boundary is only partially implemented.
+- This is acceptable as an early vertical slice if deliberately contained, but it must not become the permanent dependency model. Refactor feature-by-feature, not as a risky wholesale rewrite.
+
+Required direction: keep one database connection/schema owner, but split feature-facing persistence contracts and implementations (local library/category repository, catalogue repository, tracking repository, reader progress/bookmark repository). Keep SQL and row mapping in data. UI should depend on providers/use cases/repository-facing operations, not a giant database object.
+
+### 80.2 Category creation and CRUD
+
+Current create path:
+1. LibraryScreen._manageCategories closes the manage dialog and invokes _createCategory().
+2. _createCategory displays the name dialog and trims/validates blank input.
+3. It obtains ComicShelfDatabase from comicShelfDatabaseProvider.
+4. It calls db.createCategory(name).
+5. It invalidates libraryCategoriesProvider after success.
+6. The database reads coalesce(max(position), -1) + 1, creates a time-derived ID and inserts the category.
+
+Current category table has id, name, position, is_hidden, created_at. Category names are unique by lower(name). Categories are listed by position then case-insensitive name; count is computed through a left join. Assignments use a composite primary key and foreign keys. Hiding, renaming and deleting are implemented. Deleting a category removes its assignments through the declared cascade when foreign keys are active.
+
+Observed gaps:
+- There is no category reorder method or reorder UI despite storing position.
+- There is no unique constraint on position and no transaction around the MAX(position)+1 read plus insert. Concurrent creates can receive the same position; name ordering then becomes the tie-breaker rather than user-defined order.
+- Category creation is not expressed as a use case and has no dedicated widget-level regression test.
+- _createCategory catches every exception from createCategory and reports “That category already exists.” This mislabels database, disk, migration and other failures as duplicates. Database acquisition is outside that try.
+- Rename does not apply the same user-facing error handling; a unique-name conflict can escape its asynchronous menu callback.
+- The category test covers basic create, assignment, count, rename, hidden state and query filtering, but not duplicate/case-equivalent names, blank input, delete/cascade, concurrent creation, ordering or UI interaction.
+- The UI invalidates Riverpod FutureProviders manually. This works only when every mutation path remembers the right invalidations; it is not a database change stream.
+
+Category red-screen incident: source inspection does not establish the root cause of the previously reported red Flutter screen. The SQL insert and subsequent UI/provider lifecycle must be traced with the actual exception and stack trace. The fact that the row survives restart only establishes that the insert committed before the later failure. Do not assert that MAX(position), SQLite or Riverpod is the confirmed cause.
+
+Required diagnostic sequence:
+1. Capture the complete Flutter exception/stack trace and Android logcat at the moment the category is created.
+2. Reproduce on a clean database and on a database containing existing categories.
+3. Trace the manage-dialog callback, _createCategory, database provider initialization, createCategory, provider invalidation and the next Library build separately.
+4. Add a widget test that opens Manage categories, creates a category, waits for the dialog/provider rebuild and verifies the category is rendered without an exception.
+5. Add database tests for duplicate/case-equivalent names, invalid names, delete/cascade, concurrent calls and deterministic ordering.
+6. Preserve the original exception and distinguish unique-constraint conflicts from other failures. Never use a blanket catch that labels every error as “already exists”.
+7. Only after reproduction, implement the smallest fix and retain the regression test.
+
+### 80.3 Database integrity and migration work
+
+Keep the current good invariants: foreign keys, unique source URI, unique comic/page index, transactionally inserted comic/page rows, category assignment composite key, and explicit migration versioning.
+
+Before expanding the schema:
+- Add a populated fixture for every released schema version, not only minimal table stubs.
+- Test rollback when a migration statement fails; test foreign-key integrity with PRAGMA foreign_key_check.
+- Test uniqueness and cascade behavior for every relationship that is expected to be authoritative.
+- Add database-level validation for page progress/bookmark indexes against the current page count when a document is reopened or re-imported.
+- Review polymorphic references: external_identifier(entity_type, entity_id), metadata_field_provenance(entity_type, entity_id), metadata_field_candidate(entity_type, entity_id) and local_file_link(target_type, target_id) cannot use ordinary foreign keys to every target table. Their repositories must validate target existence and clean up or report dangling references.
+- Review indexes for real query plans as library/catalogue sizes grow. Do not add indexes speculatively.
+- Move toward typed Drift table definitions and generated query code when the schema/query surface expands; keep raw SQL localized if a deliberate low-level choice is retained.
+
+getLibrary() currently builds SQL filters and ordering but returns the full matching result set; there is no limit/offset or keyset pagination in the inspected query. This is acceptable for a small early library, but not a scalable Mihon-like library. Add stable pagination and indexes before large libraries, bulk filters or multi-source catalogues are introduced.
+
+## 81. Application/data boundary audit
+
+The repository documentation says presentation must not talk directly to SQLite, files, archive libraries or provider APIs. Current source has several direct database dependencies:
+- LibraryScreen reads ComicShelfDatabase and invokes category, preference, import, bulk and metadata operations.
+- CatalogueScreen directly inserts series/issues and updates tracking/library membership through the database.
+- ReaderScreen directly reads/writes progress, bookmarks and reader preferences.
+- Riverpod providers expose the concrete database instance and simple FutureProvider queries.
+- The large database class combines all feature data operations.
+
+This is a real architecture mismatch, not just a naming issue. It makes UI callbacks responsible for orchestration, error handling and cache invalidation, and makes database changes affect unrelated feature code.
+
+Refactor incrementally:
+1. Define a feature repository interface for one vertical slice at a time.
+2. Put SQL mapping and transaction policy behind its implementation.
+3. Add a use case only where a user action has business rules or is shared (e.g. create category, import candidates, open/relink comic, save progress).
+4. Expose typed loading/data/error/operation state through Riverpod.
+5. Make UI call one operation and render the resulting state; remove direct SQL/database knowledge from widgets.
+6. Add repository/use-case tests before changing presentation.
+7. Avoid a generic repository framework or dozens of abstractions for trivial getters.
+
+The current manual FutureProvider invalidation strategy is fragile as features grow. Prefer a clear owner for mutations and a consistent invalidation/stream strategy. If using Drift streams later, register read dependencies deliberately; low-level customSelect queries need the correct readsFrom metadata to participate in reactive query invalidation.
+
+## 82. Local document and import audit
+
+### 82.1 Strengths to preserve
+
+The current Android local-import path is a substantive and security-conscious slice:
+- AndroidSafStorage isolates the Flutter MethodChannel API from import logic.
+- MainActivity uses ACTION_OPEN_DOCUMENT and ACTION_OPEN_DOCUMENT_TREE; it requests read and persistable grants and calls takePersistableUriPermission when offered.
+- Original content:// URIs are persisted. ComicShelf does not assume a permanent raw path.
+- Android copies selected documents to a unique app cache file using a 64 KiB streaming buffer, syncs the output and enforces the 512 MiB limit.
+- Folder scanning is bounded by maximum depth, result count and visited-document count.
+- Temporary import copies are removed after indexing. The original file is not moved, renamed or modified.
+- Import is sequential, supports cancellation between files, computes SHA-256, skips duplicate URI/hash records, reports per-file failures and uses compute for archive indexing.
+- CBZ/ZIP indexing uses file-backed ZIP input and validates archive size/signature, entry count, entry paths, symbolic links, per-entry size, total expanded size and compression ratio.
+- Page images are identified by bytes/signatures rather than extension alone. ComicInfo XML has a size limit and parser tests reject DTD/entity declarations.
+- ComicInfo page indexes are resolved against original archive image order; natural filename order is fallback. Unknown XML fields/raw XML are retained.
+- Cover decode is bounded and creates an app-private thumbnail. Page bytes remain in the archive.
+- Local document open re-copies the selected SAF document, checks byte size and SHA-256 against the imported record, then opens a CBZ document. Relinking only updates the saved URI after a matching content hash.
+
+These boundaries align with the local-first and archive-safety decisions. Preserve them when adding formats.
+
+### 82.2 Risks and missing lifecycle coverage
+
+- The Android bridge uses deprecated startActivityForResult/onActivityResult and stores the pending MethodChannel result in an Activity field. Test rotation, Activity recreation and process death while a picker or folder scan is active; migrate to Activity Result APIs if needed.
+- A selected file whose metadata query returns null is silently omitted by documentMetadata; consider returning an explicit per-file selection failure instead of making a file disappear from the import result.
+- The Dart bridge accepts a caller-provided maximumBytes; enforce the absolute product ceiling again on the native side rather than trusting every future Dart caller.
+- Folder traversal is bounded, but test providers that return malformed cursors, duplicate document IDs, permission errors, cycles, null sizes and very slow queries.
+- Import cancellation is between archive files, not during a large file copy/hash/index. Keep that limitation explicit in UX; add cooperative cancellation if users need to stop a single large archive.
+- Add tests for ComicImportService with fake SAF storage and database failures, not only indexer/parser/database units.
+- Add Android integration tests for local storage, cloud-backed providers, persistable grants, revoked grants, relink and temporary-file cleanup. CI debug build cannot validate provider-specific SAF behavior.
+- Ensure temporary cache and orphaned cover thumbnails are pruned after process death or failed/cancelled import. In-memory finally blocks cannot clean up after process termination.
+- Verify source archive changes after import: current open correctly rejects changed content by SHA-256 and asks for re-import; preserve this behavior.
+- Do not treat a folder selected for archive discovery as a raw image-folder ComicDocument. That format is not implemented.
+
+## 83. Reader pipeline audit
+
+### 83.1 Current working slice
+
+The current reader is a local CBZ reader:
+- ComicDocument / ComicDocumentRepository are source-neutral interfaces, with a CBZ implementation.
+- LocalComicDocumentRepository.open validates the saved page index, resolves the SAF URI, copies to a session cache and verifies size/hash before returning the document.
+- CbzComicDocument reads a requested archive entry, validates ZIP data, decodes the raster on compute, downsizes to target dimensions and uses a document-scoped LRU cache.
+- BoundedPageCache is bounded by both entry count and encoded bytes (defaults: 3 entries, 24 MiB).
+- ReaderSessionController clamps page navigation and keeps logical page identity independent of LTR/RTL.
+- Reader UI supports single-page, continuous vertical and double-page presentation, cover-first grouping, LTR/RTL, fit modes, bookmarks, page seeking, rotation, crop and background selection.
+- Progress is stored as the original zero-based page index and is debounced during navigation, with best-effort writes on app lifecycle changes and route disposal.
+- Reader progress and bookmarks have database tests; reader layout and controller behavior have unit tests.
+
+### 83.2 Gaps compared with Mihon's reader pipeline
+
+The current implementation does not yet have Mihon's full page-loader/session orchestration:
+- There is no explicit page state machine (queued/resolving/downloading/decoding/ready/failed/cancelled/evicted).
+- There is no in-flight job map or duplicate-request coalescing. Concurrent widgets requesting the same page can independently start decode work before the cache is populated.
+- There is no bounded page-worker scheduler, visible-page priority queue, next-page/neighbor prefetch coordinator or network concurrency policy.
+- There is no explicit cancellation token or session generation attached to page requests. compute work may continue after the page widget/document is no longer interested.
+- Closing a CbzComicDocument clears the cache and may immediately delete its temporary archive. An already-running decode can still be reading that file; the _closed check occurs after the worker returns. Coordinate in-flight jobs with close (await/cancel safely) before deleting the backing file.
+- Each page load opens the ZIP input and decodes the archive structure again. Measure this on large archives; consider a reader-owned archive/index strategy that does not keep unsafe unbounded resources open.
+- Failed-page retry is currently a widget-level concern, not a loader queue with attempt identity. Ensure stale attempts cannot overwrite newer page state when retry is expanded.
+- The LRU bounds completed encoded page bytes, but it does not bound simultaneous in-flight decode memory. Add a concurrency budget and stress test on low-memory Android devices.
+- The current page widget loads through a FutureBuilder. Test rapid flinging, route exit during decode, duplicate loads, corrupt pages, memory pressure, and viewport changes.
+- The reader does not yet support remote pages, downloads, PDF, RAR/CBR, 7z, image folders or OPDS acquisitions. Do not build UI that implies these formats are supported.
+
+### 83.3 Progress and preference correctness
+
+Observed progress persistence:
+- _scheduleProgressSave debounces by 500 ms.
+- _saveProgress catches all errors to avoid interrupting navigation.
+- App lifecycle inactive/paused/detached and dispose start an unawaited save.
+- Database save clamps the page index to the document's current page count.
+
+Risks to address:
+- Saves are not serialized through a dedicated writer/queue and there is no monotonic session/write token. Rapid navigation plus lifecycle/route saves can race. Capture the page index before awaiting and ensure an older write cannot overwrite a newer one.
+- dispose launches an unawaited save; this is best-effort, not a durability guarantee. Add a controlled session close/flush path and test process/background transitions on Android.
+- If _openDocument successfully creates a document and a later database/preference read throws, the catch sets an error but does not close the newly opened document. Close it on every unsuccessful open path.
+- Make sure a previous document is closed before replacing it if a future reopen/relink path can replace an active document.
+- The reader preference writer exists, but audit every setting callback. In the inspected ReaderScreen, presentation-mode, rotation, crop and background callbacks update in-memory state without consistently calling _saveReaderPreferences; ensure every setting advertised as persistent is actually saved and add reopen tests.
+- Add page-count shrink/re-import behavior for saved progress/bookmarks; clamp or mark invalid bookmarks rather than silently navigating to a stale page.
+
+### 83.4 Reader implementation order
+
+Before advanced gestures or more formats:
+1. Introduce a reader-session owner with deterministic close and a generation/token.
+2. Add in-flight page request deduplication and bounded concurrency.
+3. Prioritize visible page and a small neighbor window; add prefetch only after visible-page reliability.
+4. Add cancellation/retry/eviction states and stale-result rejection.
+5. Serialize progress writes and flush on close/background.
+6. Ensure all preferences advertised as persistent survive reader reopen.
+7. Add reader-widget and Android lifecycle tests.
+8. Benchmark large CBZ files and low-memory devices before increasing cache or concurrency.
+
+Do not prematurely port Mihon's entire reader feature set. The first goal is a reliable local page pipeline.
+
+## 84. Catalogue/provider architecture audit
+
+### 84.1 What exists
+
+- Catalogue domain models cover publishers, imprints, creators, series, issues, variants, collected editions, credits and tracking state.
+- SQLite has normalized catalogue tables, external identifiers, local-file links, field-level provenance and metadata candidates/conflict status.
+- Issue matching scores provider ID, barcode, series, publisher/imprint, run year/volume, display number, title/date and creator overlap; ambiguous matches are intended to require user confirmation.
+- The GCD adapter maps a supplied payload into ComicShelf models and attaches external ID, license and adapter version.
+- Catalogue Riverpod providers query the local database. The UI currently offers manual local creation/inspection/editing.
+
+### 84.2 What does not exist on audited main
+
+No lib/features/sources implementation or equivalent provider engine appears in the audited tree. The ComicSource interface, OPDS, declarative HTTP manifests and extension policy are described in docs/AGENTS, not implemented code.
+
+Specifically absent:
+- ComicSource capability interface and source DTOs.
+- Provider registry, source repository/index parser, source install/update lifecycle.
+- OPDS 1.2 parser/navigation/acquisition support.
+- Declarative HTTP manifest schema, validator and bounded execution engine.
+- HTTP client/network boundary, per-source request policy, pagination and retry.
+- Provider-scoped credential storage and host allowlist.
+- Remote GCD fetching; the GCD adapter explicitly states it performs no network requests.
+- Remote series/issue browse/search/update, remote cover attribution retrieval and content-page resolution.
+- Provider failure isolation and source-stub lifecycle.
+
+Therefore the catalogue currently demonstrates local data modeling and manual entry, not remote discovery. The Browse destination must not imply a live source ecosystem until the above contracts and adapters exist.
+
+### 84.3 Provider implementation guardrails
+
+When implementation begins:
+1. Add the typed ComicSource contract and capability model before a UI catalogue of sources.
+2. Start with OPDS and constrained declarative HTTP providers; no downloaded executable Dart/JavaScript.
+3. Keep provider DTOs separate from catalogue/domain/database models.
+4. Give each provider a stable identity and explicit version/capabilities; never use display name/title as identity.
+5. Bound request timeout, response size, redirects, pagination, concurrency and per-host rate. Validate all external URLs and prevent private-network/localhost access unless an explicit local-server feature authorizes it.
+6. Keep credentials in a secure store scoped to that provider. Never pass the database handle, arbitrary filesystem access or app-wide secrets to provider code.
+7. Map remote metadata into candidates with provenance/license and conflict review. Never overwrite user overrides.
+8. A provider failure must not break local import, local library, reader or other providers.
+9. Keep provider removal independent from library/tracking data; persist stubs so saved records remain intelligible.
+10. Add fixture tests for malformed/missing fields, pagination, redirects, rate limits, timeouts, HTML/API changes, duplicate IDs, invalid URLs and provider cancellation.
+11. Only consider Android APK extensions after a separate proof of concept and threat model. Signing is publisher identity, not sandboxing.
+
+## 85. Tests, CI and workflow audit
+
+### 85.1 Existing coverage
+
+The current test tree includes:
+- Local database import/query/category tests.
+- CBZ archive indexer and ComicInfo parser tests.
+- Catalogue mapper, issue matcher/sorter, metadata merge, inspection and migration tests.
+- Reader cache, CBZ document, bookmarks, progress, migration, layout and session-controller tests.
+- One app widget test that checks initial Library and navigation to Browse.
+
+The latest main CI run for the audited commit succeeded. CI runs Flutter dependency installation with lockfile enforcement, Dart format check, flutter analyze, flutter test and Android debug APK build.
+
+### 85.2 Coverage gaps
+
+No dedicated tests were found for:
+- Category create/rename/delete/hide UI flow and the reported red-screen regression.
+- Concurrent category creation/order.
+- ComicImportService orchestration, partial batch failures, cancellation and orphan cleanup.
+- Real Android SAF picker/copy/folder/revoked-grant behavior.
+- LocalComicDocumentRepository open/relink lifecycle and temp-file cleanup.
+- ReaderScreen end-to-end navigation, preference persistence, retry, lifecycle flush and close-during-decode.
+- In-flight page deduplication/cancellation because those mechanisms do not yet exist.
+- Source/provider contract or remote HTTP/OPDS behavior because those features do not yet exist.
+- A full end-to-end local import → close/restart → reopen → progress/bookmark resume scenario on Android.
+
+### 85.3 CI improvements
+
+Observed .github/workflows/flutter_ci.yml:
+- Runs format, analyze, full Flutter tests and Android debug APK build.
+- Uses actions/checkout@v4 and subosito/flutter-action@v2, not immutable action commit SHAs.
+- Does not define workflow concurrency/cancel-in-progress.
+- Does not upload test reports, coverage, APK or mapping/symbol artifacts.
+- Does not run a release APK build or physical-device integration test.
+
+Improve CI incrementally:
+- Pin third-party actions to reviewed immutable SHAs.
+- Add concurrency groups to cancel superseded PR/push runs.
+- Preserve the existing debug build; add a separate release-build validation when signing/release setup is ready.
+- Publish test results/coverage and APK artifacts for testers.
+- Add integration tests for platform boundaries where feasible; retain a manual physical Android checklist for SAF, process death, lifecycle and memory.
+- Keep PR jobs secret-free and permissions minimal.
+- Report exactly which device checks remain manual. A green CI badge is not proof of SAF or lifecycle correctness.
+
+## 86. Current in-progress PRs are not part of audited main
+
+At the audit snapshot, the open PRs were drafts and were stacked on feature branches:
+- PR #21: ComicVault archive validation.
+- PR #22: read-only ComicVault restore preview.
+- PR #23: transactional ComicVault restore apply.
+- PR #25: reader-session history.
+
+They are not merged into the audited main commit. Their branch code and CI results must not be described as released/current-main functionality. PR #25's own description still requires physical Android lifecycle verification. Review the complete stack/base relationships before merging; do not merge a later stack layer without its prerequisites.
+
+The main branch CI run 49299250101 completed successfully for commit 6c5fd44f99b447f28d6536c9d882a9f505301bdc. This run does not validate draft PR-only code.
+
+## 87. Prioritized ComicShelf corrective roadmap from the audit
+
+P0 — Reproduce and close correctness gaps
+1. Capture and fix the category-creation red-screen incident; add a widget regression test.
+2. Replace broad “already exists” exception handling with typed/precise error mapping.
+3. Add category delete, duplicate, case-equivalent, concurrent-create and ordering tests.
+4. Fix reader document cleanup on failed open and close-vs-in-flight-decode lifecycle.
+5. Serialize reader progress writes and test background/route-exit durability.
+6. Persist every reader preference that the UI presents as persistent.
+7. Verify SAF on a physical Android device: cloud provider, folder grant, revoked permission, relink, rotation/process recreation and temporary-file cleanup.
+
+P1 — Strengthen core boundaries
+1. Split the monolithic database API into feature repositories while retaining one database owner.
+2. Move category/import/reader orchestration out of widgets into feature use cases/controllers.
+3. Add library pagination and query-plan review before large-library optimization.
+4. Add import-service and document-repository tests with fake storage.
+5. Add a reader page request coordinator: in-flight deduplication, bounded concurrency, priority, cancellation, retry and stale-result rejection.
+6. Add migration rollback and foreign-key integrity tests.
+
+P2 — Complete actual local-first experience
+1. Finish reliable local document relinking and process-death cleanup.
+2. Complete reader lifecycle, preference persistence, progress and bookmarks.
+3. Complete library selection/category ordering and large-library pagination.
+4. Complete history only after reader-session persistence is merged and physically verified.
+5. Keep placeholder destinations honest until their backing use cases exist.
+
+P3 — Begin source ecosystem only after the local core is stable
+1. Implement the versioned provider contract and registry.
+2. Implement OPDS and declarative HTTP provider adapters.
+3. Add provider-scoped security, credentials, index validation and error isolation.
+4. Integrate remote metadata as provenance-bearing candidates.
+5. Add remote content/page adapters only after the reader's page pipeline supports bounded network work.
+
+Do not add more placeholder UI while P0/P1 gaps remain. Every new feature should be a complete vertical slice: schema/migration, domain contract, repository/use case, loading/empty/error states, tests, and platform verification where applicable.
+
+## 88. Audit limitations and maintenance
+
+- The repository tree was completely enumerated (200 tracked file blobs, not truncated), but not every line of every file was reviewed. The focus was the requested database/category, reader, local-document and provider boundaries plus their tests/docs/workflow.
+- The audit is pinned to 6c5fd44f99b447f28d6536c9d882a9f505301bdc; later commits may already change findings.
+- GitHub Actions success was checked, but no local Flutter commands, emulator run or physical-device test was executed during this audit.
+- The category red-screen root cause remains unconfirmed until the runtime stack trace is captured.
+- Keep observed implementation, inferred risk and planned architecture clearly distinguished in future updates.
