@@ -1,13 +1,10 @@
 import 'dart:io';
-
-import 'package:archive/archive.dart';
-import 'package:archive/archive_io.dart';
-import 'package:image/image.dart' as image;
+import 'dart:typed_data';
 
 import '../domain/comic_document.dart';
 import 'bounded_page_cache.dart';
-import 'page_request_limiter.dart';
 import 'cbz_page_decode_worker.dart';
+import 'page_request_limiter.dart';
 
 class CbzComicDocument implements ComicDocument {
   CbzComicDocument({
