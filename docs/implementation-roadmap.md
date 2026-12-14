@@ -525,3 +525,31 @@ Acceptance:
 - Implement explicit merge/replace through a staged transactional restore with rollback.
 - Never silently replace a populated local library.
 
+
+
+## PR 21 — ComicVault restore archive validation
+
+**Branch:** `feat/comicvault-restore-validation`  
+**Base:** `feat/comicvault-backup-export` (PR #20)  
+**Status:** Draft; archive validation and automated validation in progress.  
+**Milestone:** 7 — Sync, accounts and backup.
+
+**Implemented in this slice**
+- Add a read-only validator for version-1 `.comicvault` ZIP archives.
+- Enforce the 64 MiB compressed and uncompressed limits, entry-count bounds and an exact allowlist of archive paths.
+- Require the complete version-1 dataset set and validate the manifest format, app version, creation time and database schema compatibility.
+- Verify every dataset's SHA-256 checksum before parsing its JSON.
+- Validate the expected flat and grouped dataset shapes and enforce the 200,000-row per-dataset limit.
+- Return immutable validated datasets and per-dataset record counts; validation itself never mutates the database.
+- Add tests for valid archives, malformed ZIPs, missing manifests/datasets, unsupported format/schema versions, checksum mismatch, path traversal and row-limit violations.
+
+**Remaining acceptance**
+- [ ] Run formatter, analyzer, full tests and Android debug APK build on the PR head.
+- [ ] Add database-aware duplicate detection and a user-visible restore preview.
+- [ ] Add the SAF file-selection/import flow.
+- [ ] Implement explicit merge/replace with staged transactional rollback in the follow-up restore-apply slice.
+- [ ] Verify a real exported `.comicvault` file can be selected and previewed on Android.
+
+**Safety boundary**
+- No database writes or destructive restore actions are included in this validation-only slice.
+- Unknown ZIP entries, incomplete datasets, unsupported schema versions and checksum failures are rejected before any preview can be applied.
