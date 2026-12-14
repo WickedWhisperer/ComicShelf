@@ -66,7 +66,9 @@ void main() {
     expect(await database.getUniqueIssueIdForLocalComic('comic-1'), isNull);
   });
 
-  test('persists and closes a reading session with its final page and duration', () async {
+  test(
+    'persists and closes a reading session with its final page and duration',
+    () async {
     await insertLinkedComic();
     final startedAt = DateTime.utc(2026, 12, 14, 10);
     final endedAt = startedAt.add(const Duration(seconds: 95));
@@ -96,6 +98,7 @@ void main() {
     expect(row.data['ended_at'], endedAt.millisecondsSinceEpoch);
     expect(row.data['start_page'], 2);
     expect(row.data['end_page'], 5);
-    expect(row.data['duration_seconds'], 95);
-  });
+      expect(row.data['duration_seconds'], 95);
+    },
+  );
 }
