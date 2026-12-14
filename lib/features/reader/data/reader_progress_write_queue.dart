@@ -5,7 +5,7 @@ class ReaderProgressWriteQueue {
 
   Future<void> enqueue(Future<void> Function() write) {
     final result = _tail.then((_) => write());
-    _tail = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    _tail = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return result;
   }
 
