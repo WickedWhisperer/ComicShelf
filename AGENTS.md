@@ -5634,3 +5634,8 @@ The corrective implementation on branch `fix/reader-progress-write-order`:
 5. Adds unit tests for write ordering and queue recovery after a failed write.
 
 The queue tests are automated coverage of the ordering primitive. The full Flutter CI and physical Android lifecycle checks remain separate validation gates. In particular, background/route-exit durability and opening a comic while the database becomes unavailable must still be checked on a device before release.
+
+## 121. Detailed delivery roadmap
+
+The implementation-ready milestone plan, work packages, acceptance criteria, cross-cutting definition of done and release gates are maintained in [docs/ROADMAP.md](docs/ROADMAP.md). Treat it as the execution companion to Part IX. The roadmap is planned scope, not a claim that listed features are implemented; re-audit the active branch before starting each milestone.
+
