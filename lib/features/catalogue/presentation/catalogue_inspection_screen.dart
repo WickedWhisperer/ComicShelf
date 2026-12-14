@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:comic_shelf/app/dialogs/show_managed_dialog.dart';
+
 import '../../library/presentation/library_providers.dart';
 import '../domain/catalogue_models.dart';
 
@@ -36,7 +38,7 @@ class _CatalogueInspectionScreenState
     final name = TextEditingController();
     final sortName = TextEditingController();
     final biography = TextEditingController();
-    final saved = await showDialog<bool>(
+    final saved = await showManagedDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Add creator'),
@@ -103,7 +105,7 @@ class _CatalogueInspectionScreenState
     final database = await ref.read(comicShelfDatabaseProvider.future);
     final credits = await database.getCreatorCredits(creator.id);
     if (!mounted) return;
-    await showDialog<void>(
+    await showManagedDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(creator.displayName),
