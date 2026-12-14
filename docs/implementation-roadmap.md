@@ -26,7 +26,7 @@ This status block supersedes older planning labels below where implementation st
 - **PRs #20–#23 and #25:** closed as merged into successive parent feature branches, but that stack has not been promoted to main; do not describe its features as shipped.
 - **PR #24:** closed without merge. Its diagnostic changes must not be assumed to exist on main.
 - **PR #28:** merged into main; it added contribution/PR workflow conventions. **PR #29** was superseded and closed unmerged.
-- At this snapshot GitHub returned no open PRs. Re-query before acting; this is not a permanent status.
+- At this status refresh, PR #31 is the only open PR. Re-query before acting; this is not a permanent status.
 
 The PR merge state and the target branch both matter: merged into a feature parent is not the same as present on main. Verify the current main tree before promoting any stacked work.
 

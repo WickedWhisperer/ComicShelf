@@ -43,7 +43,6 @@ void main() {
     expect(find.text('Reading mode'), findsOneWidget);
     expect(find.text('Reading direction'), findsOneWidget);
     expect(find.text('Page appearance'), findsOneWidget);
-    expect(find.text('Image fit'), findsOneWidget);
     expect(find.text('Single page'), findsOneWidget);
     expect(find.byIcon(Icons.check), findsNWidgets(5));
 
@@ -87,5 +86,10 @@ void main() {
 
     expect(find.text('Spread layout'), findsOneWidget);
     expect(find.text('Cover-first spread'), findsOneWidget);
+
+    await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Image fit'), findsOneWidget);
   });
 }
