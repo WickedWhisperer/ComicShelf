@@ -15,7 +15,6 @@ import '../domain/reader_bookmark.dart';
 import 'reader_providers.dart';
 import 'reader_settings_sheet.dart';
 
-
 class ReaderScreen extends ConsumerStatefulWidget {
   const ReaderScreen({super.key, required this.comicId});
   final String comicId;

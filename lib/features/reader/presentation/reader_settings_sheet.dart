@@ -85,12 +85,16 @@ class ReaderSettingsSheet extends StatelessWidget {
         Text('Reader settings', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),
         _section(context, 'Reading mode', [
-          _option( 'Single page', ReaderSettingsAction.singlePage,
-              selected: presentationMode == ReaderPresentationMode.singlePage),
+          _option(
+            'Single page',
+            ReaderSettingsAction.singlePage,
+            selected: presentationMode == ReaderPresentationMode.singlePage,
+          ),
           _option(
             'Continuous vertical',
             ReaderSettingsAction.continuousVertical,
-            selected: presentationMode == ReaderPresentationMode.continuousVertical,
+            selected:
+                presentationMode == ReaderPresentationMode.continuousVertical,
           ),
           _option(
             'Double-page spread',
@@ -119,14 +123,26 @@ class ReaderSettingsSheet extends StatelessWidget {
             ),
           ]),
         _section(context, 'Page appearance', [
-          _option( 'Rotation: 0°', ReaderSettingsAction.rotate0,
-              selected: rotationQuarterTurns == 0),
-          _option( 'Rotation: 90°', ReaderSettingsAction.rotate90,
-              selected: rotationQuarterTurns == 1),
-          _option( 'Rotation: 180°', ReaderSettingsAction.rotate180,
-              selected: rotationQuarterTurns == 2),
-          _option( 'Rotation: 270°', ReaderSettingsAction.rotate270,
-              selected: rotationQuarterTurns == 3),
+          _option(
+            'Rotation: 0°',
+            ReaderSettingsAction.rotate0,
+            selected: rotationQuarterTurns == 0,
+          ),
+          _option(
+            'Rotation: 90°',
+            ReaderSettingsAction.rotate90,
+            selected: rotationQuarterTurns == 1,
+          ),
+          _option(
+            'Rotation: 180°',
+            ReaderSettingsAction.rotate180,
+            selected: rotationQuarterTurns == 2,
+          ),
+          _option(
+            'Rotation: 270°',
+            ReaderSettingsAction.rotate270,
+            selected: rotationQuarterTurns == 3,
+          ),
           _option(
             cropMargins ? 'Disable crop' : 'Crop to fill',
             ReaderSettingsAction.toggleCrop,
@@ -134,22 +150,43 @@ class ReaderSettingsSheet extends StatelessWidget {
           ),
         ]),
         _section(context, 'Background', [
-          _option( 'Black', ReaderSettingsAction.blackBackground,
-              selected: background == ReaderBackground.black),
-          _option( 'Dark grey', ReaderSettingsAction.darkGreyBackground,
-              selected: background == ReaderBackground.darkGrey),
-          _option( 'White', ReaderSettingsAction.whiteBackground,
-              selected: background == ReaderBackground.white),
+          _option(
+            'Black',
+            ReaderSettingsAction.blackBackground,
+            selected: background == ReaderBackground.black,
+          ),
+          _option(
+            'Dark grey',
+            ReaderSettingsAction.darkGreyBackground,
+            selected: background == ReaderBackground.darkGrey,
+          ),
+          _option(
+            'White',
+            ReaderSettingsAction.whiteBackground,
+            selected: background == ReaderBackground.white,
+          ),
         ]),
         _section(context, 'Image fit', [
-          _option( 'Fit screen', ReaderSettingsAction.fitScreen,
-              selected: fitMode == PageFitMode.fitScreen),
-          _option( 'Fit width', ReaderSettingsAction.fitWidth,
-              selected: fitMode == PageFitMode.fitWidth),
-          _option( 'Fit height', ReaderSettingsAction.fitHeight,
-              selected: fitMode == PageFitMode.fitHeight),
-          _option( 'Original size', ReaderSettingsAction.originalSize,
-              selected: fitMode == PageFitMode.originalSize),
+          _option(
+            'Fit screen',
+            ReaderSettingsAction.fitScreen,
+            selected: fitMode == PageFitMode.fitScreen,
+          ),
+          _option(
+            'Fit width',
+            ReaderSettingsAction.fitWidth,
+            selected: fitMode == PageFitMode.fitWidth,
+          ),
+          _option(
+            'Fit height',
+            ReaderSettingsAction.fitHeight,
+            selected: fitMode == PageFitMode.fitHeight,
+          ),
+          _option(
+            'Original size',
+            ReaderSettingsAction.originalSize,
+            selected: fitMode == PageFitMode.originalSize,
+          ),
         ]),
       ],
     );
@@ -166,9 +203,9 @@ class ReaderSettingsSheet extends StatelessWidget {
             child: Text(
               title,
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           ...options,

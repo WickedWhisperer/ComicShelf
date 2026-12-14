@@ -5,8 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('settings sheet groups options and returns the selected action',
-      (tester) async {
+  testWidgets('settings sheet groups options and returns the selected action', (
+    tester,
+  ) async {
     ReaderSettingsAction? selectedAction;
 
     await tester.pumpWidget(
@@ -52,8 +53,9 @@ void main() {
     expect(selectedAction, ReaderSettingsAction.continuousVertical);
   });
 
-  testWidgets('spread options are shown only in double-page mode',
-      (tester) async {
+  testWidgets('spread options are shown only in double-page mode', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
