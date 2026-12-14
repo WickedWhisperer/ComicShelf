@@ -153,9 +153,7 @@ void main() {
 
     await _loadPreview(tester);
     await tester.tap(find.text('Prepare merge'));
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('conflict(s) must be resolved'), findsOneWidget);
+    await _pumpUntilText(tester, 'conflict(s) must be resolved');
     final applyButton = tester.widget<FilledButton>(
       find.widgetWithText(FilledButton, 'Confirm merge'),
     );
