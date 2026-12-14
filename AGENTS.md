@@ -3273,3 +3273,447 @@ Do not let:
 The goal is a coherent ecosystem. Every feature must strengthen the core loop:
 
 **Discover or import a comic → identify its series and issue → add it to a personal library → read it → track progress/ownership → continue through a run or event → sync/backup the personal collection.**
+---
+
+# PART XIII — UPSTREAM IMPLEMENTATION RESEARCH ADDENDUM
+
+> Research snapshot: 14 December 2026. This records repository-grounded findings and product adaptations. It is not a claim that every line of every upstream repository has been exhaustively audited. These are large, active codebases; inspect current production code, tests, history and issue discussion for the exact subsystem before depending on it.
+
+## 44. Scope, evidence and research method
+
+Repositories inspected:
+- Mihon: https://github.com/mihonapp/mihon
+- Komikku: https://github.com/komikku-app/komikku
+- Mihon website/docs: https://github.com/mihonapp/website
+- Keiyoushi repository index: https://github.com/keiyoushi/extensions
+- Keiyoushi extension source: https://github.com/keiyoushi/extensions-source
+- Yūzōnō extension source fork: https://github.com/yuzono/tachiyomi-extensions
+
+Comic product references:
+- Panels: https://www.panels.app/
+- YACReader: https://www.yacreader.com/
+- Komga: https://komga.org/
+- Kavita: https://www.kavitareader.com/
+- CLZ Comics: https://clz.com/comics/mobile
+- League of Comic Geeks: https://leagueofcomicgeeks.com/
+- Grand Comics Database: https://www.comics.org/
+- Metron: https://metron.cloud/
+
+Evidence priority: current source and tests; repository agent/contributor docs; PR diffs/reviews/linked issues/commits; official README/docs; secondary community material. A README feature list is not implementation proof. A merged PR is not proof of physical-device testing. Always distinguish shipped behavior, intended behavior, roadmap and inference.
+
+## 45. Mihon architecture and module boundaries
+
+Current Mihon Gradle settings expose a modular Android/Kotlin application. Main modules include:
+- app: Android composition, screens, view models, navigation, workers, extension lifecycle and application wiring;
+- domain: domain models, use cases/interactors and repository contracts;
+- data: concrete persistence/repository implementations;
+- core:common: networking, security, storage and shared utilities;
+- core:archive: archive reading/writing primitives;
+- core:metro: dependency injection/runtime wiring;
+- core:navigation: navigation integration;
+- core-metadata: metadata parsing;
+- source-api and source-local: extension-facing source contract and built-in local source;
+- presentation-core and presentation-widget: reusable presentation and launcher widget;
+- i18n and icon modules: localized strings and shared icon assets;
+- telemetry: optional telemetry;
+- baseline-profile: startup/runtime performance support.
+
+The exact module list changes; settings.gradle.kts and dependency declarations are authoritative.
+
+Architecture lessons:
+- UI must not own SQL or source-network implementation.
+- Domain use cases express behavior through repository interfaces.
+- Data implementations own persistence and mapping.
+- Source DTOs are compatibility-boundary types, not the entire app domain.
+- Reuse presentation components only where behavior is genuinely shared.
+- Keep app composition separate from feature implementation.
+
+ComicShelf must preserve Flutter presentation/domain/data/platform boundaries. Drift/SQLite is the local source of truth. Kotlin is reserved for Android-specific capabilities such as SAF and package/classloader operations. Never leak extension objects or source DTOs into catalogue/tracker persistence.
+
+References:
+- https://github.com/mihonapp/mihon/blob/main/settings.gradle.kts
+- https://github.com/mihonapp/mihon/blob/main/AGENTS.md
+- https://github.com/komikku-app/komikku/blob/master/AGENTS.md
+
+## 46. Mihon source API and lifecycle
+
+The current source-api Source contract exposes stable unique ID, name, language, latest-update capability, source-specific filters, paginated popular/latest/search, update retrieval with independent detail/chapter flags, and ordered page-list retrieval. Newer core operations are suspend functions. Deprecated RxJava methods remain for compatibility. CatalogueSource is deprecated in favor of Source directly. Update models can contain metadata and related-title information, so the host must apply returned fields intentionally.
+
+ComicShelf adaptation:
+- Define comic-native source capabilities for series search/listing, series details, issue listings/details, issue page stream or archive download, related series and source health.
+- Support cursor pagination as well as numeric pages.
+- Keep source ID and provider-native IDs separate from catalogue IDs.
+- Use typed failures: unsupported capability, authentication, rate limit, timeout, parse failure, provider unavailable, removed source and content unavailable.
+- Do not render Latest when a source does not support it.
+- Cancellation and timeout behavior must be consistent in browse, refresh and reader.
+- Source metadata must not overwrite user edits without field-level provenance and explicit policy.
+
+Reference: https://github.com/mihonapp/mihon/blob/main/source-api/src/main/kotlin/eu/kanade/tachiyomi/source/Source.kt
+
+## 47. Extension manager, loader and trust model
+
+Mihon's extension manager is a lifecycle system, not a download list. The manager/loader:
+- discovers installed extension packages using Android package feature/metadata;
+- distinguishes system-installed/shared APKs from app-private extension APKs;
+- reads package, version, extension library/API version, source class/factory, name and content warning;
+- rejects unsupported extension API/library versions;
+- inspects signing certificates and compares them with trusted repository signing identities;
+- prompts before loading an unknown signer;
+- creates a delegate-last class loader and instantiates source implementations;
+- retains valid unchanged loaded instances across reloads;
+- reconciles installed, available and not-loaded states;
+- merges listings from multiple repositories while respecting package and signer identity;
+- serializes full reloads with install events so a reload cannot discard a concurrent install;
+- re-evaluates load decisions when trust/content-warning preferences change;
+- records individual extension failures without making the whole app unusable.
+
+It supports shared Android package installs and private APK files in app storage. Private replacement uses a staged file and rename, checks version downgrade and signing continuity, then notifies the manager.
+
+Security requirements:
+- APK signature trust identifies a signer; it does not prove code is safe.
+- An extension runs with host-app privileges and is not sandboxed.
+- A package name alone is not identity; include signer fingerprint and repository origin.
+- Adding a repository must not silently trust a new signing key.
+- Validate API compatibility, package identity, warning and capabilities before loading.
+- Keep extension crashes isolated from local library and reader.
+- Provide uninstall, disable, update, quarantine and revoke-trust controls.
+- Include repository, manifest, package/version and signer in diagnostics.
+- Portable OPDS/declarative HTTP providers remain distinct from executable APK extensions.
+
+References:
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/extension/ExtensionManager.kt
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/extension/util/ExtensionLoader.kt
+- https://mihon.app/docs/faq/browse/extensions
+
+## 48. Keiyoushi and Yūzōnō extension ecosystem
+
+### 48.1 Published repository index
+
+Keiyoushi separates its published index/site from the extension-source monorepo. Its repository branch publishes index.pb, index.json, minified JSON and repository metadata. repo.json identifies the v2 index URL and signing-key fingerprint. The JSON index includes repository identity/contact, signing key, extension package, APK/JAR/icon URLs, extension library compatibility version, extension version code/name, content warning and one or more source records with stable source IDs, names, language and homepage.
+
+The protobuf index is the compact native artifact; JSON is useful for inspection/tooling. Do not assume generated JSON is the canonical schema.
+
+References:
+- https://github.com/keiyoushi/extensions
+- https://github.com/keiyoushi/extensions/blob/repo/repo.json
+- https://github.com/keiyoushi/extensions/blob/repo/index.json
+
+### 48.2 Source monorepo structure
+
+The Keiyoushi extension source repository includes:
+- src/<language>/<extension>: individual source implementations;
+- lib-multisrc: shared implementations for families of similar websites;
+- lib: reusable libraries/helpers;
+- core: extension runtime/framework support;
+- common: shared build/source utilities;
+- compiler: metadata/extension compilation support;
+- stub: compile/test stubs;
+- lint-rules: project lint rules;
+- template: extension templates;
+- gradle: convention plugins/version catalogs/build logic;
+- .github/workflows and .github/scripts: CI, signing, release and index publication.
+
+Gradle dynamically includes extension modules and shared libraries. Contributors can select modules for local builds. The contributor guide recommends blobless sparse clones because the monorepo is large.
+
+### 48.3 Current authoring rules are version-sensitive
+
+The current Keiyoushi AGENTS.md and CONTRIBUTING.md warn against stale Tachiyomi patterns:
+- source classes extend KeiSource, not HttpSource directly;
+- source identity/name/language/base URL are generated from Gradle source DSL via KSP;
+- old SourceFactory patterns are obsolete; multiple source blocks declare multiple sources;
+- mirror/custom base URL preferences are generated, not handwritten SharedPreferences;
+- deeplinks use the Gradle DSL;
+- serializable DTOs use regular classes where required by bytecode rules;
+- use shared keiyoushi.utils for requests, JSON/protobuf, dates, GraphQL and WebView work;
+- inspect lib and lib-multisrc before duplicating helpers;
+- use ext-bootstrap.py to scaffold modules;
+- lint each touched Android module, including shared modules.
+
+These exact rules are not copied into ComicShelf. The lesson is to version our own source API, supply scaffolding/templates/shared helpers and enforce compatibility with tests.
+
+References:
+- https://github.com/keiyoushi/extensions-source/blob/main/AGENTS.md
+- https://github.com/keiyoushi/extensions-source/blob/main/CONTRIBUTING.md
+- https://github.com/keiyoushi/extensions-source/blob/main/settings.gradle.kts
+
+### 48.4 Build and publication workflow
+
+The extension source pipeline builds APK/JAR artifacts, signs them, generates the repository index and publishes index artifacts to the separate repository branch. Publication purges jsDelivr caches. Signing material is CI secret material and is removed during cleanup. Yūzōnō describes periodic automated merges from Keiyoushi plus fork-specific changes.
+
+ComicShelf requirements:
+- Separate source implementation from published index hosting.
+- Generate indexes from build metadata; never hand-edit generated indexes.
+- Build, validate and sign artifacts before publishing the index.
+- Ensure every index URL points to an existing compatible artifact/icon.
+- Publish schema/API compatibility and migration policy.
+- Use immutable versioned artifacts and checksums.
+- Preserve the last known-good index if refresh fails.
+- Show refresh time, failure reason and retry.
+- CI validates duplicate IDs/package names, missing assets, malformed URLs, API compatibility, signature and warning metadata.
+
+References:
+- https://github.com/keiyoushi/extensions-source/blob/main/.github/workflows/build_push.yml
+- https://github.com/keiyoushi/extensions-source/blob/main/.github/scripts/publish-repo.py
+- https://github.com/keiyoushi/extensions/blob/repo/repo.json
+- https://github.com/yuzono/tachiyomi-extensions
+
+## 49. Komikku fork discipline and feature lessons
+
+Komikku identifies itself as based on Mihon and TachiyomiSY. Its AGENTS.md marks code ownership: unmarked code is Mihon/base; SY blocks use SY markers; Komikku additions use KMK markers. Localization is separated into upstream, SY and Komikku modules. This makes upstream synchronization and ownership reviewable. ComicShelf does not need origin markers everywhere, but borrowed subsystems require provenance and license records.
+
+Komikku-specific features worth studying:
+- source recommendations/suggestions;
+- hidden categories;
+- cover-derived theme colors and custom palettes;
+- bulk library actions and source/language badges;
+- multi-source feeds and saved searches;
+- grouped update entries and update notifications;
+- two-way tracker progress sync;
+- fast browsing for large libraries;
+- advanced library search, exclusions and quoted terms;
+- click tag for local search / long-click for global search;
+- merging duplicate entries across sources;
+- drag-and-drop sorting;
+- range selection for migration;
+- source search and content-warning filters;
+- visible update-error queue and migration away from failing sources;
+- explicit list of entries about to be updated;
+- feed backup/restore/reorder;
+- progress banners and reader control docking.
+
+Do not blindly reproduce adult-content-specific features. Model content warnings and age controls explicitly.
+
+Komikku engineering rules also emphasize feature branches, formatting plus full build gates, physical device testing for UI behavior, translation ownership, changelog entries, explicit upstream provenance and avoiding speculative abstractions.
+
+References:
+- https://github.com/komikku-app/komikku/blob/master/README.md
+- https://github.com/komikku-app/komikku/blob/master/AGENTS.md
+
+## 50. Reader performance and recovery
+
+Mihon's reader history shows that reader quality depends on parallel page loading, preloading next pages/chapters, Wi-Fi-aware load-ahead, image caching, archive parsing, moving blocking work off the main thread and recoverable page-level errors.
+
+ComicShelf rules:
+- Reader routes use stable content/session identity, never a transient list index.
+- Separate page discovery, byte loading, decoding and rendering.
+- Bound network and decode concurrency; never launch unbounded work for every page.
+- Prioritize current page, adjacent pages, then configurable lookahead.
+- Cancel stale work when issue/session changes.
+- A failed page shows page-level error and retry; it must not blank the reader or silently advance progress.
+- Retry must re-enter the normal loader/decode path and discard stale failed cache state.
+- Cache keys include stable content identity and transform/size parameters.
+- Keep cover thumbnails separate from reader-resolution cache.
+- Bound archive extraction and memory use.
+- Preload based on memory, page dimensions, network, settings and battery.
+- Persist page/spread/scroll position at checkpoints, on exit and lifecycle pause; not every animation frame.
+- Handle corrupt archive, unsupported format, zero pages, missing image, decode failure, revoked permission, insufficient space and cache failure distinctly.
+- Never mark read until the state transition commits.
+- Test on a physical low/mid-range Android device.
+
+References:
+- https://github.com/mihonapp/mihon/blob/main/CHANGELOG.md
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/webgpu/WebGpuViewer.kt
+
+## 51. Background jobs, concurrency and progress
+
+Mihon uses WorkManager for long-running library updates and backup/restore. The restore worker validates input URI/options, runs foreground with progress notification, performs blocking work on IO, distinguishes cancellation from failure, logs exceptions, reports errors, returns a worker result and clears progress notification in finally. Unique work names/policies prevent duplicate work. The restore coordinator computes total work, uses atomic progress, collects per-item errors thread-safely, writes an error log, invalidates affected caches and coordinates category/settings/source/library restorers. Library update workers avoid competing manual/scheduled work and use retry/failure results.
+
+Komikku adds progress banners and update-error management. Its PR history includes fixes for restore progress races, duplicate notifications, batching/concurrency and worker lifecycle.
+
+ComicShelf requirements:
+- Every long-running operation has job ID, state machine, cancellation, progress and typed terminal result.
+- Define duplicate-tap behavior: reject, queue, deduplicate or replace.
+- UI observes one source of truth; no separate optimistic status that drifts from worker state.
+- Distinguish retryable network/rate-limit failures from permanent parse/schema/permission failures.
+- Backoff with jitter only for retryable background network work; never silently replay destructive actions.
+- Progress counters are concurrency-safe and bounded by total.
+- Cancellation cleans temp files and closes SAF streams/HTTP responses.
+- Clear progress UI in finally/terminal state.
+- Store bounded diagnostics with operation ID, item/provider, stage, exception type, safe message and timestamp.
+- Never log credentials, cookies, tokens, signed URLs, private paths or comic bytes.
+- A bad item can be skipped only when consistency contract permits; atomic operations roll back.
+- Test duplicate start, cancellation, retry, process death, concurrency, partial failure and cleanup.
+
+References:
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/data/backup/restore/BackupRestoreWorker.kt
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/data/backup/restore/BackupRestorer.kt
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/data/library/LibraryUpdateWorker.kt
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/data/backup/create/BackupCreateWorker.kt
+
+## 52. Error handling, logging and diagnostics
+
+Upstream patterns include log priorities, exception logging at worker boundaries, user-facing notifications, per-extension not-loaded states, page-level retry UI and restore error logs. Separate the technical diagnostic from the user-facing message.
+
+ComicShelf rules:
+- Use a central error taxonomy, not ad hoc string matching.
+- Domain errors are typed and actionable; UI maps them to localized messages.
+- Catch exceptions only at boundaries where recovery is possible; add context and preserve cause/stack.
+- Never blanket-catch and silently return empty success.
+- A mutation has an explicit commit point; UI reflects committed database state.
+- If a transaction fails, roll back. If it commits but a later cache/UI refresh fails, report refresh failure separately and reload committed state; do not falsely claim the write failed.
+- Include operation, entity, stage and correlation ID in logs.
+- Prefer IDs over personal collection titles in diagnostics.
+- Keep diagnostic retention bounded and provide user-controlled export/clear.
+- Telemetry is optional/disclosed; local reading cannot depend on it.
+- Retry only idempotent operations; destructive replay needs confirmation.
+- Test error UI/logging, not just successful return values.
+
+### 52.1 Category creation failure reported during device testing
+
+The owner reports category creation shows a Flutter red error screen, but the category exists after restarting. This could indicate a database write commits before a later UI/state refresh or navigation step throws; the observation does not establish the root cause.
+
+Before changing code:
+1. Reproduce and capture full Flutter exception/stack plus Android logcat around the action.
+2. Trace dialog/form -> use case/repository -> Drift DAO -> state provider/notifier.
+3. Determine whether insert transaction commits before exception.
+4. Inspect ID generation, unique constraints, default category rules, position/order calculation and reactive query emissions.
+5. Check stale/null assumptions and list mutation during iteration.
+6. Add regression test proving immediate UI state without restart.
+7. If write committed but refresh failed, reload from DB and report refresh separately.
+8. Verify create, rename, reorder, hide/show, delete, assignment and restart.
+
+Do not suppress the red screen with broad catch. Persisted data proves a write succeeded, not that the whole interaction succeeded.
+
+## 53. Backup, restore and integrity
+
+Mihon's restore separates decoding, coordination and specialized restorers. It supports selective restoration of categories, preferences, extension stores, source preferences and library entries; tracks source names for missing extensions; reports progress; collects failures; writes an error log; and invalidates relevant caches after success.
+
+Komikku's PR history demonstrates backup/restore is a concurrency-sensitive migration workflow, not simple serialization: progress races, notification duplication, batching, hidden-content preferences and cloud/WebDAV integrations have required ongoing changes.
+
+ComicShelf PR #20 implements metadata-only export:
+- versioned .comicvault ZIP with manifest and JSON datasets;
+- one SQLite read transaction for consistent snapshot;
+- per-dataset SHA-256 checksums;
+- row/archive bounds;
+- local-file associations keyed by content SHA-256 without exporting SAF URI or absolute path;
+- excludes comic/page bytes, credentials, OAuth tokens and sync transport state;
+- strips source URL user-info/query/fragment;
+- Android SAF ACTION_CREATE_DOCUMENT output;
+- restore is explicitly unavailable in that slice.
+
+PR #20 is merged. GitHub review/comment endpoints returned no comments or review submissions. Its checklist marked Flutter format, analyze, tests and Android debug build complete; physical Android SAF export verification was unchecked. Do not claim physical picker verification based on CI.
+
+Restore must:
+- inspect ZIP directory and reject traversal, duplicate paths, unexpected entries, excessive entries, compression bombs and oversized data;
+- validate manifest schema/version, datasets, checksums, counts and references;
+- stage and validate before writes;
+- show preview, duplicate/conflict counts and impact;
+- require explicit Merge or Replace; never silently wipe;
+- use transaction/staged swap with rollback;
+- define ID remapping and duplicate matching per entity;
+- relink missing local files by content hash;
+- never restore SAF grants, absolute paths, credentials, tokens, cookies or page bytes;
+- selectively restore settings, protecting device-specific choices;
+- report imported, skipped, merged, conflicting and failed records;
+- test corrupt archive, checksum/version errors, duplicate records, missing references, cancellation and rollback.
+
+References:
+- https://github.com/WickedWhisperer/ComicShelf/pull/20
+- https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/data/backup/restore/BackupRestorer.kt
+
+## 54. Issues, pull requests and review practices
+
+Examples inspected:
+- Komikku issue #980 reports search failure for titles containing apostrophes. It compares another client using the same source, and records exact app version, Android version, device and expected/actual behavior. This is a good bug-report pattern: isolate app behavior from provider behavior and include an exact reproduction.
+- Komikku PR #2031 documents preserved preference keys/defaults, upstream-pick provenance, affected callers, API compatibility, overlapping PRs, migration impact and exact validation commands. It reports build/format/unit tests and explicitly says device testing was not done.
+- Komikku PR #2022 is a draft coordination thread marked do-not-merge; not every PR-shaped artifact is a code change.
+- Komikku's tracker/OAuth and repository PR history shows authentication, source trust, backup, download concurrency and lifecycle changes often cross subsystem boundaries.
+
+ComicShelf PR descriptions and bug reports must include exact app build/commit, Android/device version, steps, expected/actual, sanitized logs, schema/API impact, tests run, tests not run and known limitations. Inspect overlapping PRs before editing shared files. Never claim device verification if only tests/build ran.
+
+References:
+- https://github.com/komikku-app/komikku/issues/980
+- https://github.com/komikku-app/komikku/pull/2031
+- https://github.com/komikku-app/komikku/pull/2022
+
+## 55. Mihon website/docs repository
+
+Mihon website is a separate VitePress documentation/site repository, not an Android app module. Its root includes website content and site/deployment configuration. Keep ComicShelf docs similarly separated:
+- README: purpose, current status, install/build quick start;
+- AGENTS.md: authoritative architecture invariants, implementation rules and acceptance criteria;
+- docs/research: evidence-based research and links;
+- docs/decisions: ADRs;
+- docs/features: user journeys and behavior contracts;
+- docs/troubleshooting: reproducible diagnostics;
+- changelog: user-visible changes.
+
+Keep docs synchronized with shipped behavior. Mark roadmap as planned; never describe placeholders as implemented.
+
+Reference: https://github.com/mihonapp/website
+
+## 56. Western-comic apps: capabilities manga readers do not fully model
+
+Panels is a reading-first visual/reader reference for Apple platforms. Study reader ergonomics, page handling, collection browsing and polish; do not treat it as an Android source architecture.
+
+YACReader, Komga and Kavita are useful references for server-backed libraries, folder scanning, metadata matching, per-user reading progress, collections/reading lists, OPDS/client integration and desktop/server/mobile separation. They are optional interoperability references, not a requirement to make ComicShelf a self-hosted server.
+
+CLZ Comics reveals collector workflows often missing from reader apps:
+- barcode identification, including barcode extensions distinguishing variants;
+- cover recognition as alternate cataloging workflow;
+- variant, creator, plot, character and key-issue information;
+- personal fields: storage box, purchase price/store/date, grade, grading company, slab certification, signatures and notes;
+- separate collections (physical/digital, different owners, sold/for-sale);
+- custom fields, wish list, pull list/NCBD and missing-issue discovery;
+- sorting/grouping by series, issue, storage, grade, creator and value;
+- cloud backup/sync and collection sharing.
+
+Do not require paid price data. Leave schema room for user-owned collection data, acquisition history, condition/grade, storage, barcode, variant/printing identity, key issue notes and custom fields. Separate read state from ownership: a user can own unread comics, read borrowed comics, own multiple copies, or have physical and digital copies.
+
+League of Comic Geeks and comic release-tracking services are useful references for series/issue tracking, pull lists, weekly new-comic releases, reading lists, variants, publisher solicitations and event/crossover order. A release calendar should distinguish on-sale, cover and publication dates; model delayed/cancelled solicitations, variants, #1 issues, pull-list membership and wish/owned state. Never infer chronology solely from issue number.
+
+References:
+- https://clz.com/comics/mobile
+- https://clz.com/comics/mobile/whatsnew/2024/07/03/v9-4-pull-list-feature-has-been-completed-revamped-and-is-now-called-ncbd
+- https://clz.com/comics/mobile/whatsnew/2025/11/20/v10-5-one-by-one-mode-for-adding-comics-by-barcode
+- https://leagueofcomicgeeks.com/
+
+## 57. Product decisions derived from this research
+
+1. Keep five Mihon-style top-level destinations; nested Browse separates discovery, sources, feed and repository/extension management.
+2. Library is an interaction system: category paging, search, filter/sort, display modes, bulk selection, badges, empty/loading/error states and large-library performance.
+3. Build source health/error management: retry, disable or migrate away without losing catalogue/tracking records.
+4. Model source capabilities explicitly. Local, OPDS, declarative HTTP and APK extension sources do not provide identical operations.
+5. Treat reader as a performance-critical subsystem with independent loader/cache/preload/retry/session tests.
+6. Separate library membership, reading progress, ownership, physical/digital copies, wish list and pull list.
+7. Add collector fields incrementally; do not block the reader/library foundation.
+8. Reading orders are first-class: ordered issues across series, placement notes, event membership, alternate/user-customized orders.
+9. Add release-calendar/NCBD features after core reader/library.
+10. OPDS and declarative HTTP are first-class portable adapters, not placeholders for Android APKs.
+11. Do not promise Mihon APK ABI compatibility without a proof-of-concept and license/technical review.
+12. Provider failure must not delete local files, catalogue records, tracker state or reading history.
+
+## 58. Current ComicShelf status and priorities
+
+PR #20 implements metadata-only export, not restore. Physical SAF export verification was not checked in its validation record. Owner device testing reports:
+- app opens directly into Library; no initial theme-selection screen;
+- no Mihon-style backup-folder setup (acceptable for now);
+- category creation displays Flutter red error screen, but category exists after restart;
+- most other destinations/features are placeholders;
+- Mihon/Komikku visual direction is working well.
+
+Theme/onboarding and backup-folder differences are deferred UX decisions, not regressions unless requested. Category creation is a high-priority reliability defect because UI reports failure after a persistent side effect. Follow Section 52.1.
+
+Priorities:
+1. Reproduce and fix category creation exception with immediate-state regression tests.
+2. Inventory placeholders and label them accurately in roadmap/UI.
+3. Finish local reader vertical slice and physical-device performance/recovery checks.
+4. Complete library management behavior before expanding Browse.
+5. Verify SAF export physically; implement restore only with preview, validation, explicit merge/replace and rollback.
+6. Implement OPDS/declarative HTTP foundations before APK extension runtime.
+7. Add comic-native issue tracking and reading orders.
+8. Add collector/release-calendar enhancements after core reader/library.
+
+## 59. Research maintenance
+
+For future upstream-dependent tasks:
+- inspect exact current source, tests and migrations;
+- inspect recent commits and relevant issue/PR discussions;
+- record upstream commit/date when a compatibility decision depends on it;
+- distinguish Mihon base, TachiyomiSY inheritance and Komikku-specific code;
+- check extension API/library and repository schema versions;
+- distinguish implementation from roadmap/marketing;
+- cite exact upstream sources when adapting behavior;
+- respect license/attribution and do not copy substantial code without review;
+- update this addendum when upstream changes materially affect decisions.
+
+This guide is not a substitute for reading the code being changed.
