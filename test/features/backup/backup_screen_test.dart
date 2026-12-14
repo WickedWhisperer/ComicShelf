@@ -88,7 +88,10 @@ Future<void> _pumpBackupScreen(
 }
 
 Future<void> _loadPreview(WidgetTester tester) async {
-  await tester.tap(find.text('Choose backup'));
+  final chooseBackup = find.text('Choose backup');
+  await tester.ensureVisible(chooseBackup);
+  await tester.pumpAndSettle();
+  await tester.tap(chooseBackup);
   await _pumpUntilText(tester, 'Dataset comparison');
 }
 
