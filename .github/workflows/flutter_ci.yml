@@ -7,7 +7,7 @@ on:
     branches: [main, "feat/**"]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   analyze-test-build:
@@ -26,21 +26,7 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
-      - name: Format and commit the two reader files
-        if: github.event_name == 'pull_request' && github.head_ref == 'fix/reader-progress-write-order'
-        run: |
-          git fetch origin fix/reader-progress-write-order
-          git checkout -B formatter origin/fix/reader-progress-write-order
-          dart format lib/features/reader/data/reader_progress_write_queue.dart lib/features/reader/presentation/reader_screen.dart
-          if ! git diff --quiet -- lib/features/reader/data/reader_progress_write_queue.dart lib/features/reader/presentation/reader_screen.dart; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add lib/features/reader/data/reader_progress_write_queue.dart lib/features/reader/presentation/reader_screen.dart
-            git commit -m "style(reader): apply Dart formatting"
-            git push origin "HEAD:fix/reader-progress-write-order"
-          fi
-
-      - name: Check Dart formatting
+      - name: Format Dart sources
         run: dart format --output=none --set-exit-if-changed .
 
       - name: Analyze
