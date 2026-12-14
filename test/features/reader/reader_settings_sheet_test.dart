@@ -44,7 +44,7 @@ void main() {
     expect(find.text('Page appearance'), findsOneWidget);
     expect(find.text('Image fit'), findsOneWidget);
     expect(find.text('Single page'), findsOneWidget);
-    expect(find.byIcon(Icons.check), findsNWidgets(4));
+    expect(find.byIcon(Icons.check), findsNWidgets(5));
 
     await tester.tap(find.text('Continuous vertical'));
     await tester.pumpAndSettle();

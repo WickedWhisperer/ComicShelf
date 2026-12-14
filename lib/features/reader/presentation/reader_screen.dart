@@ -459,10 +459,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     unawaited(_saveReaderPreferences());
   }
 
-  void _toggleDirection() {
+  void _setDirection(PageDirection direction) {
     final session = _session;
-    if (session == null) return;
-    session.toggleDirection();
+    if (session == null || session.direction == direction) return;
+    session.direction = direction;
     unawaited(_saveReaderPreferences());
     if (_presentationMode != ReaderPresentationMode.continuousVertical) {
       final groupIndex = readerPageGroupIndexForPage(
@@ -507,8 +507,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       case ReaderSettingsAction.doublePage:
         _setPresentationMode(ReaderPresentationMode.doublePage);
         return;
-      case ReaderSettingsAction.toggleDirection:
-        _toggleDirection();
+      case ReaderSettingsAction.setLeftToRight:
+        _setDirection(PageDirection.leftToRight);
+        return;
+      case ReaderSettingsAction.setRightToLeft:
+        _setDirection(PageDirection.rightToLeft);
         return;
       case ReaderSettingsAction.toggleCoverFirst:
         if (session == null ||
