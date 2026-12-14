@@ -34,6 +34,7 @@ void main() {
       documentId: 'comic-reader-test',
       displayName: 'Reader Test',
       archivePath: archiveFile.path,
+      deleteArchiveOnClose: true,
       pages: const [
         ComicPageDescriptor(
           pageIndex: 0,
@@ -72,6 +73,7 @@ void main() {
     expect(decoded!.width, 32);
     expect(identical(first, second), isTrue);
     await document.close();
+    expect(await archiveFile.exists(), isFalse);
     await expectLater(
       document.loadPageImage(0, targetWidth: 640, targetHeight: 900),
       throwsStateError,
