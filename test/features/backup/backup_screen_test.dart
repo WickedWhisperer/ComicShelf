@@ -84,8 +84,25 @@ Future<void> _pumpBackupScreen(
 
 Future<void> _loadPreview(WidgetTester tester) async {
   await tester.tap(find.text('Choose backup'));
-  await tester.pumpAndSettle();
-  expect(find.text('Dataset comparison'), findsOneWidget);
+  await _pumpUntilText(tester, 'Dataset comparison');
+}
+
+Future<void> _pumpUntilText(
+  WidgetTester tester,
+  String text, {
+  Duration timeout = const Duration(seconds: 8),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    await tester.pump(const Duration(milliseconds: 16));
+    // File reads and the native Drift executor use real asynchronous work.
+    // Widget tests run in FakeAsync, so periodically yield through runAsync.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    if (find.text(text).evaluate().isNotEmpty) return;
+  }
+  fail('Timed out waiting for "$text".');
 }
 
 void main() {
@@ -105,8 +122,7 @@ void main() {
 
     await _loadPreview(tester);
     await tester.tap(find.text('Prepare merge'));
-    await tester.pumpAndSettle();
-    expect(find.text('Merge plan'), findsOneWidget);
+    await _pumpUntilText(tester, 'Merge plan');
 
     await tester.tap(find.text('Confirm merge'));
     await tester.pumpAndSettle();
@@ -160,8 +176,7 @@ void main() {
 
     await _loadPreview(tester);
     await tester.tap(find.text('Prepare replace'));
-    await tester.pumpAndSettle();
-    expect(find.text('Replace plan'), findsOneWidget);
+    await _pumpUntilText(tester, 'Replace plan');
 
     await tester.tap(find.text('Confirm replace'));
     await tester.pumpAndSettle();
@@ -186,7 +201,7 @@ void main() {
 
     await _loadPreview(tester);
     await tester.tap(find.text('Prepare merge'));
-    await tester.pumpAndSettle();
+    await _pumpUntilText(tester, 'Merge plan');
     await database.customStatement(
       "INSERT INTO publisher (id, name, slug, created_at) "
       "VALUES ('concurrent-publisher', 'Concurrent Press', 'concurrent-press', 2)",
@@ -195,9 +210,7 @@ void main() {
     await tester.tap(find.text('Confirm merge'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Merge backup'));
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('Restore failed:'), findsOneWidget);
+    await _pumpUntilText(tester, 'Restore failed:');
     final rows = await database
         .customSelect('SELECT id FROM publisher ORDER BY id')
         .get();
