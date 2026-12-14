@@ -7,6 +7,7 @@ import 'package:image/image.dart' as image;
 
 import '../domain/comic_document.dart';
 import 'bounded_page_cache.dart';
+import 'page_request_limiter.dart';
 
 class CbzComicDocument implements ComicDocument {
   CbzComicDocument({
@@ -16,8 +17,11 @@ class CbzComicDocument implements ComicDocument {
     required List<ComicPageDescriptor> pages,
     this.deleteArchiveOnClose = false,
     BoundedPageCache? cache,
+    PageRequestLimiter? requestLimiter,
   }) : pages = List.unmodifiable(pages),
-       _cache = cache ?? BoundedPageCache();
+       _cache = cache ?? BoundedPageCache(),
+       _requestLimiter =
+           requestLimiter ?? PageRequestLimiter(maxConcurrentRequests: 2);
 
   static const int maximumPageBytes = 128 * 1024 * 1024;
   static const int maximumDecodedPixels = 40 * 1000 * 1000;
@@ -28,6 +32,8 @@ class CbzComicDocument implements ComicDocument {
   final String archivePath;
   final bool deleteArchiveOnClose;
   final BoundedPageCache _cache;
+  final PageRequestLimiter _requestLimiter;
+  final Map<String, Future<Uint8List>> _inFlightRequests = {};
   @override
   final List<ComicPageDescriptor> pages;
   bool _closed = false;
@@ -54,25 +60,49 @@ class CbzComicDocument implements ComicDocument {
     final cached = _cache.get(key);
     if (cached != null) return cached;
 
-    final decoded = await compute(_decodeArchivePage, <String, Object>{
-      'archivePath': archivePath,
-      'entryName': page.archivePath,
-      'targetWidth': width,
-      'targetHeight': height,
-      'maximumPageBytes': maximumPageBytes,
-      'maximumDecodedPixels': maximumDecodedPixels,
-    }, debugLabel: 'ComicShelf CBZ page decoder');
-    if (_closed) {
-      throw StateError('The document closed while a page was loading.');
+    final existingRequest = _inFlightRequests[key];
+    if (existingRequest != null) return existingRequest;
+
+    final request = _requestLimiter.run(() async {
+      if (_closed) throw StateError('This comic document is closed.');
+      final decoded = await compute(_decodeArchivePage, <String, Object>{
+        'archivePath': archivePath,
+        'entryName': page.archivePath,
+        'targetWidth': width,
+        'targetHeight': height,
+        'maximumPageBytes': maximumPageBytes,
+        'maximumDecodedPixels': maximumDecodedPixels,
+      }, debugLabel: 'ComicShelf CBZ page decoder');
+      if (_closed) {
+        throw StateError('The document closed while a page was loading.');
+      }
+      _cache.put(key, decoded);
+      return decoded;
+    });
+    _inFlightRequests[key] = request;
+    try {
+      return await request;
+    } finally {
+      if (identical(_inFlightRequests[key], request)) {
+        _inFlightRequests.remove(key);
+      }
     }
-    _cache.put(key, decoded);
-    return decoded;
   }
 
   @override
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    final pendingRequests = _inFlightRequests.values.toList(growable: false);
+    await Future.wait(
+      pendingRequests.map((request) async {
+        try {
+          await request;
+        } catch (_) {
+          // Closing a document invalidates pending page requests.
+        }
+      }),
+    );
     _cache.clear();
     if (deleteArchiveOnClose) {
       final file = File(archivePath);
@@ -125,7 +155,7 @@ Uint8List _decodeArchivePage(Map<String, Object> request) {
             width: width,
             height: height,
             maintainAspect: true,
-            interpolation: image.Interpolation.average,
+            interpolation: image.Interpolation.linear,
           )
         : decoded;
     return output.hasAlpha
