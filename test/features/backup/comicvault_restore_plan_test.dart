@@ -154,7 +154,7 @@ void main() {
   });
 
   test(
-    'blocks replace when a backup category collides with a retained local category name',
+    'blocks replace when retained category names collide',
     () async {
       final source = ComicShelfDatabase(NativeDatabase.memory());
       addTearDown(source.close);
