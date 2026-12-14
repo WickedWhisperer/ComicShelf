@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:comic_shelf/app/dialogs/show_managed_dialog.dart';
+
 import '../data/android_saf_storage.dart';
 import '../domain/comic_import_candidate.dart';
 import '../domain/local_comic.dart';
@@ -93,7 +95,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   Future<void> _manageCategories(List<LibraryCategory> categories) async {
-    await showDialog<void>(
+    await showManagedDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Manage categories'),
@@ -132,7 +134,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                               final controller = TextEditingController(
                                 text: category.name,
                               );
-                              final name = await showDialog<String>(
+                              final name = await showManagedDialog<String>(
                                 context: context,
                                 builder: (dialogContext) => AlertDialog(
                                   title: const Text('Rename category'),
@@ -352,7 +354,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
   Future<bool?> _showImportReview(ComicImportScanResult scan) {
     final importable = scan.candidates.where((item) => !item.duplicate).length;
-    return showDialog<bool>(
+    return showManagedDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Review import'),
@@ -410,7 +412,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   Future<void> _showFailures(List<ComicImportFailure> failures) async {
-    await showDialog<void>(
+    await showManagedDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Some files were skipped'),
@@ -453,7 +455,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
   Future<void> _createCategory() async {
     final controller = TextEditingController();
-    final name = await showDialog<String>(
+    final name = await showManagedDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('New category'),
@@ -492,7 +494,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     if (_selectedIds.isEmpty) {
       return;
     }
-    final ok = await showDialog<bool>(
+    final ok = await showManagedDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Remove from library?'),
@@ -535,7 +537,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     if (_selectedIds.isEmpty || categories.isEmpty) {
       return;
     }
-    final id = await showDialog<String>(
+    final id = await showManagedDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
         title: const Text('Add to category'),
@@ -561,7 +563,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   Future<void> _sortLibrary() async {
-    final result = await showDialog<(LibrarySort, bool)>(
+    final result = await showManagedDialog<(LibrarySort, bool)>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Sort library'),
@@ -601,7 +603,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   Future<void> _filterLibrary() async {
     final publisher = TextEditingController(text: _publisher ?? '');
     final year = TextEditingController(text: _year ?? '');
-    final result = await showDialog<(String?, String?)>(
+    final result = await showManagedDialog<(String?, String?)>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Filter library'),
