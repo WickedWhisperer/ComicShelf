@@ -15,6 +15,26 @@ import 'reader_providers.dart';
 
 enum _ReaderBackground { black, darkGrey, white }
 
+enum _ReaderMenuAction {
+  singlePage,
+  continuousVertical,
+  doublePage,
+  toggleDirection,
+  toggleCoverFirst,
+  rotate0,
+  rotate90,
+  rotate180,
+  rotate270,
+  toggleCrop,
+  blackBackground,
+  darkGreyBackground,
+  whiteBackground,
+  fitScreen,
+  fitWidth,
+  fitHeight,
+  originalSize,
+}
+
 class ReaderScreen extends ConsumerStatefulWidget {
   const ReaderScreen({super.key, required this.comicId});
   final String comicId;
@@ -421,6 +441,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         }
       });
     }
+    unawaited(_saveReaderPreferences());
   }
 
   void _toggleDirection() {
@@ -440,6 +461,81 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       );
     }
     setState(() {});
+  }
+
+  void _handleReaderMenuAction(_ReaderMenuAction action) {
+    final session = _session;
+    switch (action) {
+      case _ReaderMenuAction.singlePage:
+        _setPresentationMode(ReaderPresentationMode.singlePage);
+        return;
+      case _ReaderMenuAction.continuousVertical:
+        _setPresentationMode(ReaderPresentationMode.continuousVertical);
+        return;
+      case _ReaderMenuAction.doublePage:
+        _setPresentationMode(ReaderPresentationMode.doublePage);
+        return;
+      case _ReaderMenuAction.toggleDirection:
+        _toggleDirection();
+        return;
+      case _ReaderMenuAction.toggleCoverFirst:
+        if (session == null ||
+            _presentationMode != ReaderPresentationMode.doublePage) {
+          return;
+        }
+        final page = session.currentPageIndex;
+        setState(() => _coverFirst = !_coverFirst);
+        final groupIndex = readerPageGroupIndexForPage(_pageGroups, page);
+        _pageController?.dispose();
+        _pageController = PageController(
+          initialPage: groupIndex < 0 ? 0 : groupIndex,
+          keepPage: false,
+        );
+        unawaited(_saveReaderPreferences());
+        return;
+      case _ReaderMenuAction.rotate0:
+      case _ReaderMenuAction.rotate90:
+      case _ReaderMenuAction.rotate180:
+      case _ReaderMenuAction.rotate270:
+        final turns = switch (action) {
+          _ReaderMenuAction.rotate0 => 0,
+          _ReaderMenuAction.rotate90 => 1,
+          _ReaderMenuAction.rotate180 => 2,
+          _ReaderMenuAction.rotate270 => 3,
+          _ => _rotationQuarterTurns,
+        };
+        setState(() => _rotationQuarterTurns = turns);
+        unawaited(_saveReaderPreferences());
+        return;
+      case _ReaderMenuAction.toggleCrop:
+        setState(() => _cropMargins = !_cropMargins);
+        unawaited(_saveReaderPreferences());
+        return;
+      case _ReaderMenuAction.blackBackground:
+      case _ReaderMenuAction.darkGreyBackground:
+      case _ReaderMenuAction.whiteBackground:
+        final background = switch (action) {
+          _ReaderMenuAction.blackBackground => _ReaderBackground.black,
+          _ReaderMenuAction.darkGreyBackground => _ReaderBackground.darkGrey,
+          _ReaderMenuAction.whiteBackground => _ReaderBackground.white,
+          _ => _readerBackground,
+        };
+        setState(() => _readerBackground = background);
+        unawaited(_saveReaderPreferences());
+        return;
+      case _ReaderMenuAction.fitScreen:
+        _setFitMode(PageFitMode.fitScreen);
+        return;
+      case _ReaderMenuAction.fitWidth:
+        _setFitMode(PageFitMode.fitWidth);
+        return;
+      case _ReaderMenuAction.fitHeight:
+        _setFitMode(PageFitMode.fitHeight);
+        return;
+      case _ReaderMenuAction.originalSize:
+        _setFitMode(PageFitMode.originalSize);
+        return;
+    }
   }
 
   void _handlePageTap(TapUpDetails details, double width) {
@@ -570,7 +666,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                         controller: _verticalController,
                         itemCount: document.pageCount,
                         itemExtent: constraints.maxHeight,
-                        scrollCacheExtent: const ScrollCacheExtent.viewport(2),
+                        scrollCacheExtent: const ScrollCacheExtent.viewport(1),
                         itemBuilder: (context, index) => _ReaderPage(
                           key: ValueKey(document.pages[index].stableId),
                           document: document,
@@ -684,135 +780,91 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                             color: Colors.white,
                             icon: const Icon(Icons.bookmarks_outlined),
                           ),
-                          IconButton(
-                            tooltip:
-                                session.direction == PageDirection.leftToRight
-                                ? 'Switch to right-to-left'
-                                : 'Switch to left-to-right',
-                            onPressed: _toggleDirection,
-                            color: Colors.white,
-                            icon: const Icon(Icons.swap_horiz),
-                          ),
-                          PopupMenuButton<ReaderPresentationMode>(
-                            tooltip: 'Reading mode',
+                          PopupMenuButton<_ReaderMenuAction>(
+                            tooltip: 'Reader settings',
                             iconColor: Colors.white,
-                            onSelected: _setPresentationMode,
-                            itemBuilder: (context) => const [
-                              PopupMenuItem(
-                                value: ReaderPresentationMode.singlePage,
+                            onSelected: _handleReaderMenuAction,
+                            itemBuilder: (context) => [
+                              const PopupMenuItem(
+                                value: _ReaderMenuAction.singlePage,
                                 child: Text('Single page'),
                               ),
-                              PopupMenuItem(
-                                value:
-                                    ReaderPresentationMode.continuousVertical,
+                              const PopupMenuItem(
+                                value: _ReaderMenuAction.continuousVertical,
                                 child: Text('Continuous vertical'),
                               ),
-                              PopupMenuItem(
-                                value: ReaderPresentationMode.doublePage,
-                                child: Text('Double page'),
+                              const PopupMenuItem(
+                                value: _ReaderMenuAction.doublePage,
+                                child: Text('Double-page spread'),
                               ),
-                            ],
-                          ),
-                          if (_presentationMode ==
-                              ReaderPresentationMode.doublePage)
-                            IconButton(
-                              tooltip: _coverFirst
-                                  ? 'Disable cover-first'
-                                  : 'Enable cover-first',
-                              onPressed: () {
-                                final page = session.currentPageIndex;
-                                setState(() => _coverFirst = !_coverFirst);
-                                unawaited(_saveReaderPreferences());
-                                final groupIndex = readerPageGroupIndexForPage(
-                                  _pageGroups,
-                                  page,
-                                );
-                                _pageController?.dispose();
-                                _pageController = PageController(
-                                  initialPage: groupIndex < 0 ? 0 : groupIndex,
-                                  keepPage: false,
-                                );
-                              },
-                              color: Colors.white,
-                              icon: const Icon(Icons.book),
-                            ),
-                          PopupMenuButton<int>(
-                            tooltip: 'Rotate page',
-                            iconColor: Colors.white,
-                            onSelected: (turns) =>
-                                setState(() => _rotationQuarterTurns = turns),
-                            itemBuilder: (context) => const [
                               PopupMenuItem(
-                                value: 0,
+                                value: _ReaderMenuAction.toggleDirection,
+                                child: Text(
+                                  session.direction == PageDirection.leftToRight
+                                      ? 'Switch to right-to-left'
+                                      : 'Switch to left-to-right',
+                                ),
+                              ),
+                              if (_presentationMode ==
+                                  ReaderPresentationMode.doublePage)
+                                PopupMenuItem(
+                                  value: _ReaderMenuAction.toggleCoverFirst,
+                                  child: Text(
+                                    _coverFirst
+                                        ? 'Disable cover-first'
+                                        : 'Enable cover-first',
+                                  ),
+                                ),
+                              const PopupMenuItem(
+                                value: _ReaderMenuAction.rotate0,
                                 child: Text('Rotation: 0°'),
                               ),
-                              PopupMenuItem(
-                                value: 1,
+                              const PopupMenuItem(
+                                value: _ReaderMenuAction.rotate90,
                                 child: Text('Rotation: 90°'),
                               ),
-                              PopupMenuItem(
-                                value: 2,
+                              const PopupMenuItem(
+                                value: _ReaderMenuAction.rotate180,
                                 child: Text('Rotation: 180°'),
                               ),
-                              PopupMenuItem(
-                                value: 3,
+                              const PopupMenuItem(
+                                value: _ReaderMenuAction.rotate270,
                                 child: Text('Rotation: 270°'),
                               ),
-                            ],
-                            icon: const Icon(Icons.rotate_90_degrees_cw),
-                          ),
-                          IconButton(
-                            tooltip: _cropMargins
-                                ? 'Disable crop'
-                                : 'Crop to fill',
-                            onPressed: () =>
-                                setState(() => _cropMargins = !_cropMargins),
-                            color: Colors.white,
-                            icon: Icon(
-                              _cropMargins ? Icons.crop_free : Icons.crop,
-                            ),
-                          ),
-                          PopupMenuButton<_ReaderBackground>(
-                            tooltip: 'Reader background',
-                            iconColor: Colors.white,
-                            onSelected: (value) =>
-                                setState(() => _readerBackground = value),
-                            itemBuilder: (context) => const [
                               PopupMenuItem(
-                                value: _ReaderBackground.black,
+                                value: _ReaderMenuAction.toggleCrop,
+                                child: Text(
+                                  _cropMargins
+                                      ? 'Disable crop'
+                                      : 'Crop to fill',
+                                ),
+                              ),
+                              const PopupMenuItem(
+                                value: _ReaderMenuAction.blackBackground,
                                 child: Text('Black background'),
                               ),
-                              PopupMenuItem(
-                                value: _ReaderBackground.darkGrey,
+                              const PopupMenuItem(
+                                value: _ReaderMenuAction.darkGreyBackground,
                                 child: Text('Dark grey background'),
                               ),
-                              PopupMenuItem(
-                                value: _ReaderBackground.white,
+                              const PopupMenuItem(
+                                value: _ReaderMenuAction.whiteBackground,
                                 child: Text('White background'),
                               ),
-                            ],
-                            icon: const Icon(Icons.format_color_fill),
-                          ),
-                          PopupMenuButton<PageFitMode>(
-                            tooltip: 'Page fit',
-                            initialValue: session.fitMode,
-                            iconColor: Colors.white,
-                            onSelected: _setFitMode,
-                            itemBuilder: (context) => const [
-                              PopupMenuItem(
-                                value: PageFitMode.fitScreen,
+                              const PopupMenuItem(
+                                value: _ReaderMenuAction.fitScreen,
                                 child: Text('Fit screen'),
                               ),
-                              PopupMenuItem(
-                                value: PageFitMode.fitWidth,
+                              const PopupMenuItem(
+                                value: _ReaderMenuAction.fitWidth,
                                 child: Text('Fit width'),
                               ),
-                              PopupMenuItem(
-                                value: PageFitMode.fitHeight,
+                              const PopupMenuItem(
+                                value: _ReaderMenuAction.fitHeight,
                                 child: Text('Fit height'),
                               ),
-                              PopupMenuItem(
-                                value: PageFitMode.originalSize,
+                              const PopupMenuItem(
+                                value: _ReaderMenuAction.originalSize,
                                 child: Text('Original size'),
                               ),
                             ],
@@ -976,7 +1028,7 @@ class _ReaderPageState extends State<_ReaderPage> {
                 child: Image.memory(
                   snapshot.data!,
                   fit: widget.fit,
-                  filterQuality: FilterQuality.medium,
+                  filterQuality: FilterQuality.low,
                 ),
               ),
             ),

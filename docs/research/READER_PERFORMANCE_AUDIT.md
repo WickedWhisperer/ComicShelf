@@ -1,0 +1,74 @@
+# Reader UI and performance audit
+
+> Research date: 14 December 2026. This is a code-path comparison and implementation plan, not a claim that the current Android build has been benchmarked on a physical device.
+
+## Scope
+
+Compared ComicShelf's current Flutter reader with the Mihon and Komikku reader lifecycle, archive loading and control layout. The goal is to reproduce proven interaction and resource-management patterns while keeping ComicShelf's Western-comic defaults (LTR, cover-first spreads and issue terminology).
+
+## Findings in ComicShelf before this follow-up
+
+### Reader controls and layout
+
+The reader placed back, title, add-bookmark, bookmarks, direction, reading mode, cover pairing, rotation, crop, background and fit controls in one top Row. The row had several fixed-size icon buttons and popup buttons, so a compact phone width could not accommodate it. The reader already had a bottom page slider and tap-zone navigation, but the top bar mixed primary actions and every advanced setting.
+
+### Page loading
+
+CbzComicDocument.loadPageImage previously ran compute for every unique page request. Each worker invocation:
+1. Opened a new InputFileStream for the same CBZ.
+2. Parsed the ZIP directory again with ZipDecoder.decodeStream.
+3. Scanned the archive entries linearly to find the requested page.
+4. Read and decoded that image, resized it and encoded it again for the Flutter image widget.
+5. Closed the stream and discarded the archive index.
+
+That repeated archive setup is avoidable. The page cache did not deduplicate concurrent requests for the same page, and the reader did not impose a decode concurrency limit. Continuous mode's two-viewport scroll cache could create a burst of page widgets and page requests on a phone.
+
+## Upstream behavior worth adopting
+
+### Mihon
+
+Relevant code:
+- [PageLoader.kt](https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/ui/reader/loader/PageLoader.kt)
+- [ArchivePageLoader.kt](https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/ui/reader/loader/ArchivePageLoader.kt)
+- [ReaderActivity.kt](https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt)
+- [ReaderAppBars.kt](https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/presentation/reader/appbars/ReaderAppBars.kt)
+
+Mihon's PageLoader has an explicit lifecycle: getPages, asynchronous loadPage, onPageSelected for prioritization, retry support and recycle for resource cleanup. Its archive loader owns one ArchiveReader for the chapter session, enumerates entries once and exposes lazy page streams from that reader. The viewer is a separate abstraction, so loading and presentation modes are not the same responsibility.
+
+The app bars are separated from page content and have distinct top/bottom responsibilities. The top bar focuses on navigation/title/bookmark and supported external actions; page navigation and reader settings are handled through dedicated controls/settings UI. Insets and display cutouts are accounted for.
+
+### Komikku
+
+Relevant code:
+- [ArchivePageLoader.kt](https://github.com/komikku-app/komikku/blob/master/app/src/main/java/eu/kanade/tachiyomi/ui/reader/loader/ArchivePageLoader.kt)
+- [ReaderAppBars.kt](https://github.com/komikku-app/komikku/blob/master/app/src/main/java/eu/kanade/presentation/reader/appbars/ReaderAppBars.kt)
+- [ReaderActivity.kt](https://github.com/komikku-app/komikku/blob/master/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt)
+
+Komikku retains the session-scoped archive reader and adds explicit archive strategies:
+- Stream page data from the open archive reader.
+- Load page bytes into memory, with archive reads guarded by a mutex.
+- Extract pages to a temporary disk cache and use a directory loader.
+
+Its temporary extraction is removed when the loader is recycled. This demonstrates that archive strategy, memory pressure and cleanup should be explicit choices, not accidental behavior hidden inside a page widget.
+
+## Changes in this follow-up branch
+
+- Compact the top bar to back, title, bookmark, bookmarks and one reader-settings overflow menu. Reading mode, direction, spread pairing, rotation, crop, background and fit remain available from the menu.
+- Persist settings when the user changes reading mode, rotation, crop and background.
+- Reduce continuous-mode preloading from two viewports to one to avoid creating an excessive number of simultaneous page requests on compact devices.
+- Add in-flight page request deduplication and a FIFO request limiter.
+- Keep a CBZ archive reader alive for the reader session in a dedicated isolate. Parse the ZIP directory once, then serve page requests from that session worker. Close the worker before deleting a temporary archive.
+- Use a lower-cost resize interpolation and Flutter image filter quality after downscaling.
+
+## Follow-up work after this slice
+
+1. Add page-request priority so the visible page always outranks speculative preloads; cancel queued requests when the session closes or the user jumps far away.
+2. Add timings for archive open/index, page extraction, decode, resize, encode, cache hit and first-page readiness.
+3. Profile representative large CBZ files on low/mid-range Android hardware. Record first-page latency, next-page readiness, peak memory and dropped frames.
+4. Consider user-selectable stream / memory / disk-cache modes only after measuring real archive sizes and device memory. Do not eagerly extract every archive by default.
+5. Add a dedicated reader settings sheet with grouped sections rather than growing the top bar or overflow menu indefinitely.
+6. Continue testing landscape, display cutouts, gesture navigation, rotation, process recreation, and long/large-page comics.
+
+## Validation boundary
+
+Automated tests can verify page ordering, archive worker reuse, request deduplication, bounded concurrency and cleanup. They cannot prove smooth page turns on the user's phone. Physical Android profiling remains a release gate; do not report the reader as smooth until that test is performed.
