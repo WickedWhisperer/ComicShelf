@@ -1,0 +1,37 @@
+name: Temporary PR formatter
+
+on:
+  push:
+    branches:
+      - feat/reader-settings-sheet
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/reader-settings-sheet
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+      - name: Format Dart files
+        run: dart format lib/features/reader/presentation/reader_screen.dart lib/features/reader/presentation/reader_settings_sheet.dart test/features/reader/reader_settings_sheet_test.dart
+      - name: Commit formatter output
+        run: |
+          if git diff --quiet; then
+            echo "No formatting changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lib/features/reader/presentation/reader_screen.dart lib/features/reader/presentation/reader_settings_sheet.dart test/features/reader/reader_settings_sheet_test.dart
+          git commit -m "style(reader): apply Dart formatter"
+          git push origin HEAD:feat/reader-settings-sheet
