@@ -11,6 +11,7 @@ import '../domain/comic_document.dart';
 import '../domain/reader_session_controller.dart';
 import '../domain/reader_layout.dart';
 import '../domain/reader_bookmark.dart';
+import '../data/reader_progress_write_queue.dart';
 import 'reader_providers.dart';
 
 enum _ReaderBackground { black, darkGrey, white }
@@ -77,6 +78,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
   Future<ComicShelfDatabase>? _databaseFuture;
   Timer? _progressTimer;
+  final ReaderProgressWriteQueue _progressWriteQueue =
+      ReaderProgressWriteQueue();
   Object? _openError;
   bool _opening = true;
   bool _relinking = false;
@@ -96,10 +99,15 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       _opening = true;
       _openError = null;
     });
+
+    ComicDocument? openedDocument;
+    var documentAdopted = false;
     try {
       final document = await ref
           .read(comicDocumentRepositoryProvider)
           .open(widget.comicId);
+      openedDocument = document;
+
       final database = await _databaseFuture!;
       final progress = await database.getReaderProgress(widget.comicId);
       final bookmarks = await database.getReaderBookmarks(widget.comicId);
@@ -118,10 +126,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       final backgroundValue = await database.getLibraryPreference(
         'reader.background',
       );
-      if (!mounted) {
-        await document.close();
-        return;
-      }
+      if (!mounted) return;
+
       final mode = ReaderPresentationMode.values.firstWhere(
         (value) => value.name == modeValue,
         orElse: () => ReaderPresentationMode.singlePage,
@@ -140,19 +146,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         direction: direction,
         fitMode: fitMode,
       );
-      _presentationMode = mode;
-      _coverFirst = coverValue != 'false';
-      _cropMargins = cropValue == 'true';
-      _rotationQuarterTurns =
-          int.tryParse(rotationValue ?? '')?.clamp(0, 3) ?? 0;
-      _readerBackground = _ReaderBackground.values.firstWhere(
-        (value) => value.name == backgroundValue,
-        orElse: () => _ReaderBackground.black,
-      );
+      final coverFirst = coverValue != 'false';
       final groups = buildReaderPageGroups(
         pageCount: document.pageCount,
         mode: mode,
-        coverFirst: _coverFirst,
+        coverFirst: coverFirst,
         doublePageIndices: {
           for (final page in document.pages)
             if (page.doublePage) page.pageIndex,
@@ -162,20 +160,44 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         groups,
         session.currentPageIndex,
       );
+      final nextPageController =
+          mode == ReaderPresentationMode.continuousVertical
+          ? null
+          : PageController(
+              initialPage: groupIndex < 0 ? 0 : groupIndex,
+              keepPage: false,
+            );
+
+      final previousDocument = _document;
+      if (previousDocument != null &&
+          !identical(previousDocument, document)) {
+        await previousDocument.close();
+      }
+      if (!mounted) {
+        nextPageController?.dispose();
+        return;
+      }
+
+      _presentationMode = mode;
+      _coverFirst = coverFirst;
+      _cropMargins = cropValue == 'true';
+      _rotationQuarterTurns =
+          int.tryParse(rotationValue ?? '')?.clamp(0, 3) ?? 0;
+      _readerBackground = _ReaderBackground.values.firstWhere(
+        (value) => value.name == backgroundValue,
+        orElse: () => _ReaderBackground.black,
+      );
       _pageController?.dispose();
       setState(() {
         _document = document;
         _session = session;
         _bookmarks = bookmarks;
-        _pageController = mode == ReaderPresentationMode.continuousVertical
-            ? null
-            : PageController(
-                initialPage: groupIndex < 0 ? 0 : groupIndex,
-                keepPage: false,
-              );
+        _pageController = nextPageController;
         _opening = false;
       });
+      documentAdopted = true;
       unawaited(_saveReaderPreferences());
+
       if (mode == ReaderPresentationMode.continuousVertical) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && _verticalController.hasClients) {
@@ -192,6 +214,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
           _openError = error;
           _opening = false;
         });
+      }
+    } finally {
+      if (!documentAdopted) {
+        try {
+          await openedDocument?.close();
+        } catch (_) {
+          // Preserve the original open failure; cleanup is best-effort.
+        }
       }
     }
   }
@@ -314,13 +344,22 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   Future<void> _saveProgress() async {
     final session = _session;
     if (session == null) return;
+
+    // Capture the state before waiting for the database. The queue then writes
+    // snapshots in invocation order so an older page cannot overwrite a newer
+    // progress update when asynchronous writes complete out of order.
+    final comicId = widget.comicId;
+    final pageIndex = session.currentPageIndex;
+    final pageCount = session.pageCount;
     try {
-      final database = await _databaseFuture!;
-      await database.saveReaderProgress(
-        comicId: widget.comicId,
-        currentPageIndex: session.currentPageIndex,
-        pageCount: session.pageCount,
-      );
+      await _progressWriteQueue.enqueue(() async {
+        final database = await _databaseFuture!;
+        await database.saveReaderProgress(
+          comicId: comicId,
+          currentPageIndex: pageIndex,
+          pageCount: pageCount,
+        );
+      });
     } catch (_) {
       // A transient write failure must not interrupt page navigation.
     }
