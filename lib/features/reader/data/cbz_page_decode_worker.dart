@@ -11,16 +11,12 @@ import 'package:image/image.dart' as image;
 /// and reparsing the entire archive for every page.
 class CbzPageDecodeWorker {
   CbzPageDecodeWorker._({
-    required Isolate isolate,
-    required SendPort commandPort,
-    required ReceivePort responsePort,
-    required ReceivePort errorPort,
-    required ReceivePort exitPort,
-  }) : _isolate = isolate,
-       _commandPort = commandPort,
-       _responsePort = responsePort,
-       _errorPort = errorPort,
-       _exitPort = exitPort {
+    required this._isolate,
+    required this._commandPort,
+    required this._responsePort,
+    required this._errorPort,
+    required this._exitPort,
+  }) {
     _responsePort.listen(_handleResponse);
     _errorPort.listen((error) {
       _failPending(StateError('CBZ page decoder failed: $error'));
