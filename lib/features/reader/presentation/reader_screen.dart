@@ -834,7 +834,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                               PopupMenuItem(
                                 value: _ReaderMenuAction.toggleCrop,
                                 child: Text(
-                                  _cropMargins ? 'Disable crop' : 'Crop to fill',
+                                  _cropMargins
+                                      ? 'Disable crop'
+                                      : 'Crop to fill',
                                 ),
                               ),
                               const PopupMenuItem(
