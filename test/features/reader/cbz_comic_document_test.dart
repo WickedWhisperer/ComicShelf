@@ -64,6 +64,14 @@ void main() {
     expect(decoded, isNotNull);
     expect(decoded!.width, 32);
     expect(identical(first, second), isTrue);
+
+    final nextPage = await document.loadPageImage(
+      1,
+      targetWidth: 640,
+      targetHeight: 900,
+    );
+    expect(image.decodeImage(nextPage), isNotNull);
+
     await document.close();
     expect(await archiveFile.exists(), isFalse);
     await expectLater(
