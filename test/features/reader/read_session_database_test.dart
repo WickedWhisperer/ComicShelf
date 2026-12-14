@@ -1,4 +1,5 @@
 import 'package:comic_shelf/features/library/data/comic_shelf_database.dart';
+import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -87,7 +88,7 @@ void main() {
         .customSelect(
           'SELECT started_at, ended_at, start_page, end_page, duration_seconds '
           'FROM read_session WHERE id = ?',
-          variables: const [],
+          variables: [Variable.withString('session-1')],
         )
         .getSingle();
 
