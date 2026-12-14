@@ -4612,3 +4612,320 @@ Dialog assertion diagnosis from the widget regression test:
 - The Manage categories -> Add category action also previously opened a second dialog immediately after popping the first. It now waits for the manager dialog to finish before opening the category form.
 - The query-key equality defect is a separate confirmed bug and explains the endless Library loading/provider churn.
 - Keep the imported CBZ and database intact. The widget test seeds a persisted comic and verifies that it is rendered, then exercises category creation and cancelling Add series. CI and physical-device verification are still required before declaring the fix complete.
+
+
+---
+
+# PART XVI — Direct source-tree study of the uploaded Mihon and Komikku snapshots
+
+## 89. Snapshot identity, scope and evidence rules
+
+This section records direct inspection of the two source archives uploaded to this Project on 14 December 2026:
+
+- mihon-main.zip — extracted root: mihon-main/.
+- komikku-master.zip — extracted root: komikku-master/.
+
+These archives are snapshots, not proof of the current upstream default-branch state. They do not provide usable Git history metadata in this inspection. Re-check upstream before relying on version-sensitive APIs, Gradle configuration, extension indexes or Android behavior.
+
+The extracted trees contain approximately 959 Kotlin files in Mihon and 1,417 in Komikku, excluding generated/build output. Komikku's larger count includes inherited Mihon and TachiyomiSY code and must not be interpreted as all-new Komikku functionality.
+
+Evidence labels:
+- Observed: directly visible in the uploaded source tree.
+- Interpretation: architectural meaning inferred from the implementation.
+- ComicShelf decision: our product choice, not an upstream fact.
+
+## 90. Mihon project structure and dependency boundaries
+
+### 90.1 Gradle modules observed
+
+Mihon's settings include app, baseline-profile, core-metadata, core:archive, core:common, core:metro, core:navigation, data, domain, i18n, three icon modules, presentation-core, presentation-widget, source-api, source-local and telemetry. The root build uses an included build at gradle/build-logic, centralized version catalogs and convention plugins.
+
+### 90.2 Responsibility boundaries
+
+| Area | Upstream responsibility | Flutter translation |
+|---|---|---|
+| app | Android composition, screens, navigation, ViewModels, workers and platform integration | Flutter app shell, feature presentation and platform adapters |
+| domain | Business models, repository interfaces and interactors | Pure Dart entities, repository contracts and use cases |
+| data | SQLDelight schema, queries, mappers and repository implementations | Drift/SQLite schema, DAOs and repositories |
+| core:common | Shared networking, security, storage and utilities | Small shared Dart/platform services |
+| core:archive | Archive/document access and decoding support | Archive abstraction behind a document interface |
+| core-metadata | ComicInfo-style metadata parsing | Comic metadata parser |
+| source-api | Provider/source contracts and compatibility-facing models | Versioned provider contract and DTO adapters |
+| source-local | Local filesystem source | Local library provider/document adapter |
+| presentation-core | Reusable UI primitives | Flutter design system and reusable components |
+| presentation-widget | Android home-screen widget | Optional Android widget feature |
+| telemetry | Isolated telemetry integration | Opt-in diagnostics adapter |
+| i18n | Localization resources | Flutter localization resources |
+
+Interpretation: preserve the one-way dependency direction. Presentation calls domain operations; domain defines repository contracts; data/platform layers implement them. Provider code must not reach into widgets or mutate database tables directly.
+
+ComicShelf decision: preserve these boundaries in Dart packages/features, but do not reproduce every Gradle module as a Flutter package. Split only where a boundary is independently testable or has a platform/security concern.
+
+### 90.3 Domain model separates remote metadata from user state
+
+The inspected Mihon Manga domain model carries source identity, source URL, title and alternate titles, creators, description, genres, status, language, content rating, rating, external links, tracker mappings, statistics, update policy and source-specific memo data. It also carries user/library state such as favorite timestamp, notes and reader/chapter flags, plus refresh timestamps and initialization state.
+
+The SQLDelight manga.sq schema makes ownership explicit:
+- source_id and remote_url identify a source record, with a unique constraint on the pair.
+- remote_* columns represent provider-supplied metadata.
+- user_* columns represent user-owned state and preferences.
+- state_* columns represent refresh and initialization state.
+
+A metadata refresh should not erase notes, reading preferences, library membership or locally curated values.
+
+ComicShelf decision: keep catalog/provider metadata, local file/document metadata and user collection/tracking state distinct. Define merge rules field-by-field. A provider refresh must never silently overwrite user annotations, ownership, issue state, reading progress or local file links.
+
+### 90.4 SQLDelight is more than a persistence wrapper
+
+Observed Mihon data-layer characteristics:
+- SQLDelight .sq files define schema and named queries together.
+- .sqm files provide ordered schema migrations.
+- Repository implementations map SQL rows to domain models.
+- Purpose-built joins/views support library, history and updates instead of pushing every filter into UI code.
+- The schema is treated as a long-lived compatibility contract.
+
+ComicShelf decision: use explicit migrations, indexes, foreign keys and database-level uniqueness. Query library screens in the database, including search/filter/sort/page boundaries. Keep SQL out of presentation code. Test migrations against populated databases, not only empty installs.
+
+## 91. Mihon navigation and library presentation
+
+### 91.1 Adaptive home shell
+
+The inspected HomeScreen.kt defines typed top-level routes for Library, Updates, History, Browse and More. It uses Material 3 adaptive navigation-suite APIs, navigation state, saveable navigation-entry state and route/event mechanisms for tab reselection and cross-tab actions. Navigation adapts to window size.
+
+ComicShelf decision: retain five top-level areas, with adaptive bottom navigation on compact screens and a rail/navigation pattern on larger screens. Preserve each tab's nested state when switching tabs. Reselecting the active tab should have intentional behavior, not accidentally reset navigation.
+
+### 91.2 Library is a stateful feature, not a grid widget
+
+Mihon's library is divided among LibraryTab, LibraryViewModel, LibraryContent, LibraryPager, CommonMangaItem, toolbar components and a dedicated settings dialog.
+
+Observed responsibilities:
+- The screen model owns search, category, refresh, selection and action state.
+- Category selection is coordinated with swipe/pager navigation.
+- Category pages are lazily composed; adjacent pages may be retained for responsive switching.
+- Compact grid, comfortable grid and list are separate renderers.
+- Item semantics/actions are shared while layout density is specific to each mode.
+- Selection mode changes toolbar actions and supports long-press and bulk operations.
+- Filters, sorting, display mode and grid density are explicit state/settings.
+- Cover badges communicate item state and continue-reading affordances.
+
+ComicShelf decision: create a LibraryController/feature state owner and distinct CompactGrid, ComfortableGrid and List Flutter renderers. Share item semantics and actions, not the entire layout. Use comic-specific badges for unread issues, progress, ownership, missing files, downloads and local/provider origin. Bulk actions must use domain use cases and transactions.
+
+### 91.3 Search and categories
+
+Categories affect membership, order, counts, filters and the active library query. Search and selection must remain coherent when categories or filters change.
+
+ComicShelf decision: persist category membership independently of series metadata. Category ordering and per-category filters/sort must survive process death. Bulk assignment, mark-read, mark-unread, archive/hide and remove operations need explicit semantics and tests. Use stable category IDs, not names as identities.
+
+## 92. Mihon reader: pipeline, session and rendering separation
+
+### 92.1 Reader activity and ViewModel
+
+The reader is not a single image widget. ReaderActivity hosts the Android surface while ReaderViewModel coordinates the loaded series/chapter, source, chapter list, preferences, page loaders, download services, history/progress updates, caches and navigation events.
+
+ReaderViewModel keeps saved-state identifiers for the manga, initial chapter, current chapter and visible page index. The code explicitly describes current chapter/page as state used to restore after process death. Progress writes are serialized with a Mutex, and pending progress is flushed around chapter loading. StateFlow carries screen state and a channel/flow carries one-off events.
+
+Interpretation: session lifecycle and rendering are separate. The viewer should not own database writes, source calls or file cleanup. A page change is consumed by a session coordinator, not written directly by an image widget.
+
+### 92.2 Loading pipeline
+
+The inspected loaders include ChapterLoader, ArchivePageLoader, DirectoryPageLoader, DownloadPageLoader, HttpPageLoader and EpubPageLoader. Page/chapter models include ReaderPage, ReaderChapter, ViewerChapters and ChapterTransition. The viewer layer has separate paged and continuous/webtoon implementations, page holders/adapters, transition handling, navigation strategies, image processing, error/loading UI and settings.
+
+This lets local archives, downloaded content and remote HTTP content resolve to a common page contract.
+
+### 92.3 Viewer families and controls
+
+The tree contains paged, continuous/long-strip and webtoon-oriented vertical viewers, plus WebGPU-backed paged/continuous implementations in this snapshot. Separate components cover navigation strategies, dual-page settings, long-strip settings, page transitions, page error/loading UI and image processing.
+
+ComicShelf decision: implement a stable ComicDocument → PageSource → ReaderSession → ReaderViewport pipeline. Keep retrieval/decoding separate from Flutter rendering. Support LTR paged mode, single-page mode, two-page spread, continuous vertical mode, fit-width/fit-height/original scaling, optional RTL, tap zones and explicit page progress. Western comics should default to LTR and may need cover-aware spread alignment.
+
+### 92.4 Reader reliability requirements
+
+1. Every session has a stable ID/generation; old results cannot update a newly opened book.
+2. Decode/network work is cancellable when no longer needed or when the session closes.
+3. Page requests use bounded concurrency and visible-page priority.
+4. Progress writes are ordered; a slower old write cannot overwrite a newer page.
+5. Resume state identifies the correct document and page after route recreation/process death.
+6. Archive handles, streams, temporary files and image buffers are released deterministically.
+7. Corrupt pages fail independently where possible.
+8. Reader preferences have clear global, series and document scopes.
+9. Page cache is bounded and reacts to memory pressure.
+10. Reader states distinguish loading, loaded, failed, retrying and unavailable/offline.
+
+## 93. Mihon source/provider API and extension lifecycle
+
+### 93.1 Source contract
+
+The inspected source-api defines a common Source abstraction with stable ID/name, language metadata, latest-support capability, filter retrieval, paged popular/latest/search methods, series update retrieval and page retrieval. Source-facing models (SManga, SChapter, Page, MangasPage, filters and update results) are separate from persisted domain models.
+
+The API contains compatibility accommodations for language accessors and has evolved to suspend functions in this snapshot; RxJava compatibility remains relevant to the larger extension ecosystem.
+
+ComicShelf decision: define a versioned Dart provider interface with explicit capabilities: search, browse/popular, latest, series detail, issue listing, page stream/download, filters, pagination, authentication, content rating, language, metadata fields and stable identity. Providers implement only supported capabilities. Return typed results/errors and cancellation-aware streams. Do not assume every provider supports latest, pagination, issue metadata or downloads.
+
+### 93.2 Extension manager and loader
+
+Mihon's extension loader supports shared Android extension packages and private extension APKs in the app's private directory. It discovers packages through a declared package feature and metadata keys, reads package information/signatures, checks supported extension-library versions, chooses between shared/private copies, stages private APK installation and loads source classes through a delegate-last class loader. Loading is concurrent, and unchanged previously loaded extensions may be reused.
+
+The extension manager/loader also integrates repository metadata, source preferences, trust decisions and content-warning settings. This is a full Android package/classloader system, not a simple script loader.
+
+### 93.3 Security boundary
+
+The source checks signature continuity when replacing a private extension and applies a trust-extension decision during loading. These checks establish publisher/key continuity and user trust; they do not sandbox arbitrary extension code or prove behavior safe.
+
+ComicShelf decision: do not claim a signature makes an extension safe. Do not execute arbitrary downloaded Dart code in the initial release. Start with local files, OPDS and declarative HTTP providers with constrained permissions. Native Android extension APK support, if ever added, needs a separate threat model for package installation, signing identity, permissions, class loading, credentials, network/data access, updates, downgrades and uninstall.
+
+## 94. Mihon downloads, history, backups and background work
+
+### 94.1 Downloads
+
+The inspected download package separates manager, downloader, worker, persistent store, cache, provider, notification and pending-delete handling. A download is a durable operation with state and lifecycle, not merely an HTTP request started by a button.
+
+ComicShelf decision: use one download queue/service. Persist queued/running/paused/failed/completed state, destination, byte progress, retry metadata and provider identity. Download to a unique temporary path, validate HTTP status and content length/range, then atomically promote. Cancellation must stop network and file writes. Retries must not share mutable output paths with old attempts.
+
+### 94.2 History and progress
+
+Mihon has dedicated history models/interactors and database queries/views for history and updates. The reader coordinates chapter-level read state and last-page state; this is richer than one last-opened timestamp.
+
+ComicShelf decision: separate reading-session history from durable issue progress. Store document ID, issue ID, page index/count when known, started/last-read/completed timestamps and session outcome. Reopening a completed issue must not erase completion. Resetting progress must be explicit.
+
+### 94.3 Backup
+
+Mihon has dedicated backup creation/restoration services and domain backup contracts. Backup is a schema-versioned interchange format, not a raw database copy.
+
+ComicShelf decision: export user-owned metadata and references with schema version, checksums and stable IDs. Exclude comic page data by default. Restore supports preview, duplicate policy, validation, staged writes, transaction/rollback and final integrity check. Re-link files separately where SAF grants cannot transfer.
+
+### 94.4 Background jobs
+
+Workers/services are separated from UI lifetimes. Library updates and downloads must survive screen disposal and expose progress through observable state.
+
+ComicShelf decision: background work needs an owner, durable job identity, bounded concurrency, cancellation, retry/backoff, network constraints and observable status. Avoid unbounded Future.wait across arbitrary provider lists or detached widget callbacks for long-lived work.
+
+## 95. Komikku: inherited foundation and verified fork-specific practices
+
+### 95.1 Multiple provenance layers
+
+Komikku's uploaded AGENTS.md describes three origins:
+- Mihon base code (no fork marker).
+- TachiyomiSY additions (// SY --> / // SY <--, with legacy // EXH blocks).
+- Komikku additions (// KMK --> / // KMK <--).
+
+Its instructions require new Komikku behavior to use KMK markers, preserve upstream markers and place Komikku-only strings in i18n-kmk using KMR. Existing upstream strings remain in their own localization modules. This is a concrete provenance practice for a long-lived fork.
+
+ComicShelf decision: we are not creating a Mihon fork. Do not add KMK or SY markers to Flutter code. Document adapted architecture or copied code with source URL, copyright and license; prefer clean-room Dart implementations and maintain a provenance register.
+
+### 95.2 Module additions
+
+Komikku's settings include the Mihon-style app/domain/data/core/source modules plus i18n-sy, i18n-kmk, flagkit and macrobenchmark. It uses centralized version catalogs for Mihon and TachiyomiSY and shared Gradle build logic.
+
+Its agent guide identifies app as UI/ScreenModel/DI/worker composition; domain as use cases/models/repository interfaces; data as SQLDelight and repository implementations; core:common as network/security/storage/utilities; core:archive as archive reading; core-metadata as ComicInfo parsing; source-api/source-local as provider/local-source boundaries; presentation-core as shared components; presentation-widget as home-screen widget; telemetry as optional telemetry; and gradle/build-logic as convention plugins.
+
+The added features sit on top of a modular inherited core rather than replacing it.
+
+### 95.3 Feed implementation
+
+The inspected FeedScreenModel builds a global feed from persisted FeedSavedSearch records and source-specific SavedSearch definitions. It waits for source initialization, resolves each source, then fetches catalogue results. It exposes add/delete/action dialogs and uses domain interactors for listing, counting, inserting, deleting and reordering entries.
+
+A feed is therefore a persisted aggregation of saved source queries, not simply a static latest-updates screen. ReorderFeed is explicitly marked KMK. The implementation uses limited-parallelism IO work and immutable UI state.
+
+ComicShelf decision: feeds are a later provider feature. Model a feed as a saved provider query plus provider identity, display name, enabled state and explicit order. Refresh independently per feed so one failed provider does not blank the entire feed. Limit concurrent requests, preserve partial results and allow retry per feed. Do not build feed UI before provider contract and saved-search persistence exist.
+
+### 95.4 WebDAV and synchronization
+
+The Komikku tree contains SyncManager, SyncDataJob, SyncService, GoogleDriveSyncService, SyncYomiSyncService, WebDavSyncService and SyncNotifier, plus settings and sync-trigger models.
+
+Interpretation: multiple sync transports can implement a shared service contract, while scheduling, settings, notifications and data serialization remain separate concerns.
+
+ComicShelf decision: do not copy this sync design wholesale. Define account/device identity, server-side versioning, conflict resolution and privacy rules before cloud sync. Start with local export/import. Later, separate transport from conflict engine and test offline edits, duplicate devices, deleted records, concurrent progress, retries, partial uploads and server rollback. Sync personal metadata/progress by default, never comic page files.
+
+### 95.5 Classify fork-specific behavior using evidence
+
+A file present in Komikku but not Mihon is not automatically Komikku-authored; it may come from TachiyomiSY, a dependency, generated code or a later upstream change. KMK markers and the fork provenance guide are the primary evidence for Komikku-specific behavior.
+
+When auditing a behavior, find its implementation and call sites, identify KMK/SY/unmarked regions, trace domain contract and persistence, inspect tests/issue notes, then classify it as Mihon inherited, TachiyomiSY inherited, Komikku-added or uncertain.
+
+## 96. Visual design and interaction lessons
+
+The upstream visual language comes from consistent interaction rules and reusable component systems, not merely colors and cards.
+
+Observed patterns worth adapting:
+- Persistent five-destination app shell with adaptive navigation.
+- Category-aware library browsing with synchronized tabs/pages.
+- Dense but legible cover grids, optional list mode and configurable density.
+- Toolbar that changes meaningfully in selection mode.
+- Contextual item actions and bulk actions rather than many always-visible buttons.
+- Clear empty/loading/error states and screen-specific settings.
+- Reader chrome shown/hidden independently of page content.
+- Distinct viewer implementations sharing page/session models.
+- Shared typography, icons, spacing, color roles and reusable presentation components.
+- State restoration when switching tabs or recreating screens.
+
+ComicShelf design decision: use Material 3 as a token/component foundation, not as a generic template. Define spacing, typography, radii, surfaces, outlines, elevation, cover ratios, badges and selected states. Keep cover art dominant, library density compact, series/issue detail generous and reader immersive/quiet. Tablet layouts should use two-pane catalogue/detail, wider grids and optional reader controls rather than stretch phone layouts.
+
+Do not copy manga-specific labels, chapter-number assumptions, Japanese reading defaults or language assumptions into Western-comic UX.
+
+## 97. Direct upstream-to-ComicShelf architecture mapping
+
+| Upstream concept | ComicShelf equivalent | Required boundary |
+|---|---|---|
+| Manga | Series / Volume / Issue / CollectedEdition | Catalog identity separate from ownership and file |
+| Chapter | IssueContent / ReadingUnit | A series may have multiple reading units/editions |
+| Source | ComicProvider | Versioned capability-based contract |
+| SourceManager | ProviderRegistry | Stable provider IDs and lifecycle |
+| source-local | LocalLibraryProvider / LocalDocumentRepository | Local content is first-class |
+| ReaderPage | ComicPage | Stable page index, dimensions, source and state |
+| ChapterLoader | ComicDocumentLoader | Origin-specific loading behind common contract |
+| ReaderViewModel | ReaderSessionController | Session, progress, cancellation and resume |
+| Viewer implementations | ReaderViewport strategies | Paged, spread, continuous and strip |
+| DownloadManager | DownloadQueue | Durable queue, safe temp files, atomic promotion |
+| LibraryViewModel | LibraryController | Query state, selection, filters, sort and category |
+| SQLDelight repository | Drift/SQLite repository | Schema/query ownership and migration |
+| Backup service | BackupExportService / RestoreService | Versioned interchange and validated restore |
+| Feed saved search | ProviderFeed | Persisted query, order and isolated refresh |
+| WebDAV sync service | SyncTransport | Transport separated from conflict engine |
+
+These are conceptual mappings, not one-to-one ports. ComicShelf must retain Western-comic domain semantics and avoid copying Android/Compose implementation details.
+
+## 98. Implementation rules added after direct source inspection
+
+1. Keep provider metadata, local document state and user-owned collection/tracking state distinct.
+2. Every provider record needs stable provider ID and remote identity; title and cover are not identity.
+3. Define provider capabilities explicitly; do not infer support from null values or provider names.
+4. Local files and imported folders must work without provider setup, network or account.
+5. Use one reader session coordinator and common page contract across archive, directory, remote and downloaded content.
+6. Page widgets never write directly to the database or own archive/network handles.
+7. Serialize progress writes and reject stale session results.
+8. Make downloads durable and protect output files with unique temporary paths and atomic promotion.
+9. Keep library query/filter/sort/pagination in repositories/database for scale.
+10. Persist category and feed order; use stable IDs.
+11. Isolate provider feed failures and show partial results.
+12. Treat extension signature trust as identity verification, not code sandboxing.
+13. Keep executable third-party extensions out of the initial Flutter release.
+14. Use schema migrations and populated-database migration tests.
+15. Separate local backup/restore from cloud sync; design restore before sync.
+16. Dispose screen/session/provider resources deterministically.
+17. Adapt upstream visual behavior, not manga-specific semantics.
+18. Verify reader, SAF, download, background and process-death behavior on a physical Android device; compilation alone is insufficient.
+
+## 99. What was and was not reviewed in these ZIP archives
+
+Reviewed directly:
+- Both root build/settings files and root agent guides.
+- Module layouts and source-file distributions.
+- Mihon home navigation, library architecture, domain Manga model, SQLDelight manga schema, source API, extension loader and reader ViewModel/loader/viewer structure.
+- Komikku fork-provenance instructions, module additions, feed implementation and sync-service inventory.
+- Relevant directory inventories for downloads, history, backups, reader modes and source/provider code.
+
+Not completed:
+- Literal line-by-line review of all Kotlin/XML/resource files.
+- Running either upstream Gradle build or test suite.
+- Building/installing either upstream APK.
+- Exercising every screen, extension, download, tracker, sync transport or reader mode.
+- Reviewing complete upstream Git histories, all issue/PR discussions or every dependency's source.
+- Verifying every feature on a physical device.
+
+This is a broad architecture and implementation-pattern audit, not a formal security audit or exhaustive code review. Do not claim every upstream feature has been verified. For a feature selected for implementation, inspect exact source files, tests, migrations and current upstream documentation again before coding.
+
+## 100. Final design principle
+
+Use Mihon as the strongest reference for a mature reader's boundaries, lifecycle, library interaction and provider ecosystem. Use Komikku as evidence of how a fork can extend that foundation with feeds, synchronization and provenance rules. Neither project is a ready-made Flutter architecture, and neither fully models Western-comic collection semantics.
+
+ComicShelf should reproduce the quality of their engineering decisions—not their Android implementation, inherited complexity or manga-specific assumptions.
