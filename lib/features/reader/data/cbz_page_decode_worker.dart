@@ -65,9 +65,7 @@ class CbzPageDecodeWorker {
       errorPort.close();
       exitPort.close();
       final message = ready is Map ? ready['error'] : ready;
-      throw FormatException(
-        'Could not open the comic archive: $message',
-      );
+      throw FormatException('Could not open the comic archive: $message');
     }
 
     return CbzPageDecodeWorker._(
@@ -196,7 +194,9 @@ void _cbzPageDecoderEntry(List<Object> arguments) {
         final entryName = message['entryName']! as String;
         final selected = entries[entryName];
         if (selected == null) {
-          throw FormatException('Page "$entryName" is missing from the archive.');
+          throw FormatException(
+            'Page "$entryName" is missing from the archive.',
+          );
         }
 
         final maximumPageBytes = message['maximumPageBytes']! as int;
