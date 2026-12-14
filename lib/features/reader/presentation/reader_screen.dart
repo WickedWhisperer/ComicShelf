@@ -7,11 +7,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../library/data/comic_shelf_database.dart';
 import '../../library/presentation/library_providers.dart';
+import '../data/reader_progress_write_queue.dart';
 import '../domain/comic_document.dart';
 import '../domain/reader_session_controller.dart';
 import '../domain/reader_layout.dart';
 import '../domain/reader_bookmark.dart';
-import '../data/reader_progress_write_queue.dart';
 import 'reader_providers.dart';
 
 enum _ReaderBackground { black, darkGrey, white }
@@ -160,6 +160,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         groups,
         session.currentPageIndex,
       );
+      final previousDocument = _document;
+      if (previousDocument != null &&
+          !identical(previousDocument, document)) {
+        await previousDocument.close();
+      }
+      if (!mounted) return;
+
       final nextPageController =
           mode == ReaderPresentationMode.continuousVertical
           ? null
@@ -167,16 +174,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
               initialPage: groupIndex < 0 ? 0 : groupIndex,
               keepPage: false,
             );
-
-      final previousDocument = _document;
-      if (previousDocument != null &&
-          !identical(previousDocument, document)) {
-        await previousDocument.close();
-      }
-      if (!mounted) {
-        nextPageController?.dispose();
-        return;
-      }
 
       _presentationMode = mode;
       _coverFirst = coverFirst;
