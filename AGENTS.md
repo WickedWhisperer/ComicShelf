@@ -4929,3 +4929,634 @@ This is a broad architecture and implementation-pattern audit, not a formal secu
 Use Mihon as the strongest reference for a mature reader's boundaries, lifecycle, library interaction and provider ecosystem. Use Komikku as evidence of how a fork can extend that foundation with feeds, synchronization and provenance rules. Neither project is a ready-made Flutter architecture, and neither fully models Western-comic collection semantics.
 
 ComicShelf should reproduce the quality of their engineering decisions—not their Android implementation, inherited complexity or manga-specific assumptions.
+
+
+---
+
+# PART XVII — Comprehensive archive census, comparative code audit, and implementation transfer
+
+## 101. Audit scope, evidence, and limits
+
+This part records a second, materially broader inspection of the two source archives uploaded for this project: the Mihon snapshot (mihon-main.zip) and the Komikku snapshot (komikku-master.zip).
+
+The review is grounded in those extracted snapshots, not in a claim that either archive is the newest upstream commit. The uploaded ZIPs do not include full Git history, and this comparison cannot reconstruct every commit, author, regression or rationale.
+
+The audit used four complementary levels of inspection:
+
+1. **Exhaustive path inventory:** every file and directory in both extracted trees was enumerated. The companion audit index contains one row per file and directory, relative paths, extension, byte size, text line counts where readable, SHA-256, and selected Kotlin declaration/package/TODO counts.
+2. **Cross-snapshot comparison:** all shared relative paths were compared byte-for-byte; changed text files were diffed to identify where the fork diverges and where additional inspection is warranted.
+3. **Repository-wide static inspection:** build scripts, dependency catalogs, manifests, resources, SQLDelight schemas and migrations, localization, tests, extension/source APIs, and code markers were scanned across both trees.
+4. **Focused manual source tracing:** important execution paths were read across their callers, data models, repositories, persistence, UI state and error handling. The risk ledger below identifies the strongest findings.
+
+This is a thorough static architecture and code-path audit, but **not a human line-by-line proof of all approximately 300,000 Kotlin/Kotlin-script lines**. It is also not a formal penetration test, a compiler run, a runtime reproduction of every suspected defect, or a guarantee that future development problems have been eliminated. Treat the exact findings as evidence from the uploaded snapshots and verify them again against the chosen upstream revision before porting code.
+
+The archive inventory includes code and non-code assets. XML, JSON and TOML files in the snapshots parsed successfully with the available parsers; YAML/YML files also parsed successfully. That verifies syntax for those formats only—not Android resource linking, Gradle configuration validity, dependency resolution or app behavior.
+
+## 102. Exhaustive file and folder census
+
+The extracted trees contain:
+
+| Measure | Mihon | Komikku | Combined |
+|---|---:|---:|---:|
+| Files | 1,505 | 2,301 | 3,806 |
+| Non-root directories | 639 | 823 | 1,462 |
+| Kotlin .kt files | 959 | 1,417 | 2,376 |
+| Kotlin build scripts .kts | 22 | 20 | 42 |
+| Kotlin/KTS files | 981 | 1,437 | 2,418 |
+| Approx. physical Kotlin/KTS lines | 103,514 | 196,012 | 299,526 |
+| Unit-test source files counted | 10 | 39 | 49 |
+| androidTest source files | 0 | 0 | 0 |
+
+The line counts are physical text-line counts from the extracted files, not compiler-generated statements or a measure of complexity. The counts are snapshot-specific.
+
+### Mihon top-level module and folder inventory
+
+| Top-level path | Files | Primary responsibility |
+|---|---:|---|
+| app | 745 | Android application, activities, Compose screens, older screen models, reader, library, source/extension integration, downloads, backup, tracking and orchestration |
+| icons | 142 | Material, custom Material Symbol and Simple Icons resources |
+| i18n | 138 | Application localization |
+| domain | 128 | Domain models, repository contracts and use cases/interactors |
+| core | 77 | Shared core utilities and infrastructure, including archive/common/metro/navigation concerns |
+| presentation-core | 72 | Shared presentation primitives and design-system foundations |
+| data | 63 | SQLDelight database, repository implementations, mapping and persistence |
+| presentation-widget | 28 | Reusable presentation widgets |
+| gradle | 24 | Gradle convention/build logic and dependency management |
+| source-api | 22 | Extension/source-facing contracts and models |
+| fastlane | 14 | Release automation |
+| .github | 11 | CI and repository automation |
+| source-local | 9 | Local filesystem/archive source |
+| telemetry | 6 | Telemetry boundary and implementation |
+| baseline-profile | 6 | Startup/runtime baseline profile |
+| core-metadata | 4 | Metadata-specific core functionality |
+
+Additional root, IDE, release and configuration files are included in the archive count.
+
+### Komikku top-level module and folder inventory
+
+| Top-level path | Files | Primary responsibility |
+|---|---:|---|
+| app | 1,162 | Application host plus the majority of UI, reader, source, extension, sync, backup and Komikku/TachiyomiSY-derived features |
+| flagkit | 256 | Country/flag assets and associated resources |
+| domain | 184 | Domain models, repository interfaces and use cases |
+| i18n | 138 | Mihon/upstream-derived strings |
+| data | 118 | SQLDelight schema, migrations, repository implementations and persistence |
+| presentation-core | 91 | Shared presentation components and theme infrastructure |
+| core | 72 | Common and archive/core facilities |
+| source-api | 56 | Expanded, multiplatform source/extension API |
+| i18n-sy | 54 | TachiyomiSY-derived strings |
+| i18n-kmk | 40 | Komikku-only strings |
+| presentation-widget | 27 | Reusable widgets |
+| gradle | 24 | Gradle convention/build logic and version catalog |
+| .github | 19 | Workflows, issue/PR templates and repository automation |
+| source-local | 11 | Local source and file/archive integration |
+| .claude | 11 | Repository-specific agent guidance |
+| telemetry | 8 | Telemetry |
+| macrobenchmark | 5 | Macrobenchmark setup |
+| core-metadata | 4 | Metadata infrastructure |
+| .gemini | 1 | Repository-specific assistant configuration |
+
+Additional root, IDE and configuration files are included in the archive count.
+
+### File-type distribution and why it matters
+
+The dominant extensions are Kotlin source, Android XML resources, SQLDelight .sq schema/query files and .sqm migrations, localization/resource assets, SVG/PNG/WebP artwork, Gradle Kotlin scripts, GraphQL operations/schema, YAML workflows, ProGuard rules and documentation.
+
+Do not treat the repositories as “just Kotlin projects.” Changes can break the app through:
+- A SQL query or migration even when Kotlin compiles.
+- A string-resource key, plural, placeholder or localization module.
+- Android manifest permissions, exported components, file-provider paths or network policy.
+- Gradle convention plugins, build variants, dependency catalogs or generated source tasks.
+- GraphQL operations and server schema assumptions.
+- Archive/native-library packaging and ABI configuration.
+- Extension ABI compatibility or serialized backup field compatibility.
+
+The companion file index is the exact path-level reference. Use it before creating, renaming or replacing a file copied from either upstream.
+
+## 103. Mihon-versus-Komikku structural and code divergence
+
+The path/hash comparison found:
+
+| Same-path comparison | Count |
+|---|---:|
+| Paths present in both trees | 1,061 |
+| Byte-identical files | 313 |
+| Same-path files that differ | 748 |
+| Mihon-only paths | 444 |
+| Komikku-only paths | 1,240 |
+
+Among common source files, 588 Kotlin files differ, with approximately 38,228 added and 22,810 removed lines in the Komikku-side versions under a same-path textual diff. Fourteen common Kotlin build scripts also differ. The figures are diff statistics, not counts of new features or defects.
+
+The difference is larger than a small patch series. Komikku contains substantial TachiyomiSY-derived functionality and Komikku-specific work, as well as upstream modifications, removals, moved files and new modules. A same-path file being different does not identify who authored the changes or why.
+
+### Fork provenance rules to preserve
+
+The Komikku repository guidance identifies three provenance classes:
+
+- Mihon/base code is upstream-derived.
+- TachiyomiSY-derived code is marked with // SY --> and // SY <--; older portions may retain // EXH markers.
+- Komikku-only code is marked with // KMK --> and // KMK <--.
+
+When inspecting, copying or updating Komikku-derived code, preserve those markers and do not remove or rewrite the SY/legacy blocks casually. A block that looks unused may be an upstream compatibility boundary or an intentional fork divergence.
+
+Localization is also split by provenance:
+- Base/upstream strings belong in i18n and use the base resource accessor.
+- SY-derived strings belong in i18n-sy.
+- Komikku-only strings belong in i18n-kmk.
+
+Only edit the canonical/base locale files and let the repository's localization workflow propagate translations. Do not add ComicShelf strings to a fork-specific catalog merely because a feature first appeared there.
+
+### The two snapshots are references, not interchangeable source branches
+
+Use Mihon to understand the stable upstream design and mature boundaries. Use Komikku to study how a downstream fork extends those boundaries. Before copying any changed Komikku file:
+1. Check whether its changed block is base, SY or KMK.
+2. Identify all corresponding models, queries, migrations, resources and tests.
+3. Compare the matching Mihon implementation.
+4. Decide whether ComicShelf needs the behavior, not whether Komikku happens to have it.
+5. Implement the behavior in ComicShelf's architecture with independent tests and attribution where code is copied.
+
+## 104. Module boundaries and dependency direction
+
+### Mihon module shape
+
+Mihon has a recognizably layered structure:
+- app: Android composition root, platform entry points, navigation, feature screens and app-specific orchestration.
+- domain: app-independent models, repository contracts and use cases/interactors.
+- data: repository implementations, SQLDelight adapters, database mapping and persistence.
+- source-api: contracts exposed to external sources/extensions.
+- source-local: local library integration.
+- core:archive: archive-reading primitives.
+- core:common: shared platform/core types and utilities.
+- core:metro and core:navigation: infrastructure that is not a direct Flutter dependency.
+- presentation-core and presentation-widget: shared UI foundations and reusable widgets.
+- core-metadata, i18n, icons and telemetry: supporting capabilities.
+- baseline-profile: Android performance/startup profile.
+
+### Komikku module shape
+
+Komikku retains much of that shape but changes the boundaries:
+- domain and data cover a broader set of features and repositories.
+- source-api and source-local are Kotlin Multiplatform projects with commonMain and Android-specific source sets.
+- flagkit and separate i18n-sy / i18n-kmk modules support fork-specific presentation and localization.
+- macrobenchmark appears instead of Mihon's baseline-profile module.
+- core:metro and core:navigation are not present in the same form.
+- The app module contains both older eu.kanade... roots and newer mihon... / tachiyomi... layers.
+
+The layering is therefore transitional, not perfectly clean. Some use cases, presentation state and screen models remain in the large app module while newer feature/domain/data code exists in separate modules. Do not assume a package name proves a clean architecture boundary.
+
+### Observed dependency direction
+
+The Komikku Gradle dependencies show the intended direction:
+- App composes core, metadata, data/domain, presentation, source, localization and telemetry modules.
+- Domain depends on common core and source contracts, not on Android UI.
+- Data implements domain-facing persistence and depends on database/source abstractions.
+- Presentation modules consume domain models and shared core/localization.
+- Source API defines contracts; source-local implements local filesystem/archive behavior.
+
+For ComicShelf, preserve the dependency rule even if initial development starts in fewer Flutter packages: UI depends on application/use-case interfaces; application depends on domain contracts; data implements repository contracts; domain must not import Flutter widgets, SQLite adapters, HTTP clients or platform plugins.
+
+A sensible Flutter package split is:
+- app: routes, dependency composition, app lifecycle and platform integration.
+- core/domain: entities, value objects, repository contracts and use cases.
+- core/data: database, migrations, repository implementations and DTO mapping.
+- core/source_api: provider contracts and capability interfaces.
+- core/local_source: local folders, archive readers and comic metadata.
+- core/reader: page pipeline, reader session, renderer contracts and cache orchestration.
+- shared/design_system: theme, typography, controls and shared layout.
+- features/library, features/discover, features/updates, features/history, features/reader, features/downloads, features/backup_sync and features/settings.
+
+Do not create all packages merely to match this list. Create them when they establish a real ownership boundary and test seam.
+
+## 105. Application shell, navigation and presentation layout
+
+Mihon's main app shell organizes the primary user destinations around Library, Updates, History, Browse and More. The navigation implementation uses typed destinations, adaptive Material navigation and saveable nested navigation state. The app shell is distinct from the full-screen reader activity.
+
+The library is not one giant composable. It is divided into tab/screen state, content, pager/category pages, item rendering, toolbar and settings concerns. It supports:
+- Category tabs and category-specific pages.
+- Compact grid, comfortable grid and list presentation modes.
+- Search, filter and sort state.
+- Selection mode and multi-select actions.
+- Bulk add/remove, update, download and category operations.
+- Persistent scroll/navigation state and adaptive navigation behavior.
+
+Komikku adds or expands source categories, genre/category browsing, feed screens, merged manga views, library-update error UI and settings/connections screens. It also has a large presentation surface for fork-specific metadata, recommendations, tags and source integrations.
+
+### ComicShelf presentation guidance
+
+Keep the same separation of concerns:
+- App shell owns top-level destinations and restoration.
+- Feature screen/model owns interaction state and actions.
+- Reusable presentation widgets render state without owning repositories.
+- A list/grid item is not responsible for fetching its own database record.
+- Filters/sort/search should be represented as typed state and applied by a query/use case, not scattered across widgets.
+- Bulk operations must be explicit, cancellable where appropriate and transactionally persisted.
+- Reader is a dedicated full-screen route/session and should not inherit library navigation state accidentally.
+
+Use Mihon as inspiration for interaction density, information hierarchy and practical browsing controls, not for a pixel-perfect Android-to-Flutter copy. ComicShelf's visual language should remain consistent across phone/tablet sizes and Western-comic metadata layouts.
+
+## 106. Domain model, persistence and data-integrity lessons
+
+### Separate provider facts from user state
+
+Mihon's manga schema separates remote metadata, user-owned metadata and app-managed state. This prevents a source refresh from overwriting the user's reading state or preferences.
+
+Komikku's manga domain model adds a larger legacy data surface, including original metadata and sync/favorite tracking fields. It also overlays SY-style custom metadata from a separate JSON file. That makes the distinction between provider facts and user overrides especially important.
+
+ComicShelf should explicitly distinguish:
+- Provider-supplied title, description, cover, creators, dates, issue numbering and status.
+- User edits/overrides to those fields.
+- Library membership, collection placement, reading status, progress, rating, notes and personal ordering.
+- Download/cache state, provider sync state and transient UI state.
+
+A refresh must update provider-owned fields only. It must not silently reset reading progress, user overrides, library membership or personal metadata.
+
+### Stable identity and uniqueness
+
+Mihon's SQLDelight manga schema enforces a unique (source_id, remote_url) identity. The Komikku mangas.sq schema does not provide the equivalent unique constraint on (source, url). Its lookup query getMangaByUrlAndSource uses LIMIT 1, and its insert path has an application-level WHERE NOT EXISTS check. An application-level check is not equivalent to a database uniqueness constraint when concurrent operations or other insert paths exist.
+
+This is an important design choice for ComicShelf: enforce identity in the database. Prefer a stable provider ID plus provider-owned remote identifier/canonical key, not only a display title or a mutable URL. If the same comic can be imported from multiple providers, represent provider records separately and optionally link them to one canonical work/series entity.
+
+For local files, use a stable file/library identity that survives a rename when possible, and keep path changes separate from the logical comic identity.
+
+### SQLDelight and migration discipline
+
+Komikku's data layer contains 23 .sq files and 48 .sqm migration files. Mihon contains 12 .sq files and 22 .sqm files. The Komikku schema contains tables/queries for categories, chapters, feeds, history, library update errors, manga, manga/category relationships, merges, saved searches, search metadata/tags/titles, sources, tracking and sync state. It also uses read-oriented views such as history, library, updates and library-update-error views.
+
+Its library/history/update views calculate aggregate data in SQL. This is a valuable performance pattern: calculate counts, latest-read values, unread totals and category associations in a repository query/read model rather than repeatedly asking for related entities from each UI row.
+
+Migration 48 adds a favorite-modified timestamp trigger conditioned on an actual favorite-state change. This avoids ordinary metadata/library-refresh updates changing the timestamp used to resolve sync precedence. The broader rule is that sync metadata must change only when the corresponding user action really changes the synchronized field.
+
+For every ComicShelf schema change:
+1. Update the canonical schema/query.
+2. Add a forward migration; never edit an already-shipped migration to fix history.
+3. Keep migration order and migration metadata deterministic.
+4. Test an empty database and representative databases from previous versions.
+5. Test rollback/restart behavior where supported.
+6. Update generated schema snapshots if the chosen SQLite code generator requires them.
+7. Preserve IDs and foreign-key relationships; verify cascade behavior.
+8. Add database-enforced unique constraints for identity invariants.
+9. Test migrations with realistic data volume and interrupted upgrades.
+10. Keep serialization/backup compatibility separate from SQL schema versioning.
+
+### Custom metadata persistence defect found in Komikku
+
+File: data/src/main/java/tachiyomi/data/manga/CustomMangaRepositoryImpl.kt
+
+The set() method removes an entry from customMangaMap when all custom fields are null, then calls saveCustomInfo(). In saveCustomInfo(), the file is deleted and rewritten only when the serialized map is non-empty. When the last custom entry is removed, the map is empty and the old edits.json is left on disk. On a later process start, fetchCustomData() can read the stale file and restore the supposedly deleted override.
+
+This is a concrete static persistence bug in the uploaded snapshot. Fix pattern for ComicShelf: atomically replace the persisted file even when the new collection is empty (or delete the file when empty), and test adding an override, removing the final override, killing/restarting the process and confirming that no stale override returns. Prefer a transactional database table for user overrides rather than a loosely coupled JSON sidecar once the feature is central to the product.
+
+## 107. Source/provider APIs, extension system and local comic support
+
+### Remote source contract
+
+The upstream source abstraction is deliberately separate from the app's own Manga/Chapter domain entities. Source-side models such as SManga and SChapter are mapped into domain models. This protects the database and UI from an extension's implementation details.
+
+The common source capabilities include:
+- Stable source identifier, name and language.
+- Optional latest-update support.
+- Filter definitions and source-specific search.
+- Popular, latest and search listing operations.
+- Manga/series detail refresh.
+- Chapter/page-list retrieval.
+
+Komikku expands the source API and includes optional capabilities such as login, follows, metadata, namespace, page previews, random content, URL import/resolution and related manga. Its source API and local-source modules are Kotlin Multiplatform, with platform-specific implementation boundaries. Deprecated RxJava-based methods remain in the ABI surface for compatibility with older extension implementations.
+
+### ComicShelf provider architecture
+
+Use a small stable base contract and optional capability interfaces. A provider that cannot return latest updates should not implement a fake/latest method. A provider that supports login or metadata should expose those capabilities explicitly. Avoid one giant provider interface with dozens of mandatory methods.
+
+Each adapter should:
+- Have a stable provider ID distinct from its display name.
+- Declare capabilities and supported operations.
+- Map provider DTOs to ComicShelf-owned domain entities.
+- Normalize stable remote IDs and canonical URLs.
+- Handle pagination, rate limits, retries and cancellation.
+- Preserve provider errors as typed outcomes, not empty-success responses.
+- Version its adapter contract and test compatibility.
+- Avoid leaking provider-specific DTOs into widgets or database models.
+
+### Extension security
+
+Mihon-style extension installation uses APK/package metadata, version compatibility, signature identity/fingerprint checks, package installation and a delegate-last class loader. These mechanisms help establish compatibility and signing-key continuity; they do not sandbox arbitrary extension code or prove that the code is safe.
+
+ComicShelf should not equate “downloaded from a repository” or “signature matches” with a safe execution environment. For a Flutter app, do not download and execute arbitrary Dart code from providers. Prefer declarative provider manifests and tightly scoped HTTP/provider adapters, or a separately permissioned plugin process/runtime with a deliberately narrow API. Never expose unrestricted app storage, authentication tokens or arbitrary file access by default.
+
+Provider permissions should be explicit, reviewable, revocable and least-privilege. A provider should not be able to read the whole library simply because it can perform search.
+
+### Local source and Western comic metadata
+
+The local source and metadata code is particularly relevant to a Western-comic reader. The source tree contains archive and directory page loaders, archive tooling, EPUB handling and parsing support for comic metadata such as ComicInfo.xml / .cbm-style metadata.
+
+The archive path includes support for common comic/archive formats such as CBZ/ZIP and CBR/RAR, with additional archive formats handled through the archive library. Local directories and downloaded files are separate source cases; they should not be collapsed into a single assumed URL flow.
+
+This is useful groundwork, but the underlying Mihon/Komikku domain is still centered on manga/series and chapters. ComicShelf must model Western comic concepts deliberately:
+- Publisher and imprint.
+- Series/work and issue.
+- Volume, issue number, annual/special/one-shot classification.
+- Arc/event and collection membership.
+- Writers, pencillers, inkers, colorists, letterers, cover artists and editors.
+- Original publication date and release date.
+- Multiple cover/variant editions where relevant.
+- ISBN/UPC or another external catalog identifier when supplied.
+- Local file metadata and user overrides.
+
+Do not force issue numbering, one-shots, annuals, collected editions or arcs into a manga-chapter field if that loses important semantics. A manga-like “chapter” abstraction may still be useful for sequential reading, but it should not be the canonical identity for a Western issue.
+
+## 108. Reader architecture, page loading and lifecycle
+
+The reader is a separate product subsystem, not a page embedded in the library. Mihon uses a dedicated ReaderActivity and ReaderViewModel. The reader session restores the comic/manga, chapter/issue and page position from saved state, and writes progress through a serialized path so concurrent page/position events do not corrupt one another.
+
+The load pipeline chooses a loader according to the content location and state. The inspected loader families include:
+- Archive page loader.
+- Directory page loader.
+- Downloaded-page loader.
+- HTTP/remote page loader.
+- EPUB page loader.
+
+A shared page-loader abstraction hides where a page came from. The viewer family is separately responsible for presentation and navigation:
+- Paged reader.
+- Continuous/webtoon reader.
+- WebGPU-oriented path.
+- Page navigation, transitions and zoom/subsampling behavior.
+
+The HTTP loader uses bounded concurrency, prioritized work, per-page coordination to avoid duplicate fetch/cache writes and adjacent-page preloading. The archive path can stream or stage page data depending on source and memory needs. Downloaded content has its own loader rather than pretending it is a network response.
+
+### Required ComicShelf separation
+
+Keep at least these boundaries:
+1. **Reader session:** current issue, page, direction, settings snapshot, restoration state and lifecycle.
+2. **Page source/loader:** resolves pages from local files, archives, cache, downloads or remote providers.
+3. **Page repository/cache:** cache key, disk/memory policy, invalidation and cleanup.
+4. **Renderer/viewer:** paged, continuous and any additional modes.
+5. **Input/navigation:** tap zones, swipe, keyboard/remote controls, orientation and reading direction.
+6. **Progress writer:** serialized/debounced persistence and synchronization with app state.
+7. **Preloader:** bounded, prioritized neighbor-page work that cancels when the user changes issue or exits.
+
+Never let a widget independently download and cache the same page. Never let a stale loader callback update the new reader session. Associate asynchronous work with a session/generation identifier and cancel it on session change. Keep memory use bounded for high-resolution scanned pages; decode only what the current viewport and prefetch window require.
+
+Reader lifecycle tests must include process recreation, rotation/resizing, app background/foreground, source failure, corrupt archive, missing page, large page, rapid page changes, download completion during reading and opening an issue from a restored deep link.
+
+## 109. Library update, downloads, history and tracking
+
+### Downloads
+
+Mihon separates download orchestration into manager, downloader, workers, storage/provider access, cache, notifications and pending-delete handling. This avoids coupling a reader's HTTP request to the long-lived download queue.
+
+ComicShelf should retain separate operations for:
+- On-demand page loading.
+- Explicit issue download.
+- Background batch download.
+- Cache warming/preloading.
+- Cleanup and deletion.
+
+Use one shared download repository/queue, not separate ad hoc download paths inside individual screens. Persist enough state to recover interrupted work. Verify free space, partial-file cleanup, file naming/collision strategy and provider changes. Do not mark a download complete before the final file passes integrity/length checks and is atomically moved into its completed location.
+
+### Background library update
+
+The upstream projects group update work by source/provider and bound concurrency. Komikku also persists per-item update errors. A source that fails should not prevent unrelated sources from being updated.
+
+For ComicShelf:
+- Bound provider concurrency and per-provider requests.
+- Respect pagination, rate limits, cancellation and network constraints.
+- Re-check cancellation between batches/items.
+- Persist partial successes and typed failures.
+- Never use unstructured global-scope tasks for app work.
+- Distinguish “not checked,” “checked with no changes,” “failed,” “unsupported” and “skipped by user rule.”
+- Expose why an update was skipped or failed in a useful UI.
+
+### History and tracking
+
+History is a separate persisted concept from library membership. Tracking services such as AniList, Kitsu, MyAnimeList, Komga/Komga-like servers and others are separate adapters, and authentication/OAuth lifecycle is not a screen-level concern. Komikku includes tracker integrations and fork-specific metadata/search. Some tracker flows still have TODO/incomplete-search markers in the snapshot.
+
+For ComicShelf, make tracking optional and isolated. A tracker outage must not block local reading. Keep remote tracking IDs and sync timestamps separate from provider IDs. Queue and retry remote updates without losing local reading progress. Explicitly test unlink/relink, expired credentials, duplicate matches and partial update failures.
+
+## 110. Komikku feeds, saved searches and browse behavior
+
+Komikku adds a feed subsystem that combines persisted feed-to-saved-search relationships with the source manager. The global feed screen waits for sources to initialize, resolves saved searches, requests latest updates when a source supports them or popular listings otherwise, applies stored filters and maps source records into local/domain manga models. It deduplicates by source URL and can hide items already in the library. Per-source feeds add source-scoped behavior, ordering and actions.
+
+This is a useful pattern for ComicShelf's Discover/Subscriptions area: persist a saved query independently from each place where it is displayed; a feed references the saved query and a provider. Keep ordering in persistence and keep the UI as a projection of the source/feed state.
+
+### Feed limit off-by-one
+
+Files:
+- app/src/main/java/eu/kanade/tachiyomi/ui/browse/feed/FeedScreenModel.kt
+- app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/feed/SourceFeedScreenModel.kt
+
+The global and per-source hasTooManyFeeds() checks compare the current count with MaxFeedItems using >. With a declared maximum of 20, a count of exactly 20 is not considered too many, so one more item can be added. The check-then-insert path is also not a database-enforced invariant. Treat this as a confirmed off-by-one logic defect in the uploaded snapshot; add tests for counts 19, 20 and 21 and enforce a limit atomically if the cap is a hard product rule.
+
+### Malformed saved filters fail open
+
+FeedScreenModel.getFilterList() catches saved-filter JSON decoding failures and returns an empty FilterList. That prevents a crash but can silently broaden the results because the saved constraints no longer apply. Prefer a typed invalid-saved-search state, preserve the original serialized value for repair/export, show the user that the filter could not be loaded and do not silently present unfiltered results as though the saved query was honored.
+
+### Feed behavior tests required for ComicShelf
+
+Cover invalid/deleted providers, unsupported latest capability, saved query migration, malformed filter JSON, duplicate IDs/URLs, hidden-in-library filtering, empty feed, partial provider failure, cancellation, ordering persistence, provider initialization delay and hard-limit enforcement. A UI test should confirm that reordering and deleting feeds do not lose the saved search itself.
+
+## 111. Backup, restore and cross-device synchronization
+
+Mihon separates backup creation, backup models, restoration and restore jobs. Komikku extends backup serialization with additional fields and implements sync services including SyncYomi, Google Drive and WebDAV. Sync logic builds a backup-like payload, merges local/remote data and then pushes it with a revision/ETag condition.
+
+The inspected sync model merges library state and related records such as categories, sources, preferences and chapter progress. Favorite modification timestamps help resolve cross-device changes. The sync test suite includes merge cases for later favorite removal, re-addition, newer state/version and missing timestamps.
+
+### Backup compatibility rules
+
+- Treat backup format as a public, versioned data contract.
+- Preserve existing protobuf field numbers forever once released; never reuse a retired tag.
+- Add optional fields with safe defaults and migration logic.
+- Test old backup restore into a new app and new backup downgrade behavior.
+- Restore into staging or a transaction; validate before replacing user data.
+- A backup parse failure must never be treated as an empty/missing backup.
+- Keep backup schema version separate from local SQL schema version.
+- Test truncated, corrupt, oversized and partially written backups.
+- Expose restore conflicts and partial failures; do not silently discard local edits.
+
+### Static WebDAV findings in the uploaded Komikku snapshot
+
+File: app/src/main/java/eu/kanade/tachiyomi/data/sync/service/WebDavSyncService.kt
+
+The following behaviors deserve explicit remediation/tests before adapting the pattern:
+
+1. **Folder creation occurs outside the main error-handling block.** doSync() calls ensureFolderExists() at line 103 before entering its try at line 104. A network or WebDAV error at that step can escape the method's own notifier/error-return path.
+2. **Unreadable remote backup can be treated as absent.** pullSyncData() reads the response body and tries to decode protobuf. A decode exception is caught and returned as (null, ""). doSync() interprets a null remote backup as a first-time/missing remote and calls pushSyncData() with an empty ETag. That push omits If-Match, so an existing corrupt/unreadable remote file may be overwritten without optimistic concurrency protection. A corrupt remote backup must be a hard error or quarantined, never equivalent to HTTP 404.
+3. **HTTP 412 conflict is reported but not propagated.** pushSyncData() displays a conflict warning for SC_PRECONDITION_FAILED but returns normally. doSync() then returns finalSyncData.backup; its caller can interpret a non-null backup as successful sync even though the remote write did not occur. Make the push result typed (success, conflict, failure) and ensure a conflict produces a non-success result.
+4. **Invalid settings can follow a no-op success-shaped path.** pullSyncData() returns (null, "") when validation fails, while pushSyncData() returns normally when validation fails. Ensure doSync() reports invalid configuration as a typed failure instead of returning the local backup as though the operation completed.
+5. **Remote response size is unbounded in the current read path.** The successful download path uses readBytes() with no explicit maximum size. Enforce a configured backup-size limit before decoding and stream safely where possible.
+6. **Not every response branch closes the response explicitly.** The 304 and 404 branches return without an explicit close/use scope in the inspected function. Use response-body/response use handling on every branch.
+7. **ETag preconditions must be mandatory when overwriting an existing remote object.** If the remote exists, a missing ETag should not silently disable If-Match. Distinguish “remote absent” from “remote exists but revision unavailable.”
+8. **Folder and endpoint security needs a narrower policy.** Sync configuration should require HTTPS by default. The upstream app's network_security_config.xml allows cleartext traffic globally to support some sources; that broad source compatibility policy should not be copied as the default for backup/sync endpoints.
+
+These are source-level findings, not runtime reproductions against a live WebDAV server. No dedicated WebDAV service tests were present in the inspected Komikku unit-test inventory.
+
+### Better sync state machine for ComicShelf
+
+Implement sync as explicit phases:
+1. Validate endpoint, TLS, account and permissions.
+2. Fetch remote metadata/ETag and distinguish NotFound, Unchanged, Found, Unauthorized, Conflict, TransportError, TooLarge and Corrupt.
+3. Parse and validate remote backup; never convert parse failure to NotFound.
+4. Merge into a staged local candidate without mutating live state.
+5. Upload with mandatory conditional write when a remote revision exists.
+6. Treat 412 as conflict and retain both local/remote copies for user resolution.
+7. Only apply staged local changes and update last-sync timestamps after the remote write has succeeded or the chosen sync contract explicitly allows a local-only result.
+8. Persist diagnostic status without logging credentials, tokens or comic content.
+
+Sync is a data-integrity feature. Prefer conservative failure over silent overwrite.
+
+## 112. Android platform, network and security surfaces
+
+The Komikku Android manifest includes network, notification, background-work, wake-lock, package-install/update and storage-related permissions, plus exported activities/components for entry points, callbacks and integrations. It uses file-provider paths and a Shizuku-related provider. The app also declares broad package visibility and storage capabilities needed by its Android-specific behavior.
+
+The inspected network_security_config.xml sets cleartext traffic as permitted at the base configuration to support some source providers. That is a product trade-off in the upstream Android app; it is not a default ComicShelf policy.
+
+For ComicShelf, review every permission against a user-visible feature and platform version:
+- Prefer the Storage Access Framework or scoped access to user-selected directories over broad filesystem access.
+- Request notifications only when the user enables or uses features that need them.
+- Keep background data work observable and cancellable.
+- Minimize exported activities, receivers and providers; validate every incoming URI/intent.
+- Use HTTPS for account, backup, sync and provider traffic unless a user has explicitly configured a trusted local endpoint and understands the risk.
+- Never log Authorization headers, tokens, credentials or full private WebDAV URLs.
+- Do not assume a URL, extension repository, package signature or file extension is trustworthy.
+- Treat ZIP/CBZ/CBR/EPUB and image parsing as untrusted-input boundaries; enforce size, entry-count, path-traversal, decompression and image-dimension limits.
+- Verify archive extraction cannot write outside the target directory.
+- Keep provider and WebView content isolated from privileged app actions.
+
+The Flutter implementation must review Android and iOS permission/plugin behavior independently. Do not copy an Android permission list into a cross-platform application without mapping each capability to a platform-specific need.
+
+## 113. Build system, dependency and CI findings
+
+The Komikku snapshot identifies the following build stack in its version catalogs/wrapper:
+- Gradle wrapper: 9.8.2 distribution.
+- Android Gradle Plugin: 9.4.1.
+- Kotlin Gradle tooling: 2.4.20.
+- Coil: 3.5.0.
+- OkHttp: 5.3.2.
+- SQLDelight: 2.3.2.
+- Kotlin coroutines/serialization: 1.11.0.
+- Compose BOM: 2026.12.00.
+- Android min SDK 26, target SDK 36, compile SDK 37.2, NDK 29.
+- JDK 21 for the build and Java/Kotlin bytecode target 17.
+
+These values describe the uploaded archive, not an instruction to copy the same dependency versions into Flutter or assume these values remain current. Mihon uses a different set of build variants and includes baseline profiling; Komikku includes debug, release, release-test, FOSS, preview and benchmark-style configuration.
+
+Build configuration is split across root settings, module build files, Gradle convention plugins and version catalogs. Update dependencies centrally and inspect the convention plugin before changing a module's build file. The CI workflows include formatting, build/dependency checks and unit-test tasks; use them as the source of truth for repository checks.
+
+### Verification attempted for this audit
+
+The available environment has OpenJDK 21 but no configured Android SDK. Running the Komikku Gradle wrapper attempted to download the pinned Gradle 9.8.2 distribution and failed because services.gradle.org could not be resolved in this environment. Consequently:
+- No Gradle build completed.
+- No upstream unit tests were executed.
+- No Android APK was built or installed.
+- No device/emulator behavior was verified.
+
+Do not report these snapshots as build-verified. A developer workstation/CI run with the correct SDK, JDK and network access is still required.
+
+## 114. Test inventory and test gaps
+
+The archive inventory counted 10 Mihon unit-test source files and 39 Komikku unit-test source files. Neither archive contains an androidTest source file in the inspected tree.
+
+Komikku tests cover a wider set of areas including source extensions, global search/deep links, extension-store refresh, MangaDex authentication/follows, trackers, migrations, markdown rendering, screen serialization and sync merge logic. The sync merge tests do not amount to a WebDAV transport/conflict test suite.
+
+The most consequential gaps exposed by this review are:
+- No test for CustomMangaRepositoryImpl persistence when deleting the final override.
+- No feed cap boundary test for 19/20/21 entries.
+- No malformed saved-filter behavior test that proves filters are not silently dropped.
+- No HTTP/WebDAV tests for corrupt remote backup, missing ETag, 412 conflict, invalid config, folder-creation failure, oversized response or response closure.
+- No migration test for every historical schema path and realistic production data.
+- No dedicated reader lifecycle suite covering process recreation and source/page failures.
+- No comprehensive extension-security boundary test.
+- No device/UI automation suite in these snapshots.
+
+ComicShelf must not copy the apparent upstream test-to-feature ratio. Establish tests at the repository boundary while the app is still small.
+
+### Minimum ComicShelf test gates
+
+- Domain unit tests for issue identity, issue numbering, collection membership, reading state, progress and merge policy.
+- Repository tests against a real temporary SQLite database.
+- Migration tests from every released schema.
+- Provider contract tests for capability declarations, pagination, mapping, cancellation, HTTP failures and malformed responses.
+- Local source tests for archive traversal, corruption, metadata parsing and large files.
+- Reader tests for stale requests, session restoration, cache keys, page ordering and progress writes.
+- Download tests for retries, cancellation, partial files, duplicate jobs and storage exhaustion.
+- Feed/saved-search tests for boundaries and malformed saved filters.
+- Backup/sync tests for schema compatibility, atomic restore, conflict, corrupt remote, conditional write and partial failure.
+- Widget tests for empty/loading/error/loaded/selection states and accessibility.
+- Android integration/device tests for permissions, SAF, lifecycle, notifications, background work and deep links.
+
+## 115. Risk ledger: findings to avoid inheriting
+
+The findings below are based on the uploaded Komikku snapshot. “Confirmed static behavior” means the relevant branch/logic is visible in source; it does not mean a runtime incident was reproduced.
+
+| Severity | Finding | Evidence | Required ComicShelf safeguard |
+|---|---|---|---|
+| High | Corrupt/unreadable WebDAV backup can be treated as absent and overwritten | WebDavSyncService.kt, pullSyncData() decode catch around lines 144–148 and doSync() null-remote branch around 107–117 | Model corrupt vs missing distinctly; preserve remote; conditional writes |
+| High | HTTP 412 conflict is surfaced but sync method returns a backup-shaped result | WebDavSyncService.kt, pushSyncData() lines 180–185 and return from doSync() line 117 | Typed sync result; conflict is not success |
+| High | Custom metadata deletion can reappear after process restart | CustomMangaRepositoryImpl.kt, lines 48–60 | Delete/replace empty persistence; restart regression test |
+| Medium | Feed max 20 permits a 21st item | FeedScreenModel.kt line 189; SourceFeedScreenModel.kt line 166; constant line 413 | Boundary and atomic cap tests |
+| Medium | Malformed saved filter silently becomes empty filter list | FeedScreenModel.kt, lines 344–353 | Surface invalid saved query; do not silently broaden |
+| Medium | WebDAV folder creation is outside doSync() try/catch | WebDavSyncService.kt, lines 102–104 | Put whole operation under typed error boundary |
+| Medium | WebDAV response body is read without a maximum size | WebDavSyncService.kt, line 142 | Enforce size limits and streaming decode |
+| Medium | WebDAV 304/404 branches lack explicit response-use closure | WebDavSyncService.kt, lines 136–139 | Close response/body in all branches |
+| Medium | Global cleartext network policy is broader than backup/sync needs | network_security_config.xml, lines 3–5 | Require TLS for sync and minimize cleartext exceptions |
+| Medium | Manga URL/source uniqueness is not enforced at the Komikku DB level | mangas.sq, getMangaByUrlAndSource lines 77–82 and insert guard around 257; compare Mihon's unique constraint | Add database uniqueness over stable provider identity |
+| Medium | Library code contains documented N+1 merged-manga lookups | LibraryScreenModel.kt, lines 464–466 and 797–799 | Batch query/preaggregate read models |
+| Medium | SY favorites sync has an explicit partial-apply TODO | exh/favorites/FavoritesSyncHelper.kt TODO concerning applying database changes only after sync | Stage remote changes and commit transactionally |
+| Low/Medium | Invalid endpoint settings can follow a no-op return path | WebDavSyncService.kt, validation early returns in pull/push methods | Return typed configuration failure |
+| Medium | Remote endpoint without ETag can be overwritten without conditional protection | WebDavSyncService.kt, lines 167–172 | Require revision token for existing remote objects |
+
+Do not copy these behaviors into ComicShelf. When an upstream implementation is otherwise useful, port the intended feature while correcting the data-integrity and error-state model.
+
+## 116. Direct upstream-to-ComicShelf transfer map
+
+| Upstream concept | Keep the engineering idea | ComicShelf adaptation |
+|---|---|---|
+| Library tab/category/filter/sort model | Typed, persisted library state and separate rendering modes | Series/issue library with publisher, volume, arc and collection filters |
+| Manga/Chapter domain separation | Provider models separated from app-owned models | Series, issue, volume, arc, edition and file entities |
+| SQLDelight repositories/views | Explicit persistence, migrations and aggregate read models | SQLite/Drift or selected Flutter database with unique IDs and migration tests |
+| Source API + SourceManager | Capability-based adapters and centralized provider lifecycle | Versioned ComicShelf provider contract and provider registry |
+| Source-local + archive readers | Local files are a first-class provider | SAF-selected folders, CBZ/CBR/ZIP/EPUB parsing, ComicInfo support |
+| ReaderActivity + loaders + viewers | Reader session, page loader and renderer are separate | Dedicated reader route with paged/continuous modes and session-safe async work |
+| HTTP loader priority and bounded concurrency | Avoid duplicate requests and runaway prefetch | Prioritized page queue with bounded workers and cancellation |
+| DownloadManager/Worker/Provider | Durable downloads separate from viewing | Persisted download queue and atomic completed-file promotion |
+| Library update worker | Group, throttle and cancel provider updates | Per-provider concurrency/rate limits and item-level status |
+| BackupCreator/Restorer | Versioned backup contract and isolated restore pipeline | Staged, validated backup import/export |
+| Komikku sync + ETag | Optimistic concurrency for cloud sync | Revision-aware merge with explicit conflict UI |
+| Saved searches/feeds | Persist query definitions independently from feed presentation | Provider search subscriptions with validation and cap invariants |
+| Komikku fork markers | Preserve code provenance and separation | Keep ComicShelf implementation independent; record upstream attribution for copied snippets |
+
+## 117. Implementation order that reduces avoidable rework
+
+Implement in dependency order, not by copying whichever screen looks easiest:
+
+1. Define the Western-comic domain vocabulary and stable identity rules.
+2. Define the provider contract and optional capability model.
+3. Define the local database schema, unique constraints and migration/test policy.
+4. Implement local file access and metadata extraction first; it provides a reliable offline foundation.
+5. Implement repository/use-case boundaries and the library read model.
+6. Implement the reader session, page loader, cache, progress writer and one reliable viewer mode.
+7. Add provider discovery/search/details and then updates.
+8. Add downloads and background scheduling with bounded concurrency.
+9. Add saved searches/feeds only after provider pagination and filter serialization are stable.
+10. Add backup/restore before cloud sync; validate backup compatibility and atomic restore.
+11. Add cross-device sync only after merge semantics, conflict policy and recovery are tested.
+12. Add tracking integrations and optional external services behind independent adapters.
+13. Add visual polish, animation, tablet layouts and advanced reader modes without changing domain/persistence invariants.
+
+At each stage, add tests for the invariant before expanding the UI. The most expensive future bugs will come from identity, migrations, reader lifecycle, asynchronous cancellation and sync conflict semantics—not from missing decorative components.
+
+## 118. Final audit boundary and usage
+
+The generated companion audit index contains:
+- One row for each of the 3,806 files.
+- One row for each of the 1,462 non-root directories.
+- Same-path comparison results.
+- Textual diff statistics for changed source/config/resource text files.
+
+Use it as the path-level index when investigating a subsystem. This inventory is generated from the uploaded ZIP snapshots and is a research aid; it is not a replacement for upstream documentation, project history, current source review or runtime tests.
+
+The strongest transferable lessons are:
+- Mihon provides the clearest reference for mature reader, library, source, download and application lifecycle boundaries.
+- Komikku demonstrates how a fork can extend those foundations with saved-search feeds, richer source capabilities, metadata and cross-device synchronization.
+- The fork also illustrates why provenance, migrations, identity constraints, conflict semantics and negative-path tests matter.
+- ComicShelf must adapt the concepts to Western comic series/issues/editions and a Flutter runtime rather than reproduce Android activities, Compose, Kotlin APIs or manga-only assumptions.
+
+This audit should materially reduce foreseeable architectural and data-integrity mistakes, but it cannot guarantee that it solves any fixed percentage of future development problems. Keep the risk ledger and test gates as active engineering requirements, and re-check the exact upstream files whenever a feature is selected for implementation.
