@@ -606,3 +606,27 @@ Acceptance:
 - [ ] Run the complete automated workflow on the final head, including formatter, analyzer, full tests and Android debug APK build.
 - [ ] Perform physical-device backup/export/preview/restore validation before promoting the stacked backup PRs.
 - [ ] Verify that local comic bytes, page rows, SAF permissions/URIs, unmatched local state, sync transport tables and credentials remain untouched through both restore modes.
+
+## PR 25 — Persist reader sessions for history and statistics
+
+**Branch:** `feat/reader-session-history`  
+**Base:** `feat/comicvault-restore-apply` (PR #23)  
+**Milestone:** 8 — Advanced features and polish.
+
+**Implemented in this slice**
+- Start a local read-session record when an imported comic has exactly one unambiguous catalogue issue link.
+- Record the starting page, ending page, timestamps and active reading duration.
+- Close the active session when the app backgrounds or the reader route closes; start a new session when the app resumes.
+- Keep session-history failures isolated from page navigation and progress persistence.
+- Avoid attributing local files with no issue link or multiple issue links to an arbitrary catalogue issue.
+
+**Acceptance**
+- [ ] Unique issue links create and persist a complete session.
+- [ ] Missing or ambiguous issue links do not create a misleading session.
+- [ ] Background/resume and route disposal close sessions without counting background time.
+- [ ] Flutter format, analyze, full tests and Android debug APK build pass.
+- [ ] Physical Android testing confirms session lifecycle behavior across app switching and reader exit.
+
+**Next slice**
+- Add a History screen backed by persisted sessions, then build reading statistics from verified session data.
+

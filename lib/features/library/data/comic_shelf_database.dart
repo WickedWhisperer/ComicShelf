@@ -2539,6 +2539,62 @@ class ComicShelfDatabase extends GeneratedDatabase {
         .toList(growable: false);
   }
 
+  Future<String?> getUniqueIssueIdForLocalComic(String comicId) async {
+    final rows = await customSelect(
+      '''
+        SELECT target_id
+        FROM local_file_link
+        WHERE local_comic_id = ? AND target_type = 'issue'
+        ORDER BY linked_at DESC
+        LIMIT 2
+      ''',
+      variables: [Variable.withString(comicId)],
+    ).get();
+    if (rows.length != 1) return null;
+    return rows.single.data['target_id'] as String;
+  }
+
+  Future<void> startReadSession({
+    required String id,
+    required String issueId,
+    required DateTime startedAt,
+    required int startPage,
+  }) async {
+    await customInsert(
+      '''
+        INSERT INTO read_session (id, issue_id, started_at, start_page)
+        VALUES (?, ?, ?, ?)
+      ''',
+      variables: [
+        Variable.withString(id),
+        Variable.withString(issueId),
+        Variable.withInt(startedAt.millisecondsSinceEpoch),
+        Variable.withInt(startPage < 0 ? 0 : startPage),
+      ],
+    );
+  }
+
+  Future<void> finishReadSession({
+    required String id,
+    required DateTime endedAt,
+    required int endPage,
+    required int durationSeconds,
+  }) async {
+    await customUpdate(
+      '''
+        UPDATE read_session
+        SET ended_at = ?, end_page = ?, duration_seconds = ?
+        WHERE id = ? AND ended_at IS NULL
+      ''',
+      variables: [
+        Variable.withInt(endedAt.millisecondsSinceEpoch),
+        Variable.withInt(endPage < 0 ? 0 : endPage),
+        Variable.withInt(durationSeconds < 0 ? 0 : durationSeconds),
+        Variable.withString(id),
+      ],
+    );
+  }
+
   Future<ReaderProgress> getReaderProgress(String comicId) async {
     final rows = await customSelect(
       'SELECT current_page_index, updated_at FROM comic_reader_progress WHERE comic_id = ? LIMIT 1',

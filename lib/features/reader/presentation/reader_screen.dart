@@ -57,6 +57,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
   Future<ComicShelfDatabase>? _databaseFuture;
   Timer? _progressTimer;
+  String? _readSessionId;
+  DateTime? _readSessionStartedAt;
+  int? _readSessionStartPage;
+  bool _startingReadSession = false;
+  bool _isAppPaused = false;
   Object? _openError;
   bool _opening = true;
   bool _relinking = false;
@@ -156,6 +161,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         _opening = false;
       });
       unawaited(_saveReaderPreferences());
+      unawaited(_startReadSession(database, session.currentPageIndex));
       if (mode == ReaderPresentationMode.continuousVertical) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && _verticalController.hasClients) {
@@ -306,6 +312,71 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     }
   }
 
+  Future<void> _startReadSession(
+    ComicShelfDatabase database,
+    int startPage,
+  ) async {
+    if (_readSessionId != null ||
+        _startingReadSession ||
+        _isAppPaused ||
+        _session == null) {
+      return;
+    }
+    _startingReadSession = true;
+    try {
+      final issueId = await database.getUniqueIssueIdForLocalComic(
+        widget.comicId,
+      );
+      if (issueId == null || _isAppPaused) return;
+      final startedAt = DateTime.now();
+      final id = '${widget.comicId}-${startedAt.microsecondsSinceEpoch}';
+      await database.startReadSession(
+        id: id,
+        issueId: issueId,
+        startedAt: startedAt,
+        startPage: startPage,
+      );
+      if (!mounted || _isAppPaused) {
+        await database.finishReadSession(
+          id: id,
+          endedAt: DateTime.now(),
+          endPage: startPage,
+          durationSeconds: 0,
+        );
+        return;
+      }
+      _readSessionId = id;
+      _readSessionStartedAt = startedAt;
+      _readSessionStartPage = startPage;
+    } catch (_) {
+      // Session history is optional and must never interrupt reading.
+    } finally {
+      _startingReadSession = false;
+    }
+  }
+
+  Future<void> _finishReadSession() async {
+    final id = _readSessionId;
+    final startedAt = _readSessionStartedAt;
+    if (id == null || startedAt == null) return;
+    final endPage = _session?.currentPageIndex ?? _readSessionStartPage ?? 0;
+    _readSessionId = null;
+    _readSessionStartedAt = null;
+    _readSessionStartPage = null;
+    try {
+      final database = await _databaseFuture!;
+      final endedAt = DateTime.now();
+      await database.finishReadSession(
+        id: id,
+        endedAt: endedAt,
+        endPage: endPage,
+        durationSeconds: endedAt.difference(startedAt).inSeconds,
+      );
+    } catch (_) {
+      // A failed history write must not interrupt closing or backgrounding.
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive ||
@@ -313,6 +384,18 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         state == AppLifecycleState.detached) {
       _progressTimer?.cancel();
       unawaited(_saveProgress());
+    }
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _isAppPaused = true;
+      unawaited(_finishReadSession());
+    } else if (state == AppLifecycleState.resumed && _session != null) {
+      _isAppPaused = false;
+      unawaited(
+        _databaseFuture!.then(
+          (database) => _startReadSession(database, _session!.currentPageIndex),
+        ),
+      );
     }
   }
 
@@ -475,6 +558,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     WidgetsBinding.instance.removeObserver(this);
     _progressTimer?.cancel();
     unawaited(_saveProgress());
+    unawaited(_finishReadSession());
     unawaited(_document?.close() ?? Future<void>.value());
     _pageController?.dispose();
     _verticalController.removeListener(_onVerticalScroll);
