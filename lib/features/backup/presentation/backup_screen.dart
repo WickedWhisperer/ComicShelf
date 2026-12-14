@@ -1,8 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../library/data/android_saf_storage.dart';
 import '../../library/presentation/library_providers.dart';
 import '../data/comicvault_backup_exporter.dart';
+import '../data/comicvault_backup_validator.dart';
+import '../data/comicvault_restore_preview.dart';
 
 class BackupScreen extends ConsumerStatefulWidget {
   const BackupScreen({super.key});
@@ -13,11 +18,14 @@ class BackupScreen extends ConsumerStatefulWidget {
 
 class _BackupScreenState extends ConsumerState<BackupScreen> {
   bool _exporting = false;
+  bool _loadingPreview = false;
   String? _lastBackupAt;
   int? _lastBackupSizeBytes;
   String? _lastBackupScope;
   String? _lastBackupFileName;
   String? _statusError;
+  String? _restoreError;
+  ComicVaultRestorePreview? _preview;
 
   @override
   void initState() {
@@ -82,6 +90,59 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     }
   }
 
+  Future<void> _selectAndPreviewBackup() async {
+    setState(() {
+      _loadingPreview = true;
+      _restoreError = null;
+      _preview = null;
+    });
+    CachedSafDocument? cached;
+    final storage = AndroidSafStorage();
+    try {
+      final documents = await storage.pickComicFiles();
+      if (documents.isEmpty) return;
+      final candidates = documents
+          .where(
+            (document) => document.name.toLowerCase().endsWith('.comicvault'),
+          )
+          .toList(growable: false);
+      if (candidates.isEmpty) {
+        throw const FormatException(
+          'Select a .comicvault backup file to continue.',
+        );
+      }
+      if (candidates.length > 1) {
+        throw const FormatException('Select one .comicvault file at a time.');
+      }
+
+      cached = await storage.copyToCache(
+        candidates.single,
+        maximumBytes: ComicVaultBackupValidator.maximumArchiveBytes,
+      );
+      final bytes = await File(cached.path).readAsBytes();
+      final database = await ref.read(comicShelfDatabaseProvider.future);
+      final validation = ComicVaultBackupValidator(
+        supportedDatabaseSchemaVersion: database.schemaVersion,
+      ).validate(bytes);
+      final preview = await ComicVaultRestorePreviewBuilder(database: database)
+          .build(validation);
+      if (!mounted) return;
+      setState(() => _preview = preview);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _restoreError = 'Could not preview backup: $error');
+    } finally {
+      if (cached != null) {
+        try {
+          await storage.deleteCachedFile(cached.path);
+        } catch (_) {
+          // A failed cache cleanup must not change the validation result.
+        }
+      }
+      if (mounted) setState(() => _loadingPreview = false);
+    }
+  }
+
   String _formatDate(String value) {
     final date = DateTime.tryParse(value);
     if (date == null) return value;
@@ -96,8 +157,19 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
+  String _datasetLabel(String path) {
+    final name = path.split('#').last.split('/').last.replaceAll('.json', '');
+    return name
+        .replaceAllMapped(
+          RegExp(r'([a-z])([A-Z])'),
+          (match) => '${match[1]} ${match[2]}',
+        )
+        .replaceAll('_', ' ');
+  }
+
   @override
   Widget build(BuildContext context) {
+    final preview = _preview;
     return Scaffold(
       appBar: AppBar(title: const Text('Backup & restore')),
       body: ListView(
@@ -184,18 +256,122 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          const Card(
+          Card(
             child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'Restore is not available yet. The next backup slice will add '
-                'archive validation, a duplicate-aware preview and explicit '
-                'merge or replace with transactional rollback.',
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Restore preview',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Choose a .comicvault file to validate it and compare its '
+                    'records with this device. Previewing never changes your library.',
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: _loadingPreview ? null : _selectAndPreviewBackup,
+                    icon: _loadingPreview
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.file_open_outlined),
+                    label: Text(
+                      _loadingPreview ? 'Validating backup…' : 'Choose backup',
+                    ),
+                  ),
+                  if (_restoreError != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      _restoreError!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
+                  if (preview != null) ...[
+                    const Divider(height: 28),
+                    Text(
+                      'Backup created: ${_formatDate(preview.validation.createdAt.toIso8601String())}',
+                    ),
+                    Text(
+                      'Created with app version ${preview.validation.appVersion}',
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _PreviewTotal(
+                            label: 'Records',
+                            value: preview.backupRecords,
+                          ),
+                        ),
+                        Expanded(
+                          child: _PreviewTotal(
+                            label: 'Already here',
+                            value: preview.existingRecords,
+                          ),
+                        ),
+                        Expanded(
+                          child: _PreviewTotal(
+                            label: 'New',
+                            value: preview.newRecords,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Dataset comparison',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    for (final dataset in preview.datasets)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(_datasetLabel(dataset.path)),
+                        subtitle: Text(
+                          '${dataset.existingRecords} already present · '
+                          '${dataset.newRecords} new',
+                        ),
+                        trailing: Text('${dataset.backupRecords}'),
+                      ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'This is a read-only preview. No records have been '
+                      'imported, replaced or modified.',
+                    ),
+                  ],
+                ],
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _PreviewTotal extends StatelessWidget {
+  const _PreviewTotal({required this.label, required this.value});
+
+  final String label;
+  final int value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(value.toString(), style: Theme.of(context).textTheme.titleLarge),
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+      ],
     );
   }
 }

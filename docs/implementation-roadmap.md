@@ -544,7 +544,7 @@ Acceptance:
 - Add tests for valid archives, malformed ZIPs, missing manifests/datasets, unsupported format/schema versions, checksum mismatch, path traversal and row-limit violations.
 
 **Remaining acceptance**
-- [ ] Run formatter, analyzer, full tests and Android debug APK build on the PR head.
+- [x] Formatter, analyzer, full tests and Android debug APK build pass on the PR head.
 - [ ] Add database-aware duplicate detection and a user-visible restore preview.
 - [ ] Add the SAF file-selection/import flow.
 - [ ] Implement explicit merge/replace with staged transactional rollback in the follow-up restore-apply slice.
@@ -553,3 +553,25 @@ Acceptance:
 **Safety boundary**
 - No database writes or destructive restore actions are included in this validation-only slice.
 - Unknown ZIP entries, incomplete datasets, unsupported schema versions and checksum failures are rejected before any preview can be applied.
+
+
+## PR 22 — Database-aware ComicVault restore preview
+
+**Branch:** `feat/comicvault-restore-preview`  
+**Base:** `feat/comicvault-restore-validation` (PR #21)  
+**Milestone:** 7 — Sync, accounts and backup.
+
+**Implemented in this slice**
+- Add SAF selection of a single `.comicvault` file through the existing Android document picker.
+- Copy the selected file to a bounded temporary cache (64 MiB maximum), validate the archive with the PR #21 validator, and clean up the temporary file.
+- Compare validated dataset records with the local SQLite database using stable primary/composite identities; local comic records and their reading state are matched by content SHA-256 rather than file URI or path.
+- Show backup metadata, per-dataset counts, already-present records and new records in a read-only preview.
+- Keep the operation read-only: no database rows are inserted, updated or deleted.
+
+**Validation gates**
+- [ ] Dart format, Flutter analyze, full tests and Android debug APK build pass on the final PR head.
+- [ ] Verify selection and preview of a real exported `.comicvault` file on Android.
+
+**Next slice**
+- Implement explicit merge/replace using staged transactional restore with rollback.
+- Require a final user confirmation before any mutation; never silently replace a populated library.
