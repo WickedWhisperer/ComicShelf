@@ -607,7 +607,7 @@ Acceptance:
 - [ ] Perform physical-device backup/export/preview/restore validation before promoting the stacked backup PRs.
 - [ ] Verify that local comic bytes, page rows, SAF permissions/URIs, unmatched local state, sync transport tables and credentials remain untouched through both restore modes.
 
-## PR 24 — Persist reader sessions for history and statistics
+## PR 25 — Persist reader sessions for history and statistics
 
 **Branch:** `feat/reader-session-history`  
 **Base:** `feat/comicvault-restore-apply` (PR #23)  
