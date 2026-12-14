@@ -52,16 +52,20 @@ void main() {
       ],
     );
 
-    final first = await document.loadPageImage(
-      0,
-      targetWidth: 640,
-      targetHeight: 900,
-    );
-    final second = await document.loadPageImage(
-      0,
-      targetWidth: 640,
-      targetHeight: 900,
-    );
+    final results = await Future.wait([
+      document.loadPageImage(
+        0,
+        targetWidth: 640,
+        targetHeight: 900,
+      ),
+      document.loadPageImage(
+        0,
+        targetWidth: 640,
+        targetHeight: 900,
+      ),
+    ]);
+    final first = results[0];
+    final second = results[1];
     final decoded = image.decodeImage(first);
 
     expect(decoded, isNotNull);
