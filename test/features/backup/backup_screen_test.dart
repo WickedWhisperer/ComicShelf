@@ -35,9 +35,14 @@ Future<void> _pumpBackupScreen(
   required ComicShelfDatabase database,
   required Uint8List backupBytes,
 }) async {
-  final directory = await Directory.systemTemp.createTemp('comicvault-widget-');
+  final directory = await tester.runAsync(
+    () => Directory.systemTemp.createTemp('comicvault-widget-'),
+  );
+  if (directory == null) {
+    throw StateError('Could not create the ComicVault widget-test fixture.');
+  }
   final backupFile = File('${directory.path}/fixture.comicvault');
-  await backupFile.writeAsBytes(backupBytes);
+  await tester.runAsync(() => backupFile.writeAsBytes(backupBytes));
 
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(_storageChannel, (call) async {
@@ -68,7 +73,7 @@ Future<void> _pumpBackupScreen(
   addTearDown(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_storageChannel, null);
-    await directory.delete(recursive: true);
+    await tester.runAsync(() => directory.delete(recursive: true));
   });
 
   await tester.pumpWidget(
