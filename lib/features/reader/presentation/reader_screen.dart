@@ -393,10 +393,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       _isAppPaused = false;
       unawaited(
         _databaseFuture!.then(
-          (database) => _startReadSession(
-            database,
-            _session!.currentPageIndex,
-          ),
+          (database) => _startReadSession(database, _session!.currentPageIndex),
         ),
       );
     }
