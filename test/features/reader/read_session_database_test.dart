@@ -50,7 +50,9 @@ void main() {
     );
   });
 
-  test('does not attribute a session when issue links are ambiguous', () async {
+  test(
+    'does not attribute a session when issue links are ambiguous',
+    () async {
     await insertLinkedComic();
     await database.customStatement(
       "INSERT INTO issue "
@@ -63,8 +65,9 @@ void main() {
       "VALUES ('link-2', 'comic-1', 'issue', 'issue-2', 1.0, 'manual', 2)",
     );
 
-    expect(await database.getUniqueIssueIdForLocalComic('comic-1'), isNull);
-  });
+      expect(await database.getUniqueIssueIdForLocalComic('comic-1'), isNull);
+    },
+  );
 
   test(
     'persists and closes a reading session with its final page and duration',
