@@ -42,9 +42,7 @@ class CbzPageDecodeWorker {
   bool _closed = false;
   Completer<void>? _closeCompleter;
 
-  static Future<CbzPageDecodeWorker> open({
-    required String archivePath,
-  }) async {
+  static Future<CbzPageDecodeWorker> open({required String archivePath}) async {
     final readyPort = ReceivePort();
     final responsePort = ReceivePort();
     final errorPort = ReceivePort();
@@ -143,10 +141,7 @@ class CbzPageDecodeWorker {
     _closed = true;
     final completer = Completer<void>();
     _closeCompleter = completer;
-    _commandPort.send({
-      'close': true,
-      'replyTo': _responsePort.sendPort,
-    });
+    _commandPort.send({'close': true, 'replyTo': _responsePort.sendPort});
 
     try {
       await completer.future.timeout(const Duration(seconds: 2));
