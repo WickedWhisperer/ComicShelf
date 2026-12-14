@@ -20,6 +20,7 @@ class MainActivity : FlutterActivity() {
         const val PICK_FILES_REQUEST = 7410
         const val PICK_FOLDER_REQUEST = 7411
         const val PICK_EXTENSION_APK_REQUEST = 7412
+        const val SAVE_BACKUP_REQUEST = 7413
         const val MAX_FOLDER_RESULTS = 2000
         const val MAX_FOLDER_VISITED_DOCUMENTS = 10000
         const val MAX_FOLDER_DEPTH = 16
@@ -27,6 +28,7 @@ class MainActivity : FlutterActivity() {
 
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private var pendingPickerResult: MethodChannel.Result? = null
+    private var pendingBackupBytes: ByteArray? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -153,6 +155,27 @@ class MainActivity : FlutterActivity() {
                         result
                     )
                     "copyUriToCache" -> copyUriToCache(call.arguments, result)
+                    "saveBackup" -> {
+                        val values = call.arguments as? Map<*, *>
+                        val bytes = values?.get("bytes") as? ByteArray
+                        val fileName = values?.get("fileName") as? String
+                        if (bytes == null || bytes.isEmpty() || bytes.size > 64 * 1024 * 1024 ||
+                            fileName.isNullOrBlank() || !fileName.endsWith(".comicvault", true)) {
+                            result.error("invalid_backup", "A valid ComicShelf backup is required.", null)
+                        } else {
+                            pendingBackupBytes = bytes
+                            launchPicker(
+                                Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                                    addCategory(Intent.CATEGORY_OPENABLE)
+                                    type = "application/zip"
+                                    putExtra(Intent.EXTRA_TITLE, fileName)
+                                    addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                                },
+                                SAVE_BACKUP_REQUEST,
+                                result
+                            )
+                        }
+                    }
                     "deleteCachedFile" -> deleteCachedFile(call.arguments, result)
                     else -> result.notImplemented()
                 }
@@ -165,6 +188,7 @@ class MainActivity : FlutterActivity() {
         result: MethodChannel.Result
     ) {
         if (pendingPickerResult != null) {
+            if (requestCode == SAVE_BACKUP_REQUEST) pendingBackupBytes = null
             result.error("picker_busy", "A document picker is already open.", null)
             return
         }
@@ -173,6 +197,7 @@ class MainActivity : FlutterActivity() {
             startActivityForResult(intent, requestCode)
         } catch (error: Exception) {
             pendingPickerResult = null
+            if (requestCode == SAVE_BACKUP_REQUEST) pendingBackupBytes = null
             result.error("picker_unavailable", error.message, null)
         }
     }
@@ -181,7 +206,7 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != PICK_FILES_REQUEST && requestCode != PICK_FOLDER_REQUEST &&
-            requestCode != PICK_EXTENSION_APK_REQUEST) {
+            requestCode != PICK_EXTENSION_APK_REQUEST && requestCode != SAVE_BACKUP_REQUEST) {
             return
         }
 
@@ -190,7 +215,34 @@ class MainActivity : FlutterActivity() {
 
         if (resultCode != RESULT_OK || data == null) {
             if (requestCode == PICK_EXTENSION_APK_REQUEST) callback.success(null)
-            else callback.success(emptyList<Map<String, Any?>>())
+            else if (requestCode == SAVE_BACKUP_REQUEST) {
+                pendingBackupBytes = null
+                callback.success(false)
+            } else callback.success(emptyList<Map<String, Any?>>())
+            return
+        }
+
+        if (requestCode == SAVE_BACKUP_REQUEST) {
+            val target = data.data
+            val bytes = pendingBackupBytes
+            pendingBackupBytes = null
+            if (target == null || bytes == null) {
+                callback.error("backup_target_unavailable", "No backup destination was selected.", null)
+                return
+            }
+            ioExecutor.execute {
+                try {
+                    val output = contentResolver.openOutputStream(target, "w")
+                        ?: throw IOException("The selected backup destination cannot be written.")
+                    output.use { stream ->
+                        stream.write(bytes)
+                        stream.flush()
+                    }
+                    runOnUiThread { callback.success(true) }
+                } catch (error: Exception) {
+                    runOnUiThread { callback.error("backup_export_failed", error.message, null) }
+                }
+            }
             return
         }
 
