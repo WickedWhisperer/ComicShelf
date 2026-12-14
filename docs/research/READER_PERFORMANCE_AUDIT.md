@@ -82,3 +82,10 @@ The follow-up implementation on `fix/reader-progress-write-order` addresses two 
 - `ReaderScreen._openDocument` now treats a newly opened document as provisional until all persisted reader state has loaded and the screen adopts it. Any unsuccessful path closes that document. When replacing an active document, the previous one is closed only after the replacement state is ready.
 
 Regression tests cover FIFO execution and continued queue operation after an individual write fails. These tests do not replace Android verification of backgrounding, route disposal, process recreation or database failure during open.
+
+
+## Grouped reader settings follow-up
+
+The settings entry point is now a single compact toolbar action that opens a scrollable bottom sheet. Controls are grouped into reading mode, direction, spread layout, page appearance, background and image fit. The sheet returns a typed action to the existing reader state handler; preference persistence remains in the reader's existing action paths. This is a UI organization change, not a claim of measured rendering-performance improvement.
+
+Physical Android verification remains required for compact-height layouts, gesture navigation, landscape, display cutouts and settings selection while reading.

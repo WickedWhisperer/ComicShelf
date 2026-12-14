@@ -13,28 +13,8 @@ import '../domain/reader_session_controller.dart';
 import '../domain/reader_layout.dart';
 import '../domain/reader_bookmark.dart';
 import 'reader_providers.dart';
+import 'reader_settings_sheet.dart';
 
-enum _ReaderBackground { black, darkGrey, white }
-
-enum _ReaderMenuAction {
-  singlePage,
-  continuousVertical,
-  doublePage,
-  toggleDirection,
-  toggleCoverFirst,
-  rotate0,
-  rotate90,
-  rotate180,
-  rotate270,
-  toggleCrop,
-  blackBackground,
-  darkGreyBackground,
-  whiteBackground,
-  fitScreen,
-  fitWidth,
-  fitHeight,
-  originalSize,
-}
 
 class ReaderScreen extends ConsumerStatefulWidget {
   const ReaderScreen({super.key, required this.comicId});
@@ -54,12 +34,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   List<ReaderBookmark> _bookmarks = const [];
   int _rotationQuarterTurns = 0;
   bool _cropMargins = false;
-  _ReaderBackground _readerBackground = _ReaderBackground.black;
+  ReaderBackground _readerBackground = ReaderBackground.black;
 
   Color get _backgroundColor => switch (_readerBackground) {
-    _ReaderBackground.black => Colors.black,
-    _ReaderBackground.darkGrey => const Color(0xFF242424),
-    _ReaderBackground.white => Colors.white,
+    ReaderBackground.black => Colors.black,
+    ReaderBackground.darkGrey => const Color(0xFF242424),
+    ReaderBackground.white => Colors.white,
   };
 
   List<ReaderPageGroup> get _pageGroups {
@@ -179,9 +159,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       _cropMargins = cropValue == 'true';
       _rotationQuarterTurns =
           int.tryParse(rotationValue ?? '')?.clamp(0, 3) ?? 0;
-      _readerBackground = _ReaderBackground.values.firstWhere(
+      _readerBackground = ReaderBackground.values.firstWhere(
         (value) => value.name == backgroundValue,
-        orElse: () => _ReaderBackground.black,
+        orElse: () => ReaderBackground.black,
       );
       _pageController?.dispose();
       setState(() {
@@ -498,22 +478,39 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     setState(() {});
   }
 
-  void _handleReaderMenuAction(_ReaderMenuAction action) {
+  Future<void> _showReaderSettings() async {
+    final session = _session;
+    if (session == null) return;
+    final action = await ReaderSettingsSheet.show(
+      context,
+      presentationMode: _presentationMode,
+      direction: session.direction,
+      coverFirst: _coverFirst,
+      rotationQuarterTurns: _rotationQuarterTurns,
+      cropMargins: _cropMargins,
+      background: _readerBackground,
+      fitMode: session.fitMode,
+    );
+    if (!mounted || action == null) return;
+    _handleReaderMenuAction(action);
+  }
+
+  void _handleReaderMenuAction(ReaderSettingsAction action) {
     final session = _session;
     switch (action) {
-      case _ReaderMenuAction.singlePage:
+      case ReaderSettingsAction.singlePage:
         _setPresentationMode(ReaderPresentationMode.singlePage);
         return;
-      case _ReaderMenuAction.continuousVertical:
+      case ReaderSettingsAction.continuousVertical:
         _setPresentationMode(ReaderPresentationMode.continuousVertical);
         return;
-      case _ReaderMenuAction.doublePage:
+      case ReaderSettingsAction.doublePage:
         _setPresentationMode(ReaderPresentationMode.doublePage);
         return;
-      case _ReaderMenuAction.toggleDirection:
+      case ReaderSettingsAction.toggleDirection:
         _toggleDirection();
         return;
-      case _ReaderMenuAction.toggleCoverFirst:
+      case ReaderSettingsAction.toggleCoverFirst:
         if (session == null ||
             _presentationMode != ReaderPresentationMode.doublePage) {
           return;
@@ -528,46 +525,46 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         );
         unawaited(_saveReaderPreferences());
         return;
-      case _ReaderMenuAction.rotate0:
-      case _ReaderMenuAction.rotate90:
-      case _ReaderMenuAction.rotate180:
-      case _ReaderMenuAction.rotate270:
+      case ReaderSettingsAction.rotate0:
+      case ReaderSettingsAction.rotate90:
+      case ReaderSettingsAction.rotate180:
+      case ReaderSettingsAction.rotate270:
         final turns = switch (action) {
-          _ReaderMenuAction.rotate0 => 0,
-          _ReaderMenuAction.rotate90 => 1,
-          _ReaderMenuAction.rotate180 => 2,
-          _ReaderMenuAction.rotate270 => 3,
+          ReaderSettingsAction.rotate0 => 0,
+          ReaderSettingsAction.rotate90 => 1,
+          ReaderSettingsAction.rotate180 => 2,
+          ReaderSettingsAction.rotate270 => 3,
           _ => _rotationQuarterTurns,
         };
         setState(() => _rotationQuarterTurns = turns);
         unawaited(_saveReaderPreferences());
         return;
-      case _ReaderMenuAction.toggleCrop:
+      case ReaderSettingsAction.toggleCrop:
         setState(() => _cropMargins = !_cropMargins);
         unawaited(_saveReaderPreferences());
         return;
-      case _ReaderMenuAction.blackBackground:
-      case _ReaderMenuAction.darkGreyBackground:
-      case _ReaderMenuAction.whiteBackground:
+      case ReaderSettingsAction.blackBackground:
+      case ReaderSettingsAction.darkGreyBackground:
+      case ReaderSettingsAction.whiteBackground:
         final background = switch (action) {
-          _ReaderMenuAction.blackBackground => _ReaderBackground.black,
-          _ReaderMenuAction.darkGreyBackground => _ReaderBackground.darkGrey,
-          _ReaderMenuAction.whiteBackground => _ReaderBackground.white,
+          ReaderSettingsAction.blackBackground => ReaderBackground.black,
+          ReaderSettingsAction.darkGreyBackground => ReaderBackground.darkGrey,
+          ReaderSettingsAction.whiteBackground => ReaderBackground.white,
           _ => _readerBackground,
         };
         setState(() => _readerBackground = background);
         unawaited(_saveReaderPreferences());
         return;
-      case _ReaderMenuAction.fitScreen:
+      case ReaderSettingsAction.fitScreen:
         _setFitMode(PageFitMode.fitScreen);
         return;
-      case _ReaderMenuAction.fitWidth:
+      case ReaderSettingsAction.fitWidth:
         _setFitMode(PageFitMode.fitWidth);
         return;
-      case _ReaderMenuAction.fitHeight:
+      case ReaderSettingsAction.fitHeight:
         _setFitMode(PageFitMode.fitHeight);
         return;
-      case _ReaderMenuAction.originalSize:
+      case ReaderSettingsAction.originalSize:
         _setFitMode(PageFitMode.originalSize);
         return;
     }
@@ -815,94 +812,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                             color: Colors.white,
                             icon: const Icon(Icons.bookmarks_outlined),
                           ),
-                          PopupMenuButton<_ReaderMenuAction>(
+                          IconButton(
                             tooltip: 'Reader settings',
-                            iconColor: Colors.white,
-                            onSelected: _handleReaderMenuAction,
-                            itemBuilder: (context) => [
-                              const PopupMenuItem(
-                                value: _ReaderMenuAction.singlePage,
-                                child: Text('Single page'),
-                              ),
-                              const PopupMenuItem(
-                                value: _ReaderMenuAction.continuousVertical,
-                                child: Text('Continuous vertical'),
-                              ),
-                              const PopupMenuItem(
-                                value: _ReaderMenuAction.doublePage,
-                                child: Text('Double-page spread'),
-                              ),
-                              PopupMenuItem(
-                                value: _ReaderMenuAction.toggleDirection,
-                                child: Text(
-                                  session.direction == PageDirection.leftToRight
-                                      ? 'Switch to right-to-left'
-                                      : 'Switch to left-to-right',
-                                ),
-                              ),
-                              if (_presentationMode ==
-                                  ReaderPresentationMode.doublePage)
-                                PopupMenuItem(
-                                  value: _ReaderMenuAction.toggleCoverFirst,
-                                  child: Text(
-                                    _coverFirst
-                                        ? 'Disable cover-first'
-                                        : 'Enable cover-first',
-                                  ),
-                                ),
-                              const PopupMenuItem(
-                                value: _ReaderMenuAction.rotate0,
-                                child: Text('Rotation: 0°'),
-                              ),
-                              const PopupMenuItem(
-                                value: _ReaderMenuAction.rotate90,
-                                child: Text('Rotation: 90°'),
-                              ),
-                              const PopupMenuItem(
-                                value: _ReaderMenuAction.rotate180,
-                                child: Text('Rotation: 180°'),
-                              ),
-                              const PopupMenuItem(
-                                value: _ReaderMenuAction.rotate270,
-                                child: Text('Rotation: 270°'),
-                              ),
-                              PopupMenuItem(
-                                value: _ReaderMenuAction.toggleCrop,
-                                child: Text(
-                                  _cropMargins
-                                      ? 'Disable crop'
-                                      : 'Crop to fill',
-                                ),
-                              ),
-                              const PopupMenuItem(
-                                value: _ReaderMenuAction.blackBackground,
-                                child: Text('Black background'),
-                              ),
-                              const PopupMenuItem(
-                                value: _ReaderMenuAction.darkGreyBackground,
-                                child: Text('Dark grey background'),
-                              ),
-                              const PopupMenuItem(
-                                value: _ReaderMenuAction.whiteBackground,
-                                child: Text('White background'),
-                              ),
-                              const PopupMenuItem(
-                                value: _ReaderMenuAction.fitScreen,
-                                child: Text('Fit screen'),
-                              ),
-                              const PopupMenuItem(
-                                value: _ReaderMenuAction.fitWidth,
-                                child: Text('Fit width'),
-                              ),
-                              const PopupMenuItem(
-                                value: _ReaderMenuAction.fitHeight,
-                                child: Text('Fit height'),
-                              ),
-                              const PopupMenuItem(
-                                value: _ReaderMenuAction.originalSize,
-                                child: Text('Original size'),
-                              ),
-                            ],
+                            onPressed: _showReaderSettings,
+                            color: Colors.white,
+                            icon: const Icon(Icons.tune),
                           ),
                         ],
                       ),
