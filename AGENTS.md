@@ -5560,3 +5560,57 @@ The strongest transferable lessons are:
 - ComicShelf must adapt the concepts to Western comic series/issues/editions and a Flutter runtime rather than reproduce Android activities, Compose, Kotlin APIs or manga-only assumptions.
 
 This audit should materially reduce foreseeable architectural and data-integrity mistakes, but it cannot guarantee that it solves any fixed percentage of future development problems. Keep the risk ledger and test gates as active engineering requirements, and re-check the exact upstream files whenever a feature is selected for implementation.
+
+## 119. GitHub contribution and pull-request conventions (Mihon/Komikku audit)
+
+### 119.1 Evidence and scope
+
+The contribution workflow was sampled from public Mihon (mihonapp/mihon) and Komikku (komikku-app/komikku) pull requests, branch refs, descriptions, review submissions and inline review threads available on 14 December 2026. This is an observed convention sample, not a claim that every upstream PR follows one mandatory template. Examples included Mihon #4292, #4425 and #4426, and Komikku #2079, #2080 and #2081.
+
+Detailed examples and links are recorded in [GitHub contribution workflow audit](docs/research/GITHUB_CONTRIBUTION_WORKFLOW_AUDIT.md).
+
+### 119.2 ComicShelf branch and PR title convention
+
+Use one branch and one pull request for one reviewable, coherent change. Prefer these branch prefixes:
+
+- `feat/<scope>-<short-slug>` — user-visible capability.
+- `fix/<scope>-<short-slug>` — correctness/regression fix.
+- `perf/<scope>-<short-slug>` — measured performance work.
+- `refactor/<scope>-<short-slug>` — behavior-preserving structural work.
+- `test/<scope>-<short-slug>` — test-only change.
+- `docs/<short-slug>` — documentation/research/agent guidance.
+- `chore/<short-slug>` — tooling or maintenance.
+
+Use conventional PR titles: `<type>(<scope>): <imperative, specific outcome>`. Keep the title short enough to scan and describe the user/technical outcome, not an implementation diary. Do not copy upstream's occasional inconsistent branch casing or unprefixed branch names; those are observed variations, not our target convention.
+
+### 119.3 Required PR description structure
+
+Every non-trivial ComicShelf PR must use these headings, in this order, and fill them with concrete information:
+
+1. `## Summary` — what changes and why; link the issue with `Fixes #N` or `Relates to #N` when applicable.
+2. `## Problem` — current behavior, reproducible symptom and root cause when established. Do not state a suspected cause as fact.
+3. `## Changes` — concise file/component-level bullets describing the actual implementation and important design decisions.
+4. `## Testing` — exact commands and outcomes (format, analyze, focused tests, full tests, Android build); include added regression coverage.
+5. `## Manual verification` — device/model/Android version and actual scenarios checked. If not performed, say `Not yet verified on a physical device` and list the precise checks still needed.
+6. `## Limitations and follow-ups` — unsupported paths, trade-offs, deferred work and known edge cases. Say `None known` only after review.
+7. `## Review notes` — scope boundaries, migration/compatibility implications, risky code paths and anything reviewers should specifically inspect.
+
+For UI changes, include before/after screenshots or a short recording with meaningful captions. For reader/performance changes, report measured device, archive/page characteristics, cold/warm timings and frame/memory observations when available; never label an unmeasured change as smooth or faster. For substantial multi-step agent work, an optional collapsible `<details><summary>Implementation/decision history</summary>` section may preserve decisions, but it must not replace the concise summary, testing or limitations.
+
+### 119.4 Review and readiness workflow
+
+- Open work as a draft while implementation, CI or required device verification is incomplete. Mark ready only when the description is accurate, the diff is self-reviewed, required CI is green and all required manual checks are complete or explicitly accepted as a documented residual gate.
+- Treat CI and device verification as separate evidence. A successful build/test run does not prove Android SAF, process-death, gesture, visual or low-memory behavior.
+- Review every inline thread and submitted review. For each actionable finding, either fix it in a follow-up commit and verify the new head, or reply with a concise technical reason for not changing it. Do not silently ignore review feedback.
+- Resolve threads only after the issue is actually addressed or the reviewer accepts the explanation. Re-check that the thread is resolved/outdated and that the final PR head contains the fix.
+- After each review-driven push, rerun the relevant tests and wait for the new CI/review checks before claiming the PR is ready. Automated review bots are supplemental reviewers, not substitutes for human review or project tests.
+- Keep PR scope narrow. Split unrelated fixes. If work genuinely depends on another unmerged PR, document the dependency and target the correct feature branch; do not retarget a stacked PR to `main` merely to make it appear independently mergeable.
+- Before merge, verify the base branch, head branch, dependency order, current head SHA, mergeability, CI on that exact head and outstanding review threads. Never infer merge readiness from an earlier commit's green checks.
+
+### 119.5 Upstream-specific conventions are not copied blindly
+
+Komikku's `// KMK -->` / `// KMK <--` ownership markers protect its fork-specific Kotlin changes from upstream syncs. They are specific to Komikku's upstream/fork maintenance model. ComicShelf must not add these markers to Dart/Kotlin code unless ComicShelf itself adopts and documents an equivalent ownership policy. Adopt the underlying principle instead: make ownership and intentional local divergence explicit in comments/docs where an upstream sync could overwrite code.
+
+### 119.6 Review quality standard
+
+A good review comment identifies the affected behavior/path, explains a concrete failure mode and gives an actionable correction or test. Prioritize correctness, data loss, lifecycle/concurrency, security, performance regressions and platform compatibility. Avoid style-only blocking comments when formatter/linter rules already decide the matter. The author must verify the fix rather than treating an automated bot's acknowledgement as proof.
