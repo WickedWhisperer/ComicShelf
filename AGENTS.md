@@ -5614,3 +5614,28 @@ Komikku's `// KMK -->` / `// KMK <--` ownership markers protect its fork-specifi
 ### 119.6 Review quality standard
 
 A good review comment identifies the affected behavior/path, explains a concrete failure mode and gives an actionable correction or test. Prioritize correctness, data loss, lifecycle/concurrency, security, performance regressions and platform compatibility. Avoid style-only blocking comments when formatter/linter rules already decide the matter. The author must verify the fix rather than treating an automated bot's acknowledgement as proof.
+
+
+---
+
+## 120. Reader progress ordering and failed-open cleanup (14 December 2026)
+
+The reader reliability roadmap identified two remaining lifecycle risks after the reader performance work:
+
+- Progress persistence was invoked independently from the debounce timer, app lifecycle callbacks and route disposal. Each call read the session state after awaiting the database provider, so multiple asynchronous writes had no explicit ordering guarantee.
+- `ReaderScreen._openDocument` opened the archive before loading progress, bookmarks and reader preferences. If a later database read failed, the catch path displayed an error but did not close the newly opened document and its archive worker.
+
+The corrective implementation on branch `fix/reader-progress-write-order`:
+
+1. Captures comic ID, zero-based page index and page count at the moment each save is requested.
+2. Sends captured snapshots through a FIFO `ReaderProgressWriteQueue`. A failed write does not poison the queue or prevent later progress writes.
+3. Closes a newly opened document on every path where the screen does not adopt it.
+4. Closes the previously active document only after the replacement document and its saved state have loaded successfully.
+5. Adds unit tests for write ordering and queue recovery after a failed write.
+
+The queue tests are automated coverage of the ordering primitive. The full Flutter CI and physical Android lifecycle checks remain separate validation gates. In particular, background/route-exit durability and opening a comic while the database becomes unavailable must still be checked on a device before release.
+
+## 121. Detailed delivery roadmap
+
+The implementation-ready milestone plan, work packages, acceptance criteria, cross-cutting definition of done and release gates are maintained in [docs/ROADMAP.md](docs/ROADMAP.md). Treat it as the execution companion to Part IX. The roadmap is planned scope, not a claim that listed features are implemented; re-audit the active branch before starting each milestone.
+

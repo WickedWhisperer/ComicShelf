@@ -72,3 +72,13 @@ Its temporary extraction is removed when the loader is recycled. This demonstrat
 ## Validation boundary
 
 Automated tests can verify page ordering, archive worker reuse, request deduplication, bounded concurrency and cleanup. They cannot prove smooth page turns on the user's phone. Physical Android profiling remains a release gate; do not report the reader as smooth until that test is performed.
+
+
+## Progress persistence and document-open lifecycle follow-up
+
+The follow-up implementation on `fix/reader-progress-write-order` addresses two P0 items from the ComicShelf implementation audit:
+
+- A new `ReaderProgressWriteQueue` serializes progress writes. The screen captures the comic ID, page index and page count before enqueueing, so an older asynchronous write cannot observe or overwrite a newer session snapshot.
+- `ReaderScreen._openDocument` now treats a newly opened document as provisional until all persisted reader state has loaded and the screen adopts it. Any unsuccessful path closes that document. When replacing an active document, the previous one is closed only after the replacement state is ready.
+
+Regression tests cover FIFO execution and continued queue operation after an individual write fails. These tests do not replace Android verification of backgrounding, route disposal, process recreation or database failure during open.
