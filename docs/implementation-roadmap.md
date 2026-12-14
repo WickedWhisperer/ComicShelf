@@ -25,7 +25,7 @@ This status block supersedes older planning labels below where implementation st
 - **PR #22 — ComicVault preview:** depends on PR #21; CI green. Do not merge ahead of #21.
 - **PR #23 — ComicVault transactional restore:** depends on PR #22; CI green. Do not merge ahead of #22.
 - **PR #25 — Reader-session history:** depends on PR #23; CI green. Physical Android lifecycle verification is still required.
-- **Reader performance/UI follow-up:** separate Milestone 2 work; do not mix it into PR #26 or the backup/restore stack.
+- **PR #27 — Reader performance/UI:** separate Milestone 2 work; do not mix it into PR #26 or the backup/restore stack.
 
 PRs #21, #22, #23 and #25 remain drafts in the GitHub snapshot. Their green automation is not a substitute for physical Android validation. PR #20 is merged only within the feature-branch stack and is not part of main yet. Keep the dependency order intact and avoid merging a child branch before its parent.
 
