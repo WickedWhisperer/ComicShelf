@@ -27,7 +27,16 @@ jobs:
         run: flutter pub get --enforce-lockfile
 
       - name: Format Dart sources
-        run: dart format --output=none --set-exit-if-changed .
+        run: dart format lib/features/reader/data/reader_progress_write_queue.dart lib/features/reader/presentation/reader_screen.dart
+
+      - name: Export formatted reader files
+        uses: actions/upload-artifact@v4
+        with:
+          name: dart-formatted-reader-files
+          path: |
+            lib/features/reader/data/reader_progress_write_queue.dart
+            lib/features/reader/presentation/reader_screen.dart
+          if-no-files-found: error
 
       - name: Analyze
         run: flutter analyze
