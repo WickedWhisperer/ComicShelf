@@ -29,6 +29,10 @@ jobs:
       - name: Format Dart sources
         run: dart format --output=none --set-exit-if-changed .
 
+      - name: Show expected Dart formatting
+        if: always()
+        run: dart format --output=show lib/features/reader/presentation/reader_screen.dart test/features/reader/read_session_database_test.dart
+
       - name: Analyze
         run: flutter analyze
 
