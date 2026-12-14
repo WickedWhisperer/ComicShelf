@@ -69,35 +69,35 @@ void main() {
   test(
     'persists and closes a reading session with its final page and duration',
     () async {
-    await insertLinkedComic();
-    final startedAt = DateTime.utc(2026, 12, 14, 10);
-    final endedAt = startedAt.add(const Duration(seconds: 95));
+      await insertLinkedComic();
+      final startedAt = DateTime.utc(2026, 12, 14, 10);
+      final endedAt = startedAt.add(const Duration(seconds: 95));
 
-    await database.startReadSession(
-      id: 'session-1',
-      issueId: 'issue-1',
-      startedAt: startedAt,
-      startPage: 2,
-    );
-    await database.finishReadSession(
-      id: 'session-1',
-      endedAt: endedAt,
-      endPage: 5,
-      durationSeconds: endedAt.difference(startedAt).inSeconds,
-    );
+      await database.startReadSession(
+        id: 'session-1',
+        issueId: 'issue-1',
+        startedAt: startedAt,
+        startPage: 2,
+      );
+      await database.finishReadSession(
+        id: 'session-1',
+        endedAt: endedAt,
+        endPage: 5,
+        durationSeconds: endedAt.difference(startedAt).inSeconds,
+      );
 
-    final row = await database
-        .customSelect(
-          'SELECT started_at, ended_at, start_page, end_page, duration_seconds '
-          'FROM read_session WHERE id = ?',
-          variables: [Variable.withString('session-1')],
-        )
-        .getSingle();
+      final row = await database
+          .customSelect(
+            'SELECT started_at, ended_at, start_page, end_page, duration_seconds '
+            'FROM read_session WHERE id = ?',
+            variables: [Variable.withString('session-1')],
+          )
+          .getSingle();
 
-    expect(row.data['started_at'], startedAt.millisecondsSinceEpoch);
-    expect(row.data['ended_at'], endedAt.millisecondsSinceEpoch);
-    expect(row.data['start_page'], 2);
-    expect(row.data['end_page'], 5);
+      expect(row.data['started_at'], startedAt.millisecondsSinceEpoch);
+      expect(row.data['ended_at'], endedAt.millisecondsSinceEpoch);
+      expect(row.data['start_page'], 2);
+      expect(row.data['end_page'], 5);
       expect(row.data['duration_seconds'], 95);
     },
   );
