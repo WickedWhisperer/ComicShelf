@@ -4605,8 +4605,10 @@ A concrete defect was found in the current source:
 
 The broad catch in `LibraryScreen._createCategory` was also removed. It previously labelled every exception as a duplicate-name error, including unrelated database/provider failures. Category errors should remain diagnosable until a precise duplicate constraint mapping is implemented.
 
-Important qualification:
-- The query-key defect is a confirmed bug and is a strong explanation for the endless Library loading/provider churn.
-- It is **not yet proven** to be the root cause of the `dependents.isEmpty` assertion. The Add series dialog runs on Browse, and no full runtime stack trace has yet been supplied.
-- Do not claim the assertion is fixed solely because the query key is corrected. Run the widget regression tests and CI, then obtain the complete Flutter exception and stack plus Android logcat if the assertion still occurs on the device.
-- Keep the imported CBZ and database intact while diagnosing. Verify the persisted comic is returned by the same `libraryQueryProvider` query and rendered by Library; do not re-import or delete user data to mask a query/display failure.
+Dialog assertion diagnosis from the widget regression test:
+- The test reproduced the exact Flutter framework assertion at `framework.dart:6286`, in `InheritedElement.debugDeactivated`, while closing a dialog.
+- The preceding exception was `A TextEditingController was used after being disposed`, originating in `material_ui`'s TextField. The dialog's `showDialog` future had returned when the route was popped, but its reverse transition and overlay removal had not finished. The caller disposed the controller while the TextField was still mounted; Flutter then failed while deactivating the Navigator overlay.
+- This shared lifecycle defect explains the category and Add series dialog reports. The same pattern existed in other controller-backed dialogs, so the fix introduces `showManagedDialog`, which awaits the dialog route's `completed` future before returning and allowing caller-owned controllers to be disposed.
+- The Manage categories -> Add category action also previously opened a second dialog immediately after popping the first. It now waits for the manager dialog to finish before opening the category form.
+- The query-key equality defect is a separate confirmed bug and explains the endless Library loading/provider churn.
+- Keep the imported CBZ and database intact. The widget test seeds a persisted comic and verifies that it is rendered, then exercises category creation and cancelling Add series. CI and physical-device verification are still required before declaring the fix complete.
