@@ -161,8 +161,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         session.currentPageIndex,
       );
       final previousDocument = _document;
-      if (previousDocument != null &&
-          !identical(previousDocument, document)) {
+      if (previousDocument != null && !identical(previousDocument, document)) {
         await previousDocument.close();
       }
       if (!mounted) return;
