@@ -54,16 +54,8 @@ void main() {
     );
 
     final results = await Future.wait([
-      document.loadPageImage(
-        0,
-        targetWidth: 640,
-        targetHeight: 900,
-      ),
-      document.loadPageImage(
-        0,
-        targetWidth: 640,
-        targetHeight: 900,
-      ),
+      document.loadPageImage(0, targetWidth: 640, targetHeight: 900),
+      document.loadPageImage(0, targetWidth: 640, targetHeight: 900),
     ]);
     final first = results[0];
     final second = results[1];
