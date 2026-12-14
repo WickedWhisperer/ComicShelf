@@ -63,8 +63,9 @@ class CbzComicDocument implements ComicDocument {
 
     final request = _requestLimiter.run(() async {
       if (_closed) throw StateError('This comic document is closed.');
-      final worker = await (_workerFuture ??=
-          CbzPageDecodeWorker.open(archivePath: archivePath));
+      final worker = await (_workerFuture ??= CbzPageDecodeWorker.open(
+        archivePath: archivePath,
+      ));
       final decoded = await worker.loadPage(
         entryName: page.archivePath,
         targetWidth: width,
@@ -117,4 +118,3 @@ class CbzComicDocument implements ComicDocument {
     }
   }
 }
-
