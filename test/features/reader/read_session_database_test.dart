@@ -44,15 +44,10 @@ void main() {
   test('resolves the issue for one uniquely linked local comic', () async {
     await insertLinkedComic();
 
-    expect(
-      await database.getUniqueIssueIdForLocalComic('comic-1'),
-      'issue-1',
-    );
+    expect(await database.getUniqueIssueIdForLocalComic('comic-1'), 'issue-1');
   });
 
-  test(
-    'does not attribute a session when issue links are ambiguous',
-    () async {
+  test('does not attribute a session when issue links are ambiguous', () async {
     await insertLinkedComic();
     await database.customStatement(
       "INSERT INTO issue "
@@ -65,43 +60,39 @@ void main() {
       "VALUES ('link-2', 'comic-1', 'issue', 'issue-2', 1.0, 'manual', 2)",
     );
 
-      expect(await database.getUniqueIssueIdForLocalComic('comic-1'), isNull);
-    },
-  );
+    expect(await database.getUniqueIssueIdForLocalComic('comic-1'), isNull);
+  });
 
-  test(
-    'persists and closes a reading session with its final page and duration',
-    () async {
-      await insertLinkedComic();
-      final startedAt = DateTime.utc(2026, 12, 14, 10);
-      final endedAt = startedAt.add(const Duration(seconds: 95));
+  test('persists and closes a reading session with its final page and duration', () async {
+    await insertLinkedComic();
+    final startedAt = DateTime.utc(2026, 12, 14, 10);
+    final endedAt = startedAt.add(const Duration(seconds: 95));
 
-      await database.startReadSession(
-        id: 'session-1',
-        issueId: 'issue-1',
-        startedAt: startedAt,
-        startPage: 2,
-      );
-      await database.finishReadSession(
-        id: 'session-1',
-        endedAt: endedAt,
-        endPage: 5,
-        durationSeconds: endedAt.difference(startedAt).inSeconds,
-      );
+    await database.startReadSession(
+      id: 'session-1',
+      issueId: 'issue-1',
+      startedAt: startedAt,
+      startPage: 2,
+    );
+    await database.finishReadSession(
+      id: 'session-1',
+      endedAt: endedAt,
+      endPage: 5,
+      durationSeconds: endedAt.difference(startedAt).inSeconds,
+    );
 
-      final row = await database
-          .customSelect(
-            'SELECT started_at, ended_at, start_page, end_page, duration_seconds '
-            'FROM read_session WHERE id = ?',
-            variables: [Variable.withString('session-1')],
-          )
-          .getSingle();
+    final row = await database
+        .customSelect(
+          'SELECT started_at, ended_at, start_page, end_page, duration_seconds '
+          'FROM read_session WHERE id = ?',
+          variables: [Variable.withString('session-1')],
+        )
+        .getSingle();
 
-      expect(row.data['started_at'], startedAt.millisecondsSinceEpoch);
-      expect(row.data['ended_at'], endedAt.millisecondsSinceEpoch);
-      expect(row.data['start_page'], 2);
-      expect(row.data['end_page'], 5);
-      expect(row.data['duration_seconds'], 95);
-    },
-  );
+    expect(row.data['started_at'], startedAt.millisecondsSinceEpoch);
+    expect(row.data['ended_at'], endedAt.millisecondsSinceEpoch);
+    expect(row.data['start_page'], 2);
+    expect(row.data['end_page'], 5);
+    expect(row.data['duration_seconds'], 95);
+  });
 }
