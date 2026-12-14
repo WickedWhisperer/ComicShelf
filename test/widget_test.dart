@@ -43,7 +43,7 @@ void main() {
           child: const ComicShelfApp(),
         ),
       );
-      await tester.pumpAndSettle(timeout: const Duration(seconds: 5));
+      await tester.pumpAndSettle();
 
       expect(find.text('Imported Test Comic #1'), findsOneWidget);
 
