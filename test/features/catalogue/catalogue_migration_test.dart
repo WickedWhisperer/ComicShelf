@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
-    'upgrades schema v4 to v9 without replacing local comic records',
+    'upgrades schema v4 to v10 without replacing local comic records',
     () async {
       final directory = await Directory.systemTemp.createTemp(
         'comic-shelf-v4-',
@@ -159,4 +159,71 @@ void main() {
       }
     },
   );
+
+  test('upgrades schema v9 with event-membership progress', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'comic-shelf-schema-v9-',
+    );
+    final database = ComicShelfDatabase(
+      NativeDatabase(
+        File('${directory.path}/comic-shelf.sqlite'),
+        setup: (db) {
+          db.execute('''
+            CREATE TABLE comic_event (
+              id TEXT PRIMARY KEY NOT NULL,
+              title TEXT NOT NULL
+            )
+          ''');
+          db.execute('''
+            CREATE TABLE comic_event_issue (
+              event_id TEXT NOT NULL,
+              issue_id TEXT NOT NULL,
+              position INTEGER NOT NULL,
+              role TEXT NOT NULL,
+              notes TEXT,
+              PRIMARY KEY(event_id, issue_id)
+            )
+          ''');
+          db.execute(
+            "INSERT INTO comic_event (id, title) VALUES ('event-v9', 'Event')",
+          );
+          db.execute('''
+            INSERT INTO comic_event_issue (
+              event_id, issue_id, position, role
+            ) VALUES ('event-v9', 'issue-v9', 0, 'main')
+          ''');
+          db.execute('PRAGMA user_version = 9');
+        },
+      ),
+    );
+
+    try {
+      final version = await database
+          .customSelect('PRAGMA user_version')
+          .getSingle();
+      expect(version.data['user_version'], 10);
+
+      await database.setComicEventIssueCompleted(
+        eventId: 'event-v9',
+        issueId: 'issue-v9',
+        completed: true,
+      );
+      expect(
+        await database.getCompletedComicEventIssueIds('event-v9'),
+        {'issue-v9'},
+      );
+
+      await database.customStatement(
+        "DELETE FROM comic_event_issue WHERE event_id = 'event-v9' AND issue_id = 'issue-v9'",
+      );
+      expect(
+        await database.getCompletedComicEventIssueIds('event-v9'),
+        isEmpty,
+      );
+    } finally {
+      await database.close();
+      await directory.delete(recursive: true);
+    }
+  });
+
 }
