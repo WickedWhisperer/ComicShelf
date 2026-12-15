@@ -160,7 +160,17 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                               );
                               controller.dispose();
                               if (name != null && name.trim().isNotEmpty) {
-                                await db.renameCategory(category.id, name);
+                                try {
+                                  await db.renameCategory(category.id, name);
+                                } catch (error, stackTrace) {
+                                  if (mounted) {
+                                    _reportCategoryError(
+                                      'rename',
+                                      error,
+                                      stackTrace,
+                                    );
+                                  }
+                                }
                               }
                             } else if (action == 'delete') {
                               await db.deleteCategory(category.id);
@@ -447,6 +457,19 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
+  void _reportCategoryError(
+    String action,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    if (error is CategoryNameAlreadyExistsException) {
+      _showMessage(error.toString());
+      return;
+    }
+    debugPrint('Failed to $action category: $error\n$stackTrace');
+    _showMessage('Could not $action category. Please try again.');
+  }
+
   void _refreshLibrary() {
     ref.invalidate(localLibraryProvider);
     ref.invalidate(libraryQueryProvider);
@@ -476,10 +499,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     if (name == null || name.trim().isEmpty) {
       return;
     }
-    final db = await ref.read(comicShelfDatabaseProvider.future);
-    await db.createCategory(name);
-    if (mounted) {
-      ref.invalidate(libraryCategoriesProvider);
+    try {
+      final db = await ref.read(comicShelfDatabaseProvider.future);
+      await db.createCategory(name);
+      if (mounted) {
+        ref.invalidate(libraryCategoriesProvider);
+      }
+    } catch (error, stackTrace) {
+      if (mounted) {
+        _reportCategoryError('create', error, stackTrace);
+      }
     }
   }
 

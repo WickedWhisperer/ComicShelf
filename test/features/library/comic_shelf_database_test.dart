@@ -1,6 +1,7 @@
 import 'package:comic_shelf/features/library/data/comic_shelf_database.dart';
 import 'package:comic_shelf/features/library/domain/comic_import_candidate.dart';
 import 'package:comic_shelf/features/library/domain/comic_info_metadata.dart';
+import 'package:comic_shelf/features/library/domain/library_category.dart';
 import 'package:comic_shelf/features/library/domain/library_query.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
@@ -149,9 +150,22 @@ void main() {
       );
       await database.setCategoryHidden(categoryId, true);
       expect((await database.getCategories()).single.hidden, isTrue);
+      final assignmentCount = await database
+          .customSelect(
+            'SELECT COUNT(*) AS count FROM comic_category_assignments',
+          )
+          .getSingle();
+      expect(assignmentCount.data['count'], 1);
+
       await database.deleteCategory(categoryId);
       expect(await database.getCategories(), isEmpty);
       expect(await database.countComics(), 1);
+      final remainingAssignments = await database
+          .customSelect(
+            'SELECT COUNT(*) AS count FROM comic_category_assignments',
+          )
+          .getSingle();
+      expect(remainingAssignments.data['count'], 0);
     },
   );
 
@@ -235,5 +249,73 @@ void main() {
       query: const LibraryQuery(sort: LibrarySort.fileSize, descending: false),
     );
     expect(sizeSorted.map((comic) => comic.id), ['comic-a', 'comic-z']);
+  });
+
+  group('category integrity', () {
+    test(
+      'rejects case-insensitive duplicate names on create and rename',
+      () async {
+        await database.createCategory('Favorites');
+
+        await expectLater(
+          database.createCategory(' favorites '),
+          throwsA(isA<CategoryNameAlreadyExistsException>()),
+        );
+
+        final readingId = await database.createCategory('Reading');
+        await expectLater(
+          database.renameCategory(readingId, 'FAVORITES'),
+          throwsA(isA<CategoryNameAlreadyExistsException>()),
+        );
+
+        final categories = await database.getCategories();
+        expect(categories.map((category) => category.name), [
+          'Favorites',
+          'Reading',
+        ]);
+      },
+    );
+
+    test(
+      'assigns unique contiguous positions for concurrent creates',
+      () async {
+        final names = List.generate(20, (index) => 'Category $index');
+
+        final ids = await Future.wait(
+          names.map((name) => database.createCategory(name)),
+        );
+
+        final categories = await database.getCategories();
+        final positions = categories
+            .map((category) => category.position)
+            .toList();
+
+        expect(ids.toSet(), hasLength(names.length));
+        expect(categories, hasLength(names.length));
+        expect(positions.toSet(), hasLength(names.length));
+        expect(positions, List.generate(names.length, (index) => index));
+        expect(
+          categories.map((category) => category.name).toSet(),
+          names.toSet(),
+        );
+      },
+    );
+
+    test(
+      'preserves insertion order for sequential category creation',
+      () async {
+        await database.createCategory('Reading');
+        await database.createCategory('Favorites');
+        await database.createCategory('Archived');
+
+        final categories = await database.getCategories();
+        expect(categories.map((category) => category.name), [
+          'Reading',
+          'Favorites',
+          'Archived',
+        ]);
+        expect(categories.map((category) => category.position), [0, 1, 2]);
+      },
+    );
   });
 }

@@ -13,3 +13,12 @@ class LibraryCategory {
   final bool hidden;
   final int itemCount;
 }
+
+class CategoryNameAlreadyExistsException implements Exception {
+  const CategoryNameAlreadyExistsException(this.name);
+
+  final String name;
+
+  @override
+  String toString() => 'A category named "$name" already exists.';
+}
