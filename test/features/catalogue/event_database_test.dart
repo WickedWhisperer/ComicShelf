@@ -336,29 +336,31 @@ void main() {
     },
   );
 
-  test('story arc progress cascades when an arc membership is removed', () async {
-    await seedIssues();
-    await database.insertStoryArc(
-      const StoryArc(id: 'arc-cascade', title: 'Cascade Arc'),
-    );
-    await database.addIssueToStoryArc(
-      arcId: 'arc-cascade',
-      issueId: 'spider-1',
-    );
-    await database.setStoryArcIssueCompleted(
-      arcId: 'arc-cascade',
-      issueId: 'spider-1',
-      completed: true,
-    );
+  test(
+    'story arc progress cascades when an arc membership is removed',
+    () async {
+      await seedIssues();
+      await database.insertStoryArc(
+        const StoryArc(id: 'arc-cascade', title: 'Cascade Arc'),
+      );
+      await database.addIssueToStoryArc(
+        arcId: 'arc-cascade',
+        issueId: 'spider-1',
+      );
+      await database.setStoryArcIssueCompleted(
+        arcId: 'arc-cascade',
+        issueId: 'spider-1',
+        completed: true,
+      );
 
-    await database.customStatement(
-      "DELETE FROM story_arc_issue WHERE arc_id = 'arc-cascade' AND issue_id = 'spider-1'",
-    );
+      await database.customStatement(
+        "DELETE FROM story_arc_issue WHERE arc_id = 'arc-cascade' AND issue_id = 'spider-1'",
+      );
 
-    expect(
-      await database.getCompletedStoryArcIssueIds('arc-cascade'),
-      isEmpty,
-    );
-  });
-
+      expect(
+        await database.getCompletedStoryArcIssueIds('arc-cascade'),
+        isEmpty,
+      );
+    },
+  );
 }
