@@ -1,8 +1,8 @@
 import 'package:comic_shelf/features/library/data/comic_shelf_database.dart';
 import 'package:comic_shelf/features/library/domain/comic_import_candidate.dart';
 import 'package:comic_shelf/features/library/domain/comic_info_metadata.dart';
-import 'package:comic_shelf/features/library/domain/library_query.dart';
 import 'package:comic_shelf/features/library/domain/library_category.dart';
+import 'package:comic_shelf/features/library/domain/library_query.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -259,13 +259,13 @@ void main() {
 
         await expectLater(
           database.createCategory(' favorites '),
-          throwsA(anything),
+          throwsA(isA<CategoryNameAlreadyExistsException>()),
         );
 
         final readingId = await database.createCategory('Reading');
         await expectLater(
           database.renameCategory(readingId, 'FAVORITES'),
-          throwsA(anything),
+          throwsA(isA<CategoryNameAlreadyExistsException>()),
         );
 
         final categories = await database.getCategories();
