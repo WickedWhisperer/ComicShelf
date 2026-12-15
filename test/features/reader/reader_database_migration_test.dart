@@ -246,5 +246,55 @@ void main() {
         await directory.delete(recursive: true);
       }
     });
+
+    test('upgrades schema v10 and creates story arc progress', () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'comic-shelf-schema-v10-',
+      );
+      final database = ComicShelfDatabase(
+        NativeDatabase(
+          File('${directory.path}/comic-shelf.sqlite'),
+          setup: (database) {
+            database.execute('''
+              CREATE TABLE story_arc_issue (
+                arc_id TEXT NOT NULL,
+                issue_id TEXT NOT NULL,
+                position INTEGER NOT NULL,
+                notes TEXT,
+                PRIMARY KEY(arc_id, issue_id)
+              )
+            ''');
+            database.execute(
+              "INSERT INTO story_arc_issue VALUES ('arc-1', 'issue-1', 0, NULL)",
+            );
+            database.execute('PRAGMA user_version = 10');
+          },
+        ),
+      );
+
+      try {
+        final version = await database
+            .customSelect('PRAGMA user_version')
+            .getSingle();
+        expect(version.data['user_version'], 11);
+
+        await database.setStoryArcIssueCompleted(
+          arcId: 'arc-1',
+          issueId: 'issue-1',
+          completed: true,
+        );
+        expect(await database.getCompletedStoryArcIssueIds('arc-1'), {
+          'issue-1',
+        });
+
+        await database.customStatement(
+          "DELETE FROM story_arc_issue WHERE arc_id = 'arc-1' AND issue_id = 'issue-1'",
+        );
+        expect(await database.getCompletedStoryArcIssueIds('arc-1'), isEmpty);
+      } finally {
+        await database.close();
+        await directory.delete(recursive: true);
+      }
+    });
   });
 }
