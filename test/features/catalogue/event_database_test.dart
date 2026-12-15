@@ -186,7 +186,7 @@ void main() {
   test(
     'event completion is independent from global issue read state',
     () async {
-        await seedIssues();
+      await seedIssues();
       await database.insertComicEvent(
         const ComicEvent(id: 'event-progress', title: 'Progress Event'),
       );
@@ -202,14 +202,14 @@ void main() {
         position: 1,
         role: EventIssueRole.optional,
       );
-  
+
       await database.setIssueReadStatus('spider-1', IssueReadingStatus.unread);
       await database.setComicEventIssueCompleted(
         eventId: 'event-progress',
         issueId: 'spider-1',
         completed: true,
       );
-  
+
       expect(await database.getCompletedComicEventIssueIds('event-progress'), {
         'spider-1',
       });
@@ -217,7 +217,7 @@ void main() {
         (await database.getIssueTrackingLabels('spider-1'))['read'],
         'unread',
       );
-  
+
       final displays = await database.getComicEventIssueDisplays(
         'event-progress',
       );
@@ -228,7 +228,7 @@ void main() {
       expect(displays.first.isCompleted, isTrue);
       expect(displays.last.role, EventIssueRole.optional);
       expect(displays.last.isCompleted, isFalse);
-  
+
       await database.setComicEventIssueCompleted(
         eventId: 'event-progress',
         issueId: 'spider-1',
@@ -238,7 +238,7 @@ void main() {
         await database.getCompletedComicEventIssueIds('event-progress'),
         isEmpty,
       );
-  
+
       await expectLater(
         database.setComicEventIssueCompleted(
           eventId: 'event-progress',
@@ -247,7 +247,6 @@ void main() {
         ),
         throwsArgumentError,
       );
-    });
     },
   );
   test('event progress cascades when an event membership is removed', () async {
