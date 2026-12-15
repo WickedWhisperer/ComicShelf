@@ -346,6 +346,25 @@ class _ReadingOrderDetailScreenState
     label.dispose();
   }
 
+  Future<void> _reorderEntries(
+    List<ReadingOrderEntry> entries,
+    int oldIndex,
+    int newIndex,
+  ) async {
+    if (newIndex > oldIndex) newIndex -= 1;
+    if (oldIndex == newIndex) return;
+
+    final reordered = List<ReadingOrderEntry>.of(entries);
+    final moved = reordered.removeAt(oldIndex);
+    reordered.insert(newIndex, moved);
+    final database = await ref.read(comicShelfDatabaseProvider.future);
+    await database.reorderReadingOrderEntries(
+      readingOrderId: widget.orderId,
+      orderedEntryIds: reordered.map((entry) => entry.id).toList(),
+    );
+    if (mounted) setState(() {});
+  }
+
   Future<void> _setCompleted(String entryId, bool completed) async {
     final database = await ref.read(comicShelfDatabaseProvider.future);
     await database.setReadingOrderEntryCompleted(
@@ -496,7 +515,10 @@ class _ReadingOrderDetailScreenState
                   actionLabel: 'Add first entry',
                   onAction: () => _addEntry(order),
                 )
-              : ListView.builder(
+              : ReorderableListView.builder(
+                  buildDefaultDragHandles: false,
+                  onReorder: (oldIndex, newIndex) =>
+                      _reorderEntries(entries, oldIndex, newIndex),
                   padding: const EdgeInsets.only(bottom: 24),
                   itemCount: entries.length,
                   itemBuilder: (context, index) {
@@ -504,7 +526,22 @@ class _ReadingOrderDetailScreenState
                     final isCompleted = completedIds.contains(entry.id);
                     return ListTile(
                       key: ValueKey(entry.id),
-                      leading: CircleAvatar(child: Text('${index + 1}')),
+                      leading: SizedBox(
+                        width: 72,
+                        child: Row(
+                          children: [
+                            ReorderableDragStartListener(
+                              index: index,
+                              child: const Icon(Icons.drag_handle),
+                            ),
+                            const SizedBox(width: 4),
+                            CircleAvatar(
+                              radius: 14,
+                              child: Text('${index + 1}'),
+                            ),
+                          ],
+                        ),
+                      ),
                       title: Text(
                         entry.displayLabel,
                         style: TextStyle(
