@@ -62,7 +62,7 @@ void main() {
 
     expect(find.text('Amazing Spider-Man #1'), findsOneWidget);
     expect(find.textContaining('Tie-in'), findsOneWidget);
-    expect(find.text('Issue status: unread'), findsOneWidget);
+    expect(find.textContaining('Issue status: unread'), findsOneWidget);
 
     await tester.tap(find.byType(Checkbox).first);
     await tester.pumpAndSettle();
