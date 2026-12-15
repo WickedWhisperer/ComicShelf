@@ -1,6 +1,6 @@
 import 'dart:async';
 
-enum PageRequestPriority { preload, visible }
+import '../domain/comic_document.dart';
 
 class PageRequestCancelledException implements Exception {
   const PageRequestCancelledException();
