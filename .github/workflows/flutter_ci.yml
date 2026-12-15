@@ -27,10 +27,7 @@ jobs:
         run: flutter pub get --enforce-lockfile
 
       - name: Format Dart sources
-        run: |
-          dart format lib/features/library/data/comic_shelf_database.dart
-          git diff -- lib/features/library/data/comic_shelf_database.dart
-          exit 1
+        run: dart format --output=none --set-exit-if-changed .
 
       - name: Analyze
         run: flutter analyze

@@ -2398,10 +2398,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
     await transaction(() async {
       final existing = await customSelect(
         'SELECT id FROM library_categories WHERE lower(name) = lower(?) AND id <> ? LIMIT 1',
-        variables: [
-          Variable.withString(normalized),
-          Variable.withString(id),
-        ],
+        variables: [Variable.withString(normalized), Variable.withString(id)],
       ).get();
       if (existing.isNotEmpty) {
         throw CategoryNameAlreadyExistsException(normalized);
