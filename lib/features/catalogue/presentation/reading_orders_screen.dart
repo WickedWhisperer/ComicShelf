@@ -193,9 +193,10 @@ class _ReadingOrderDetailScreenState
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) {
-          final selectedSeries = series
-              .where((item) => item.id == selectedSeriesId)
-              .firstOrNull;
+          ComicSeries? selectedSeries;
+          for (final item in series) {
+            if (item.id == selectedSeriesId) selectedSeries = item;
+          }
           return AlertDialog(
             title: const Text('Add reading-order entry'),
             content: SizedBox(
@@ -270,9 +271,10 @@ class _ReadingOrderDetailScreenState
                             ],
                             onChanged: (value) {
                               setDialogState(() {
-                                selectedIssue = issues
-                                    .where((issue) => issue.id == value)
-                                    .firstOrNull;
+                                selectedIssue = null;
+                                for (final issue in issues) {
+                                  if (issue.id == value) selectedIssue = issue;
+                                }
                                 if (selectedIssue != null &&
                                     label.text.trim().isEmpty) {
                                   label.text =
@@ -500,19 +502,9 @@ class _ReadingOrderDetailScreenState
                   actionLabel: 'Add first entry',
                   onAction: () => _addEntry(order),
                 )
-              : ReorderableListView.builder(
+              : ListView.builder(
                   padding: const EdgeInsets.only(bottom: 24),
                   itemCount: entries.length,
-                  onReorder: (oldIndex, newIndex) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Reordering is not available yet. The saved sequence '
-                          'is unchanged.',
-                        ),
-                      ),
-                    );
-                  },
                   itemBuilder: (context, index) {
                     final entry = entries[index];
                     final isCompleted = completedIds.contains(entry.id);
