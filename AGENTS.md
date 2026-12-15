@@ -5643,6 +5643,15 @@ The implementation-ready milestone plan, work packages, acceptance criteria, cro
 
 ## 122. Grouped reader settings surface
 
-The Milestone 2 reader follow-up replaces the long reader-settings popup menu with a scrollable bottom sheet. The settings are grouped into reading mode, direction, spread layout, page appearance, background and image fit. The sheet returns typed actions to the existing reader handler; state changes and persistence remain owned by the reader screen.
+PR #31 (merged into main on 15 December 2026) replaces the long reader-settings popup menu with a scrollable bottom sheet. The settings are grouped into reading mode, direction, spread layout, page appearance, background and image fit. The sheet returns typed actions to the existing reader handler; state changes and persistence remain owned by the reader screen.
 
 The change is a control-layout improvement only. It does not establish page-turn performance or Mihon/Komikku parity. Verify compact-height phones, landscape, gesture navigation and display cutouts on physical Android hardware. Keep visible-page priority/cancellation and timing instrumentation as separate follow-up work packages.
+
+
+## 123. Reader settings merge and next request-pipeline slice (15 December 2026)
+
+PR #31 is merged into `main` at `d9d8e6e26228787832d2ce5a4bff25485fbf918a`. The grouped settings bottom sheet is now part of the main reader UI. Its typed actions continue to route state changes through `ReaderScreen`; existing preference persistence remains authoritative. This is a control-layout improvement, not a measured performance improvement.
+
+PR #33 is the active draft implementing the next Milestone 2 target: visible-page request priority and cancellation of obsolete queued preloads. Main currently has in-flight request deduplication, a bounded page cache, a FIFO concurrency limiter and a session-scoped archive worker. The PR replaces FIFO scheduling with visible/current and neighbor-preload intent, promotes newly visible requests, cancels queued work outside the current page window and rejects stale completions before caching. It preserves bounded concurrency and deduplication. Active decodes are not interrupted mid-operation. PR #33 is not merged; formatting, analysis and full tests passed on run `49468236973`, while the Android debug APK build remains in progress. Verify that build and review before treating this as shipped.
+
+Keep the separate validation gates visible: the PR #31 merge-triggered Android debug build passed (run `49466380330`), but physical-device checks for compact-height settings layouts, landscape, gesture navigation, display cutouts, settings persistence, SAF/relinking and reader lifecycle remain manual. CI does not establish device verification.
