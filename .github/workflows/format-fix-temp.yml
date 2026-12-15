@@ -1,7 +1,8 @@
 name: Temporary Dart formatting fix
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [feat/ordered-reading-lists]
 
 permissions:
   contents: write
