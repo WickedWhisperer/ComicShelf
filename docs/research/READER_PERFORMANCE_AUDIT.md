@@ -60,14 +60,14 @@ Its temporary extraction is removed when the loader is recycled. This demonstrat
 - Keep a CBZ archive reader alive for the reader session in a dedicated isolate. Parse the ZIP directory once, then serve page requests from that session worker. Close the worker before deleting a temporary archive.
 - Use a lower-cost resize interpolation and Flutter image filter quality after downscaling.
 
-## Follow-up work after this slice
+## Follow-up work and current status
 
-1. Add page-request priority so the visible page always outranks speculative preloads; cancel queued requests when the session closes or the user jumps far away.
-2. Add timings for archive open/index, page extraction, decode, resize, encode, cache hit and first-page readiness.
-3. Profile representative large CBZ files on low/mid-range Android hardware. Record first-page latency, next-page readiness, peak memory and dropped frames.
-4. Consider user-selectable stream / memory / disk-cache modes only after measuring real archive sizes and device memory. Do not eagerly extract every archive by default.
-5. Add a dedicated reader settings sheet with grouped sections rather than growing the top bar or overflow menu indefinitely.
-6. Continue testing landscape, display cutouts, gesture navigation, rotation, process recreation, and long/large-page comics.
+1. [x] Add page-request priority so visible pages outrank speculative preloads; promote newly visible queued work and cancel obsolete queued requests. PR #33 is merged.
+2. [x] Add timings for archive open/index, page extraction, decode, resize, encode, cache hit/miss, request deduplication and first-page readiness. PR #34 is merged.
+3. [ ] Profile representative small, large and image-heavy CBZ files on physical low/mid-range Android hardware. Record first-page latency, next-page readiness, peak memory and dropped frames using [the reader device profiling runbook](READER_DEVICE_PROFILING.md).
+4. [ ] Complete physical Android checks for SAF grants/relinking, progress and bookmark restoration, process recreation, landscape, display cutouts, gesture navigation and low-memory behavior.
+5. Consider user-selectable stream / memory / disk-cache modes only after measurements justify the added complexity. Do not eagerly extract every archive by default.
+6. PDF remains the next format candidate under ADR-0010, but must ship as a complete SAF import/index-to-reader vertical slice. RAR/CBR remains separately gated.
 
 ## Validation boundary
 
@@ -115,3 +115,8 @@ Instrumented stages/events:
 - `ComicShelf.reader.first_page_ready`: elapsed microseconds from the first uncached page request until its bytes are ready.
 
 These events are diagnostic instrumentation only. They do not persist comic content or user reading data, do not change scheduling policy, and do not constitute a performance claim. Record device model, Android version, archive size/page count, cold and warm runs, first-page readiness, subsequent-page readiness, memory and dropped frames during physical profiling. Do not compare results across different devices or archive fixtures as if they were controlled measurements.
+
+
+## PR #34 delivery status
+
+PR #34 is merged into main at commit 3ddbe9e14cb5b39685bb9652b261029ed5054aa3. Its exact-head CI run 49477093873 passed format, analysis, the full Flutter test suite and Android debug APK build. The stage events remain diagnostic; no device performance claim is made. Physical-device measurements are still required before making cache-policy or scheduler-performance changes.
