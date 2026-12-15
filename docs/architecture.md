@@ -172,3 +172,8 @@ A reading order is a curated sequence, not a release chronology, event-membershi
 ## Reading-order progress (schema v9)
 
 Reading-order completion is tracked per reading-order entry, not on the catalogue issue. A single issue can appear in multiple curated sequences with independent completion state. Completing or resetting an entry must not change `user_issue_state`, ownership, local-file progress or event membership. Unmatched entries remain visible and cannot be marked complete; next-issue navigation skips unmatched and already-completed entries. Optional and alternate-path entries are included by default and can be excluded explicitly by the caller. Entry progress is removed only when its reading-order entry is removed.
+
+
+## Reading-order presentation
+
+Browse exposes reading orders as a dedicated local-first catalogue workflow. The order detail view renders entries in their persisted position order, keeps unmatched labels visible, shows each entry's role and order-scoped completion, and surfaces the first eligible next entry. Users can append a catalogue-linked issue or an unmatched placeholder. Completion is persisted through the schema v9 entry-progress API; it is not a proxy for global issue read state, ownership or reader page progress. The current presentation slice does not yet provide drag reordering, event screens, direct reader launch or personal pull/wishlist collections.
