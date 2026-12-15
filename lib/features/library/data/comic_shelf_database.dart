@@ -26,7 +26,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
@@ -137,6 +137,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
       await _createMetadataCandidateTable();
       await _createEventTables();
       await _createComicEventProgressTable();
+      await _createStoryArcProgressTable();
       await _createReadingOrderTables();
       await _createReadingOrderProgressTable();
     },
@@ -230,6 +231,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
       }
       if (from < 10) {
         await _createComicEventProgressTable();
+      }
+      if (from < 11) {
+        await _createStoryArcProgressTable();
       }
     },
     beforeOpen: (details) async {
@@ -566,6 +570,19 @@ class ComicShelfDatabase extends GeneratedDatabase {
     ''');
   }
 
+  Future<void> _createStoryArcProgressTable() async {
+    await customStatement('''
+      CREATE TABLE story_arc_issue_progress (
+        arc_id TEXT NOT NULL,
+        issue_id TEXT NOT NULL,
+        completed_at INTEGER NOT NULL,
+        PRIMARY KEY(arc_id, issue_id),
+        FOREIGN KEY(arc_id, issue_id)
+          REFERENCES story_arc_issue(arc_id, issue_id) ON DELETE CASCADE
+      )
+    ''');
+  }
+
   Future<void> insertStoryArc(StoryArc arc) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     await customInsert(
@@ -582,6 +599,117 @@ class ComicShelfDatabase extends GeneratedDatabase {
         Variable.withInt(now),
       ],
     );
+  }
+
+  Future<void> setStoryArcIssueCompleted({
+    required String arcId,
+    required String issueId,
+    required bool completed,
+  }) async {
+    final membership = await customSelect(
+      '''SELECT 1 FROM story_arc_issue
+      WHERE arc_id = ? AND issue_id = ?''',
+      variables: [Variable.withString(arcId), Variable.withString(issueId)],
+    ).get();
+    if (membership.isEmpty) {
+      throw ArgumentError.value(
+        issueId,
+        'issueId',
+        'Issue is not part of this story arc.',
+      );
+    }
+
+    if (completed) {
+      await customInsert(
+        '''INSERT INTO story_arc_issue_progress (arc_id, issue_id, completed_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT(arc_id, issue_id) DO UPDATE SET
+          completed_at = excluded.completed_at''',
+        variables: [
+          Variable.withString(arcId),
+          Variable.withString(issueId),
+          Variable.withInt(DateTime.now().millisecondsSinceEpoch),
+        ],
+      );
+    } else {
+      await customStatement(
+        'DELETE FROM story_arc_issue_progress WHERE arc_id = ? AND issue_id = ?',
+        [arcId, issueId],
+      );
+    }
+  }
+
+  Future<Set<String>> getCompletedStoryArcIssueIds(String arcId) async {
+    final rows = await customSelect(
+      '''SELECT issue_id FROM story_arc_issue_progress
+      WHERE arc_id = ? ORDER BY completed_at, issue_id''',
+      variables: [Variable.withString(arcId)],
+    ).get();
+    return rows.map((row) => row.data['issue_id'] as String).toSet();
+  }
+
+  Future<List<StoryArcIssueDisplay>> getStoryArcIssueDisplays(
+    String arcId,
+  ) async {
+    final rows = await customSelect(
+      '''SELECT sai.arc_id, sai.issue_id, sai.position, sai.notes,
+        i.display_number, i.title AS issue_title, s.title AS series_title,
+        coalesce(uis.read_status, 'unread') AS read_status,
+        coalesce(uis.ownership_status, 'notOwned') AS ownership_status,
+        CASE WHEN progress.issue_id IS NULL THEN 0 ELSE 1 END AS arc_completed
+      FROM story_arc_issue sai
+      INNER JOIN issue i ON i.id = sai.issue_id
+      INNER JOIN series s ON s.id = i.series_id
+      LEFT JOIN user_issue_state uis ON uis.issue_id = sai.issue_id
+      LEFT JOIN story_arc_issue_progress progress
+        ON progress.arc_id = sai.arc_id AND progress.issue_id = sai.issue_id
+      WHERE sai.arc_id = ?
+      ORDER BY sai.position, sai.issue_id''',
+      variables: [Variable.withString(arcId)],
+    ).get();
+
+    return rows
+        .map((row) {
+          final data = row.data;
+          return StoryArcIssueDisplay(
+            arcId: data['arc_id'] as String,
+            issueId: data['issue_id'] as String,
+            position: data['position'] as int,
+            notes: data['notes'] as String?,
+            displayNumber: data['display_number'] as String,
+            issueTitle: data['issue_title'] as String?,
+            seriesTitle: data['series_title'] as String,
+            readStatus: data['read_status'] as String,
+            ownershipStatus: data['ownership_status'] as String,
+            isCompleted: (data['arc_completed'] as int) == 1,
+          );
+        })
+        .toList(growable: false);
+  }
+
+  Future<List<StoryArc>> searchStoryArcs(String query) async {
+    final normalized = query.trim();
+    final rows = await customSelect(
+      '''SELECT id, title, description, start_year, end_year
+      FROM story_arc
+      WHERE ? = '' OR instr(lower(title), lower(?)) > 0
+      ORDER BY coalesce(start_year, 999999), title COLLATE NOCASE''',
+      variables: [
+        Variable.withString(normalized),
+        Variable.withString(normalized),
+      ],
+    ).get();
+    return rows
+        .map(
+          (row) => StoryArc(
+            id: row.data['id'] as String,
+            title: row.data['title'] as String,
+            description: row.data['description'] as String?,
+            startYear: row.data['start_year'] as int?,
+            endYear: row.data['end_year'] as int?,
+          ),
+        )
+        .toList(growable: false);
   }
 
   Future<void> insertComicEvent(ComicEvent event) async {
