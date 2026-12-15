@@ -1090,4 +1090,3 @@ class _ReaderPageState extends State<_ReaderPage> {
     },
   );
 }
-
