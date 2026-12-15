@@ -26,9 +26,6 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
-      - name: Diagnose Dart formatting
-        run: dart format --output=show lib/features/library/data/comic_shelf_database.dart | diff -u lib/features/library/data/comic_shelf_database.dart - || true
-
       - name: Format Dart sources
         run: dart format --output=none --set-exit-if-changed .
 
