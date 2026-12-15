@@ -928,6 +928,58 @@ class ComicShelfDatabase extends GeneratedDatabase {
     );
   }
 
+  Future<void> reorderReadingOrderEntries({
+    required String readingOrderId,
+    required List<String> orderedEntryIds,
+  }) async {
+    await transaction(() async {
+      final rows = await customSelect(
+        '''SELECT id, position FROM reading_order_entry
+        WHERE reading_order_id = ? ORDER BY position, id''',
+        variables: [Variable.withString(readingOrderId)],
+      ).get();
+      final existingIds = rows.map((row) => row.data['id'] as String).toSet();
+      final requestedIds = orderedEntryIds.toSet();
+      if (orderedEntryIds.length != rows.length ||
+          requestedIds.length != orderedEntryIds.length ||
+          !requestedIds.containsAll(existingIds) ||
+          !existingIds.containsAll(requestedIds)) {
+        throw ArgumentError.value(
+          orderedEntryIds,
+          'orderedEntryIds',
+          'Must contain every entry in this reading order exactly once.',
+        );
+      }
+      if (orderedEntryIds.isEmpty) return;
+
+      var maxPosition = 0;
+      for (final row in rows) {
+        final position = row.data['position'] as int;
+        if (position > maxPosition) maxPosition = position;
+      }
+      final offset = maxPosition + rows.length + 1;
+
+      // Move every row out of the target range before assigning dense positions.
+      // This avoids collisions with UNIQUE(reading_order_id, position).
+      await customStatement(
+        'UPDATE reading_order_entry SET position = position + ? '
+        'WHERE reading_order_id = ?',
+        [offset, readingOrderId],
+      );
+      for (var index = 0; index < orderedEntryIds.length; index++) {
+        await customStatement(
+          'UPDATE reading_order_entry SET position = ? '
+          'WHERE id = ? AND reading_order_id = ?',
+          [index, orderedEntryIds[index], readingOrderId],
+        );
+      }
+      await customStatement(
+        'UPDATE reading_order SET updated_at = ? WHERE id = ?',
+        [DateTime.now().millisecondsSinceEpoch, readingOrderId],
+      );
+    });
+  }
+
   Future<ReadingOrder?> getReadingOrder(String id) async {
     final rows = await customSelect(
       '''SELECT id, title, description, source_name, source_version,
