@@ -9,6 +9,7 @@ import 'catalogue_inspection_screen.dart';
 import 'catalogue_providers.dart';
 import 'reading_orders_screen.dart';
 import 'comic_events_screen.dart';
+import 'story_arcs_screen.dart';
 
 class CatalogueScreen extends ConsumerStatefulWidget {
   const CatalogueScreen({super.key});
@@ -391,6 +392,12 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
     ).push(MaterialPageRoute<void>(builder: (_) => const ComicEventsScreen()));
   }
 
+  void _openStoryArcs() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const StoryArcsScreen()));
+  }
+
   Future<void> _setSeriesStatus(
     ComicSeries series,
     SeriesReadingStatus status,
@@ -428,6 +435,11 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
             tooltip: 'Reading orders',
             onPressed: _openReadingOrders,
             icon: const Icon(Icons.format_list_numbered),
+          ),
+          IconButton(
+            tooltip: 'Story arcs',
+            onPressed: _openStoryArcs,
+            icon: const Icon(Icons.account_tree_outlined),
           ),
           IconButton(
             tooltip: 'Comic events',
