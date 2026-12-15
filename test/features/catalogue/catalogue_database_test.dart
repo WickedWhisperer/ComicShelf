@@ -15,7 +15,7 @@ void main() {
     await database.close();
   });
 
-  test('creates schema v5 and keeps issue display numbers as text', () async {
+  test('creates schema v7 and keeps issue display numbers as text', () async {
     final version = await database
         .customSelect('PRAGMA user_version')
         .getSingle();
