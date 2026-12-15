@@ -1,0 +1,24 @@
+name: Temporary reader formatter
+on:
+  push:
+    branches:
+      - perf/reader-visible-page-priority
+permissions:
+  contents: read
+jobs:
+  format-and-print:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+      - name: Format reader files and print exact output
+        run: |
+          dart format lib/features/reader/data/cbz_comic_document.dart lib/features/reader/presentation/reader_screen.dart test/features/reader/page_request_scheduler_test.dart
+          for file in lib/features/reader/data/cbz_comic_document.dart lib/features/reader/presentation/reader_screen.dart test/features/reader/page_request_scheduler_test.dart; do
+            echo "===FILE_START:$file==="
+            cat "$file"
+            echo "===FILE_END:$file==="
+          done
