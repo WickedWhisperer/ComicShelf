@@ -9,6 +9,7 @@ import '../../catalogue/domain/catalogue_models.dart';
 import '../../catalogue/domain/issue_number_sort.dart';
 import '../../catalogue/domain/issue_matcher.dart';
 import '../../catalogue/domain/event_models.dart';
+import '../../catalogue/domain/reading_order_models.dart';
 import '../domain/library_category.dart';
 import '../domain/library_query.dart';
 import '../domain/local_comic.dart';
@@ -25,7 +26,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
@@ -135,6 +136,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
       await _createCatalogueTables();
       await _createMetadataCandidateTable();
       await _createEventTables();
+      await _createReadingOrderTables();
     },
     onUpgrade: (migrator, from, to) async {
       if (from < 2) {
@@ -217,6 +219,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
       }
       if (from < 7) {
         await _createEventTables();
+      }
+      if (from < 8) {
+        await _createReadingOrderTables();
       }
     },
     beforeOpen: (details) async {
@@ -680,6 +685,180 @@ class ComicShelfDatabase extends GeneratedDatabase {
             description: row.data['description'] as String?,
             startYear: row.data['start_year'] as int?,
             endYear: row.data['end_year'] as int?,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  Future<void> _createReadingOrderTables() async {
+    await customStatement('''
+      CREATE TABLE reading_order (
+        id TEXT PRIMARY KEY NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT,
+        source_name TEXT NOT NULL DEFAULT 'Manual',
+        source_version TEXT,
+        attribution TEXT,
+        source_url TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX reading_order_title ON reading_order(title COLLATE NOCASE)',
+    );
+    await customStatement('''
+      CREATE TABLE reading_order_entry (
+        id TEXT PRIMARY KEY NOT NULL,
+        reading_order_id TEXT NOT NULL REFERENCES reading_order(id) ON DELETE CASCADE,
+        issue_id TEXT REFERENCES issue(id) ON DELETE SET NULL,
+        position INTEGER NOT NULL CHECK(position >= 0),
+        role TEXT NOT NULL CHECK(role IN (
+          'main', 'tieIn', 'prologue', 'epilogue', 'recap', 'optional', 'alternatePath'
+        )),
+        display_label TEXT NOT NULL,
+        notes TEXT,
+        UNIQUE(reading_order_id, position)
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX reading_order_entry_order ON reading_order_entry(reading_order_id, position)',
+    );
+    await customStatement(
+      'CREATE INDEX reading_order_entry_issue ON reading_order_entry(issue_id)',
+    );
+  }
+
+  Future<void> insertReadingOrder(ReadingOrder order) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final title = order.title.trim();
+    if (title.isEmpty) {
+      throw ArgumentError.value(order.title, 'title', 'Must not be empty.');
+    }
+    await customInsert(
+      '''INSERT INTO reading_order (
+        id, title, description, source_name, source_version, attribution,
+        source_url, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+      variables: [
+        Variable.withString(order.id),
+        Variable.withString(title),
+        Variable<String>(order.description),
+        Variable.withString(
+          order.sourceName.trim().isEmpty ? 'Manual' : order.sourceName.trim(),
+        ),
+        Variable<String>(order.sourceVersion),
+        Variable<String>(order.attribution),
+        Variable<String>(order.sourceUrl),
+        Variable.withInt(now),
+        Variable.withInt(now),
+      ],
+    );
+  }
+
+  Future<void> addReadingOrderEntry(ReadingOrderEntry entry) async {
+    if (entry.position < 0) {
+      throw ArgumentError.value(
+        entry.position,
+        'position',
+        'Must not be negative.',
+      );
+    }
+    final label = entry.displayLabel.trim();
+    if (label.isEmpty) {
+      throw ArgumentError.value(
+        entry.displayLabel,
+        'displayLabel',
+        'Must not be empty.',
+      );
+    }
+    await customInsert(
+      '''INSERT INTO reading_order_entry (
+        id, reading_order_id, issue_id, position, role, display_label, notes
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)''',
+      variables: [
+        Variable.withString(entry.id),
+        Variable.withString(entry.readingOrderId),
+        Variable<String>(entry.issueId),
+        Variable.withInt(entry.position),
+        Variable.withString(entry.role.name),
+        Variable.withString(label),
+        Variable<String>(entry.notes),
+      ],
+    );
+  }
+
+  Future<ReadingOrder?> getReadingOrder(String id) async {
+    final rows = await customSelect(
+      '''SELECT id, title, description, source_name, source_version,
+        attribution, source_url, updated_at
+      FROM reading_order WHERE id = ?''',
+      variables: [Variable.withString(id)],
+    ).get();
+    if (rows.isEmpty) return null;
+    final row = rows.single.data;
+    return ReadingOrder(
+      id: row['id'] as String,
+      title: row['title'] as String,
+      description: row['description'] as String?,
+      sourceName: row['source_name'] as String,
+      sourceVersion: row['source_version'] as String?,
+      attribution: row['attribution'] as String?,
+      sourceUrl: row['source_url'] as String?,
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(row['updated_at'] as int),
+    );
+  }
+
+  Future<List<ReadingOrderEntry>> getReadingOrderEntries(
+    String readingOrderId,
+  ) async {
+    final rows = await customSelect(
+      '''SELECT id, reading_order_id, issue_id, position, role, display_label, notes
+      FROM reading_order_entry WHERE reading_order_id = ?
+      ORDER BY position, id''',
+      variables: [Variable.withString(readingOrderId)],
+    ).get();
+    return rows
+        .map(
+          (row) => ReadingOrderEntry(
+            id: row.data['id'] as String,
+            readingOrderId: row.data['reading_order_id'] as String,
+            issueId: row.data['issue_id'] as String?,
+            position: row.data['position'] as int,
+            role: EventIssueRole.values.byName(row.data['role'] as String),
+            displayLabel: row.data['display_label'] as String,
+            notes: row.data['notes'] as String?,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  Future<List<ReadingOrder>> searchReadingOrders(String query) async {
+    final normalized = query.trim();
+    final rows = await customSelect(
+      '''SELECT id, title, description, source_name, source_version,
+        attribution, source_url, updated_at
+      FROM reading_order
+      WHERE ? = '' OR instr(lower(title), lower(?)) > 0
+      ORDER BY title COLLATE NOCASE, id''',
+      variables: [
+        Variable.withString(normalized),
+        Variable.withString(normalized),
+      ],
+    ).get();
+    return rows
+        .map(
+          (row) => ReadingOrder(
+            id: row.data['id'] as String,
+            title: row.data['title'] as String,
+            description: row.data['description'] as String?,
+            sourceName: row.data['source_name'] as String,
+            sourceVersion: row.data['source_version'] as String?,
+            attribution: row.data['attribution'] as String?,
+            sourceUrl: row.data['source_url'] as String?,
+            updatedAt: DateTime.fromMillisecondsSinceEpoch(
+              row.data['updated_at'] as int,
+            ),
           ),
         )
         .toList(growable: false);

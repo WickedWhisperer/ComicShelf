@@ -5696,3 +5696,8 @@ After this gate is reviewed, PDF may proceed as the next format candidate under 
 ## 126. Milestone 4 event and story-arc foundation
 
 The first PR 7 slice introduces schema v7 story arcs, cross-series events and issue membership. Keep catalogue membership separate from issue read/ownership state. Event issue roles are typed and positions are explicit; event/arc associations must not silently mark issues read. Ordered reading lists, source/version/attribution metadata, progress, next-issue navigation and pull/wishlist collections are still separate follow-up slices. Physical verification of the local reader/catalogue foundation remains outstanding; CI does not close that gate.
+
+
+## 127. Milestone 4 ordered reading-list persistence
+
+Schema v8 introduces user/catalogue reading orders independently from event membership and issue chronology. Each order records source name, optional source version, attribution and source URL. Entries use stable IDs, explicit non-negative positions, typed event-style roles and a required display-label snapshot. The issue link is nullable: an unavailable/unmatched issue remains a visible sequence entry, and deleting a linked catalogue issue must preserve its entry with a null issue reference. Never infer issue completion from list position or membership. Reading-order progress and next-issue navigation are a separate follow-up slice; pull lists and wishlists remain later work. Keep this persistence layer local-first and source-independent.
