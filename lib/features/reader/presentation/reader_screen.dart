@@ -759,11 +759,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                               : _boxFit(session.fitMode),
                           quarterTurns: _rotationQuarterTurns,
                           backgroundColor: _backgroundColor,
-                          requestPriority: _currentVisiblePageIndices.contains(index)
+                          requestPriority:
+                              _currentVisiblePageIndices.contains(index)
                               ? PageRequestPriority.visible
                               : PageRequestPriority.preload,
-                          requestAllowed: _currentRequestWindowPageIndices.contains(index),
-                          requestPriority: _currentVisiblePageIndices.contains(index)
+                          requestAllowed: _currentRequestWindowPageIndices
+                              .contains(index),
+                          requestPriority:
+                              _currentVisiblePageIndices.contains(index)
                               ? PageRequestPriority.visible
                               : PageRequestPriority.preload,
                         ),
@@ -798,11 +801,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                   : _boxFit(session.fitMode),
                               quarterTurns: _rotationQuarterTurns,
                               backgroundColor: _backgroundColor,
-                              requestPriority: _currentVisiblePageIndices.contains(index)
+                              requestPriority:
+                                  _currentVisiblePageIndices.contains(index)
                                   ? PageRequestPriority.visible
                                   : PageRequestPriority.preload,
-                              requestAllowed: _currentRequestWindowPageIndices.contains(index),
-                              requestPriority: _currentVisiblePageIndices.contains(index)
+                              requestAllowed: _currentRequestWindowPageIndices
+                                  .contains(index),
+                              requestPriority:
+                                  _currentVisiblePageIndices.contains(index)
                                   ? PageRequestPriority.visible
                                   : PageRequestPriority.preload,
                             );
@@ -828,11 +834,19 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                         : _boxFit(session.fitMode),
                                     quarterTurns: _rotationQuarterTurns,
                                     backgroundColor: _backgroundColor,
-                                    requestPriority: _currentVisiblePageIndices.contains(index)
+                                    requestPriority:
+                                        _currentVisiblePageIndices.contains(
+                                          index,
+                                        )
                                         ? PageRequestPriority.visible
                                         : PageRequestPriority.preload,
-                                    requestAllowed: _currentRequestWindowPageIndices.contains(index),
-                                    requestPriority: _currentVisiblePageIndices.contains(index)
+                                    requestAllowed:
+                                        _currentRequestWindowPageIndices
+                                            .contains(index),
+                                    requestPriority:
+                                        _currentVisiblePageIndices.contains(
+                                          index,
+                                        )
                                         ? PageRequestPriority.visible
                                         : PageRequestPriority.preload,
                                   ),
@@ -995,6 +1009,7 @@ class _ReaderPageState extends State<_ReaderPage> {
       priority: widget.requestPriority,
     );
   }
+
   @override
   void initState() {
     super.initState();
@@ -1075,3 +1090,4 @@ class _ReaderPageState extends State<_ReaderPage> {
     },
   );
 }
+
