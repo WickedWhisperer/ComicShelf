@@ -694,10 +694,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
     final membership = await customSelect(
       '''SELECT 1 FROM comic_event_issue
       WHERE event_id = ? AND issue_id = ?''',
-      variables: [
-        Variable.withString(eventId),
-        Variable.withString(issueId),
-      ],
+      variables: [Variable.withString(eventId), Variable.withString(issueId)],
     ).get();
     if (membership.isEmpty) {
       throw ArgumentError.value(
@@ -756,22 +753,24 @@ class ComicShelfDatabase extends GeneratedDatabase {
       variables: [Variable.withString(eventId)],
     ).get();
 
-    return rows.map((row) {
-      final data = row.data;
-      return ComicEventIssueDisplay(
-        eventId: data['event_id'] as String,
-        issueId: data['issue_id'] as String,
-        position: data['position'] as int,
-        role: EventIssueRole.values.byName(data['role'] as String),
-        notes: data['notes'] as String?,
-        displayNumber: data['display_number'] as String,
-        issueTitle: data['issue_title'] as String?,
-        seriesTitle: data['series_title'] as String,
-        readStatus: data['read_status'] as String,
-        ownershipStatus: data['ownership_status'] as String,
-        isCompleted: (data['event_completed'] as int) == 1,
-      );
-    }).toList(growable: false);
+    return rows
+        .map((row) {
+          final data = row.data;
+          return ComicEventIssueDisplay(
+            eventId: data['event_id'] as String,
+            issueId: data['issue_id'] as String,
+            position: data['position'] as int,
+            role: EventIssueRole.values.byName(data['role'] as String),
+            notes: data['notes'] as String?,
+            displayNumber: data['display_number'] as String,
+            issueTitle: data['issue_title'] as String?,
+            seriesTitle: data['series_title'] as String,
+            readStatus: data['read_status'] as String,
+            ownershipStatus: data['ownership_status'] as String,
+            isCompleted: (data['event_completed'] as int) == 1,
+          );
+        })
+        .toList(growable: false);
   }
 
   Future<List<ComicEvent>> searchComicEvents(String query) async {
