@@ -235,9 +235,7 @@ class _ReadingOrderDetailScreenState
                     ),
                     if (selectedSeries != null)
                       FutureBuilder<List<ComicIssue>>(
-                        future: database.getIssuesForSeries(
-                          selectedSeries.id,
-                        ),
+                        future: database.getIssuesForSeries(selectedSeries.id),
                         builder: (context, snapshot) {
                           if (snapshot.connectionState !=
                               ConnectionState.done) {
@@ -345,10 +343,7 @@ class _ReadingOrderDetailScreenState
     label.dispose();
   }
 
-  Future<void> _setCompleted(
-    String entryId,
-    bool completed,
-  ) async {
+  Future<void> _setCompleted(String entryId, bool completed) async {
     final database = await ref.read(comicShelfDatabaseProvider.future);
     await database.setReadingOrderEntryCompleted(
       readingOrderId: widget.orderId,
@@ -418,11 +413,7 @@ class _ReadingOrderDetailScreenState
                   final completedIds = (progressSnapshot.data ?? [])
                       .map((item) => item.entryId)
                       .toSet();
-                  return _buildOrderBody(
-                    order,
-                    entries,
-                    completedIds,
-                  );
+                  return _buildOrderBody(order, entries, completedIds);
                 },
               );
             },
@@ -510,9 +501,7 @@ class _ReadingOrderDetailScreenState
                     final isCompleted = completedIds.contains(entry.id);
                     return ListTile(
                       key: ValueKey(entry.id),
-                      leading: CircleAvatar(
-                        child: Text('${index + 1}'),
-                      ),
+                      leading: CircleAvatar(child: Text('${index + 1}')),
                       title: Text(
                         entry.displayLabel,
                         style: TextStyle(
@@ -537,10 +526,8 @@ class _ReadingOrderDetailScreenState
                             )
                           : Checkbox(
                               value: isCompleted,
-                              onChanged: (value) => _setCompleted(
-                                entry.id,
-                                value ?? false,
-                              ),
+                              onChanged: (value) =>
+                                  _setCompleted(entry.id, value ?? false),
                             ),
                     );
                   },

@@ -380,9 +380,7 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
 
   void _openReadingOrders() {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const ReadingOrdersScreen(),
-      ),
+      MaterialPageRoute<void>(builder: (_) => const ReadingOrdersScreen()),
     );
   }
 

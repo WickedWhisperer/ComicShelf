@@ -51,11 +51,7 @@ void main() {
     tester,
   ) async {
     await database.insertSeries(
-      const ComicSeries(
-        id: 'series-xmen',
-        title: 'X-Men',
-        sortTitle: 'X-Men',
-      ),
+      const ComicSeries(id: 'series-xmen', title: 'X-Men', sortTitle: 'X-Men'),
     );
     await database.insertIssue(
       const ComicIssue(
@@ -66,10 +62,7 @@ void main() {
       ),
     );
     await database.insertReadingOrder(
-      const ReadingOrder(
-        id: 'order-krakoa',
-        title: 'Krakoa Era',
-      ),
+      const ReadingOrder(id: 'order-krakoa', title: 'Krakoa Era'),
     );
     await database.addReadingOrderEntry(
       const ReadingOrderEntry(
