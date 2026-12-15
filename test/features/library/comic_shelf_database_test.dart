@@ -3,7 +3,7 @@ import 'package:comic_shelf/features/library/domain/comic_import_candidate.dart'
 import 'package:comic_shelf/features/library/domain/comic_info_metadata.dart';
 import 'package:comic_shelf/features/library/domain/library_category.dart';
 import 'package:comic_shelf/features/library/domain/library_query.dart';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
