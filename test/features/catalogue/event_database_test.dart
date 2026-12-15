@@ -183,71 +183,73 @@ void main() {
       expect(eventRows, isEmpty);
     },
   );
-  test('event completion is independent from global issue read state', () async {
-    await seedIssues();
-    await database.insertComicEvent(
-      const ComicEvent(id: 'event-progress', title: 'Progress Event'),
-    );
-    await database.addIssueToComicEvent(
-      eventId: 'event-progress',
-      issueId: 'spider-1',
-      position: 0,
-      role: EventIssueRole.main,
-    );
-    await database.addIssueToComicEvent(
-      eventId: 'event-progress',
-      issueId: 'fantastic-1',
-      position: 1,
-      role: EventIssueRole.optional,
-    );
-
-    await database.setIssueReadStatus('spider-1', IssueReadingStatus.unread);
-    await database.setComicEventIssueCompleted(
-      eventId: 'event-progress',
-      issueId: 'spider-1',
-      completed: true,
-    );
-
-    expect(
-      await database.getCompletedComicEventIssueIds('event-progress'),
-      {'spider-1'},
-    );
-    expect(
-      (await database.getIssueTrackingLabels('spider-1'))['read'],
-      'unread',
-    );
-
-    final displays = await database.getComicEventIssueDisplays(
-      'event-progress',
-    );
-    expect(displays, hasLength(2));
-    expect(displays.first.seriesTitle, 'Amazing Spider-Man');
-    expect(displays.first.displayNumber, '1');
-    expect(displays.first.role, EventIssueRole.main);
-    expect(displays.first.isCompleted, isTrue);
-    expect(displays.last.role, EventIssueRole.optional);
-    expect(displays.last.isCompleted, isFalse);
-
-    await database.setComicEventIssueCompleted(
-      eventId: 'event-progress',
-      issueId: 'spider-1',
-      completed: false,
-    );
-    expect(
-      await database.getCompletedComicEventIssueIds('event-progress'),
-      isEmpty,
-    );
-
-    await expectLater(
-      database.setComicEventIssueCompleted(
+  test(
+    'event completion is independent from global issue read state',
+    () async {
+        await seedIssues();
+      await database.insertComicEvent(
+        const ComicEvent(id: 'event-progress', title: 'Progress Event'),
+      );
+      await database.addIssueToComicEvent(
         eventId: 'event-progress',
-        issueId: 'spider-2',
+        issueId: 'spider-1',
+        position: 0,
+        role: EventIssueRole.main,
+      );
+      await database.addIssueToComicEvent(
+        eventId: 'event-progress',
+        issueId: 'fantastic-1',
+        position: 1,
+        role: EventIssueRole.optional,
+      );
+  
+      await database.setIssueReadStatus('spider-1', IssueReadingStatus.unread);
+      await database.setComicEventIssueCompleted(
+        eventId: 'event-progress',
+        issueId: 'spider-1',
         completed: true,
-      ),
-      throwsArgumentError,
-    );
-  });
-
+      );
+  
+      expect(await database.getCompletedComicEventIssueIds('event-progress'), {
+        'spider-1',
+      });
+      expect(
+        (await database.getIssueTrackingLabels('spider-1'))['read'],
+        'unread',
+      );
+  
+      final displays = await database.getComicEventIssueDisplays(
+        'event-progress',
+      );
+      expect(displays, hasLength(2));
+      expect(displays.first.seriesTitle, 'Amazing Spider-Man');
+      expect(displays.first.displayNumber, '1');
+      expect(displays.first.role, EventIssueRole.main);
+      expect(displays.first.isCompleted, isTrue);
+      expect(displays.last.role, EventIssueRole.optional);
+      expect(displays.last.isCompleted, isFalse);
+  
+      await database.setComicEventIssueCompleted(
+        eventId: 'event-progress',
+        issueId: 'spider-1',
+        completed: false,
+      );
+      expect(
+        await database.getCompletedComicEventIssueIds('event-progress'),
+        isEmpty,
+      );
+  
+      await expectLater(
+        database.setComicEventIssueCompleted(
+          eventId: 'event-progress',
+          issueId: 'spider-2',
+          completed: true,
+        ),
+        throwsArgumentError,
+      );
+    });
+    },
+  );
   test('event progress cascades when an event membership is removed', () async {
     await seedIssues();
     await database.insertComicEvent(
@@ -272,5 +274,4 @@ void main() {
       isEmpty,
     );
   });
-
 }
