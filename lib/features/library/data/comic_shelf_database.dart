@@ -2361,10 +2361,8 @@ class ComicShelfDatabase extends GeneratedDatabase {
     List<String> categoryIds,
   ) => libraryCategoryDao.updateComicCategories(comicId, categoryIds);
 
-  Future<void> addCategoryToComics(
-    List<String> comicIds,
-    String categoryId,
-  ) => libraryCategoryDao.addCategoryToComics(comicIds, categoryId);
+  Future<void> addCategoryToComics(List<String> comicIds, String categoryId) =>
+      libraryCategoryDao.addCategoryToComics(comicIds, categoryId);
 
   Future<void> removeCategoryFromComics(
     List<String> comicIds,
