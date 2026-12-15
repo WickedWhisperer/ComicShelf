@@ -5714,3 +5714,8 @@ Schema v9 adds completion state keyed by reading-order entry, not by catalogue i
 The first reading-order UI slice is developed on `feat/reading-order-ui`. Browse opens a dedicated Reading orders screen; users can create local orders, add linked catalogue issues or preserve unavailable issues as unmatched labelled entries, inspect role labels, and toggle completion for linked entries. The detail view shows the first eligible next entry and order-level completion progress. Completion must continue to use schema v9's entry-scoped API and must not mutate global issue read/ownership/page state.
 
 This is not the full Milestone 4 UI: manual drag reordering, event/story-arc screens and progress, ownership/download indicators, issue-to-reader navigation, personal pull/wishlist collections and list import/export remain follow-up work. Keep unmatched entries visible and non-completable. Physical Android verification remains separate from CI.
+
+
+## 130. Milestone 4 manual reading-order reordering
+
+Reading-order entries can be manually reordered without changing their identity, issue links, roles, labels, notes or entry-scoped completion. Persist the complete ordered entry-ID sequence in one database transaction and normalize positions to a dense zero-based sequence. Validate that the submitted IDs contain every current entry exactly once. Use a collision-safe temporary position range because the table has a unique constraint on (reading_order_id, position). Reordering must not mutate global issue read state, ownership, reader page progress or event membership. Keep unmatched entries in the same sequence and allow them to be reordered.
