@@ -132,8 +132,8 @@ void main() {
       await database.addReadingOrderEntry(entry);
     }
 
-    await tester.view.setPhysicalSize(const Size(800, 1400));
-    await tester.view.setDevicePixelRatio(1);
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
