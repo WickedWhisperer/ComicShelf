@@ -8,6 +8,7 @@ import '../domain/comic_import_candidate.dart';
 import '../../catalogue/domain/catalogue_models.dart';
 import '../../catalogue/domain/issue_number_sort.dart';
 import '../../catalogue/domain/issue_matcher.dart';
+import '../../catalogue/domain/event_models.dart';
 import '../domain/library_category.dart';
 import '../domain/library_query.dart';
 import '../domain/local_comic.dart';
@@ -24,7 +25,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
@@ -133,6 +134,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
       );
       await _createCatalogueTables();
       await _createMetadataCandidateTable();
+      await _createEventTables();
     },
     onUpgrade: (migrator, from, to) async {
       if (from < 2) {
@@ -212,6 +214,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
       }
       if (from < 6) {
         await _createMetadataCandidateTable();
+      }
+      if (from < 7) {
+        await _createEventTables();
       }
     },
     beforeOpen: (details) async {
@@ -475,6 +480,209 @@ class ComicShelfDatabase extends GeneratedDatabase {
     await customStatement(
       'CREATE INDEX metadata_candidate_pending ON metadata_field_candidate(status, entity_type, entity_id, field_name)',
     );
+  }
+
+  Future<void> _createEventTables() async {
+    await customStatement('''
+      CREATE TABLE story_arc (
+        id TEXT PRIMARY KEY NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT,
+        start_year INTEGER,
+        end_year INTEGER,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX story_arc_title ON story_arc(title COLLATE NOCASE)',
+    );
+    await customStatement('''
+      CREATE TABLE comic_event (
+        id TEXT PRIMARY KEY NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT,
+        start_year INTEGER,
+        end_year INTEGER,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX comic_event_title ON comic_event(title COLLATE NOCASE)',
+    );
+    await customStatement('''
+      CREATE TABLE story_arc_issue (
+        arc_id TEXT NOT NULL REFERENCES story_arc(id) ON DELETE CASCADE,
+        issue_id TEXT NOT NULL REFERENCES issue(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL DEFAULT 0,
+        notes TEXT,
+        PRIMARY KEY(arc_id, issue_id)
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX story_arc_issue_order ON story_arc_issue(arc_id, position, issue_id)',
+    );
+    await customStatement('''
+      CREATE TABLE comic_event_issue (
+        event_id TEXT NOT NULL REFERENCES comic_event(id) ON DELETE CASCADE,
+        issue_id TEXT NOT NULL REFERENCES issue(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL DEFAULT 0,
+        role TEXT NOT NULL CHECK(role IN (
+          'main', 'tieIn', 'prologue', 'epilogue', 'recap', 'optional', 'alternatePath'
+        )),
+        notes TEXT,
+        PRIMARY KEY(event_id, issue_id)
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX comic_event_issue_order ON comic_event_issue(event_id, position, issue_id)',
+    );
+  }
+
+  Future<void> insertStoryArc(StoryArc arc) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await customInsert(
+      '''INSERT INTO story_arc (
+        id, title, description, start_year, end_year, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)''',
+      variables: [
+        Variable.withString(arc.id),
+        Variable.withString(arc.title.trim()),
+        Variable<String>(arc.description),
+        Variable<int>(arc.startYear),
+        Variable<int>(arc.endYear),
+        Variable.withInt(now),
+        Variable.withInt(now),
+      ],
+    );
+  }
+
+  Future<void> insertComicEvent(ComicEvent event) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await customInsert(
+      '''INSERT INTO comic_event (
+        id, title, description, start_year, end_year, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)''',
+      variables: [
+        Variable.withString(event.id),
+        Variable.withString(event.title.trim()),
+        Variable<String>(event.description),
+        Variable<int>(event.startYear),
+        Variable<int>(event.endYear),
+        Variable.withInt(now),
+        Variable.withInt(now),
+      ],
+    );
+  }
+
+  Future<void> addIssueToStoryArc({
+    required String arcId,
+    required String issueId,
+    int position = 0,
+    String? notes,
+  }) async {
+    if (position < 0) {
+      throw ArgumentError.value(position, 'position', 'Must not be negative.');
+    }
+    await customInsert(
+      '''INSERT INTO story_arc_issue (arc_id, issue_id, position, notes)
+      VALUES (?, ?, ?, ?)''',
+      variables: [
+        Variable.withString(arcId),
+        Variable.withString(issueId),
+        Variable.withInt(position),
+        Variable<String>(notes),
+      ],
+    );
+  }
+
+  Future<void> addIssueToComicEvent({
+    required String eventId,
+    required String issueId,
+    int position = 0,
+    EventIssueRole role = EventIssueRole.main,
+    String? notes,
+  }) async {
+    if (position < 0) {
+      throw ArgumentError.value(position, 'position', 'Must not be negative.');
+    }
+    await customInsert(
+      '''INSERT INTO comic_event_issue (
+        event_id, issue_id, position, role, notes
+      ) VALUES (?, ?, ?, ?, ?)''',
+      variables: [
+        Variable.withString(eventId),
+        Variable.withString(issueId),
+        Variable.withInt(position),
+        Variable.withString(role.name),
+        Variable<String>(notes),
+      ],
+    );
+  }
+
+  Future<List<StoryArcIssue>> getIssuesForStoryArc(String arcId) async {
+    final rows = await customSelect(
+      '''SELECT arc_id, issue_id, position, notes
+      FROM story_arc_issue WHERE arc_id = ?
+      ORDER BY position, issue_id''',
+      variables: [Variable.withString(arcId)],
+    ).get();
+    return rows
+        .map(
+          (row) => StoryArcIssue(
+            arcId: row.data['arc_id'] as String,
+            issueId: row.data['issue_id'] as String,
+            position: row.data['position'] as int,
+            notes: row.data['notes'] as String?,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  Future<List<ComicEventIssue>> getIssuesForComicEvent(String eventId) async {
+    final rows = await customSelect(
+      '''SELECT event_id, issue_id, position, role, notes
+      FROM comic_event_issue WHERE event_id = ?
+      ORDER BY position, issue_id''',
+      variables: [Variable.withString(eventId)],
+    ).get();
+    return rows
+        .map(
+          (row) => ComicEventIssue(
+            eventId: row.data['event_id'] as String,
+            issueId: row.data['issue_id'] as String,
+            position: row.data['position'] as int,
+            role: EventIssueRole.values.byName(row.data['role'] as String),
+            notes: row.data['notes'] as String?,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  Future<List<ComicEvent>> searchComicEvents(String query) async {
+    final normalized = query.trim();
+    final rows = await customSelect(
+      '''SELECT id, title, description, start_year, end_year
+      FROM comic_event
+      WHERE ? = '' OR instr(lower(title), lower(?)) > 0
+      ORDER BY coalesce(start_year, 999999), title COLLATE NOCASE''',
+      variables: [
+        Variable.withString(normalized),
+        Variable.withString(normalized),
+      ],
+    ).get();
+    return rows
+        .map(
+          (row) => ComicEvent(
+            id: row.data['id'] as String,
+            title: row.data['title'] as String,
+            description: row.data['description'] as String?,
+            startYear: row.data['start_year'] as int?,
+            endYear: row.data['end_year'] as int?,
+          ),
+        )
+        .toList(growable: false);
   }
 
   Future<void> insertPublisher(Publisher publisher) async {
