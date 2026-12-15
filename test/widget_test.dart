@@ -74,6 +74,10 @@ void main() {
       expect(find.text('Favorites · 0'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Manage categories'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Add category'));
       await tester.pumpAndSettle();
       expect(find.text('New category'), findsOneWidget);
