@@ -251,22 +251,27 @@ void main() {
     expect(sizeSorted.map((comic) => comic.id), ['comic-a', 'comic-z']);
   });
 
+  test(
+    'category DAO exposes the same transactional category contract',
+    () async {
+      final dao = database.libraryCategoryDao;
+      final firstId = await dao.createCategory('Reading');
+      final secondId = await dao.createCategory('Favorites');
 
-  test('category DAO exposes the same transactional category contract', () async {
-    final dao = database.libraryCategoryDao;
-    final firstId = await dao.createCategory('Reading');
-    final secondId = await dao.createCategory('Favorites');
+      final categories = await dao.getCategories();
 
-    final categories = await dao.getCategories();
-
-    expect(categories.map((category) => category.name), ['Reading', 'Favorites']);
-    expect(categories.map((category) => category.position), [0, 1]);
-    expect(secondId, isNot(firstId));
-    await expectLater(
-      dao.createCategory('reading'),
-      throwsA(isA<CategoryNameAlreadyExistsException>()),
-    );
-  });
+      expect(categories.map((category) => category.name), [
+        'Reading',
+        'Favorites',
+      ]);
+      expect(categories.map((category) => category.position), [0, 1]);
+      expect(secondId, isNot(firstId));
+      await expectLater(
+        dao.createCategory('reading'),
+        throwsA(isA<CategoryNameAlreadyExistsException>()),
+      );
+    },
+  );
 
   group('category integrity', () {
     test(
