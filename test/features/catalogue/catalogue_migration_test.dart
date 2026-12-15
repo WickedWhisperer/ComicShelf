@@ -208,10 +208,9 @@ void main() {
         issueId: 'issue-v9',
         completed: true,
       );
-      expect(
-        await database.getCompletedComicEventIssueIds('event-v9'),
-        {'issue-v9'},
-      );
+      expect(await database.getCompletedComicEventIssueIds('event-v9'), {
+        'issue-v9',
+      });
 
       await database.customStatement(
         "DELETE FROM comic_event_issue WHERE event_id = 'event-v9' AND issue_id = 'issue-v9'",
@@ -225,5 +224,4 @@ void main() {
       await directory.delete(recursive: true);
     }
   });
-
 }
