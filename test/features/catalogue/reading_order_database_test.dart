@@ -251,6 +251,24 @@ void main() {
       expect(progress, hasLength(1));
       expect(progress.single.entryId, 'entry-1');
 
+      await database.insertReadingOrder(
+        const ReadingOrder(id: 'order-2', title: 'Independent progress'),
+      );
+      await database.addReadingOrderEntry(
+        const ReadingOrderEntry(
+          id: 'entry-1-second-order',
+          readingOrderId: 'order-2',
+          issueId: 'spider-1',
+          position: 0,
+          displayLabel: 'Amazing Spider-Man #1',
+        ),
+      );
+      expect(await database.getReadingOrderProgress('order-2'), isEmpty);
+      expect(
+        (await database.getNextReadingOrderEntry('order-2'))?.id,
+        'entry-1-second-order',
+      );
+
       final nextIncludingOptional = await database.getNextReadingOrderEntry(
         'order-1',
         afterEntryId: 'entry-1',
