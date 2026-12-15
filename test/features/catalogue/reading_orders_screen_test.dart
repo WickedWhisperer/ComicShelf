@@ -103,4 +103,50 @@ void main() {
     final issueState = await database.getIssueTrackingState('issue-xmen-1');
     expect(issueState.readStatus, IssueReadingStatus.unread);
   });
+  testWidgets('reading order entries can be manually reordered', (
+    tester,
+  ) async {
+    await database.insertReadingOrder(
+      const ReadingOrder(id: 'order-sort', title: 'Manual order'),
+    );
+    for (final entry in [
+      const ReadingOrderEntry(
+        id: 'first',
+        readingOrderId: 'order-sort',
+        position: 0,
+        displayLabel: 'First issue',
+      ),
+      const ReadingOrderEntry(
+        id: 'second',
+        readingOrderId: 'order-sort',
+        position: 1,
+        displayLabel: 'Second issue',
+      ),
+      const ReadingOrderEntry(
+        id: 'third',
+        readingOrderId: 'order-sort',
+        position: 2,
+        displayLabel: 'Third issue',
+      ),
+    ]) {
+      await database.addReadingOrderEntry(entry);
+    }
+
+    await tester.view.setPhysicalSize(const Size(800, 1400));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(buildApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Manual order'));
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byIcon(Icons.drag_handle).first, const Offset(0, 260));
+    await tester.pumpAndSettle();
+
+    final reordered = await database.getReadingOrderEntries('order-sort');
+    expect(reordered.map((entry) => entry.id), ['second', 'third', 'first']);
+  });
+
 }
