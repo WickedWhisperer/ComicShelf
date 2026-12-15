@@ -171,6 +171,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         _opening = false;
       });
       documentAdopted = true;
+      _updatePageRequestWindow();
       unawaited(_saveReaderPreferences());
 
       if (mode == ReaderPresentationMode.continuousVertical) {
@@ -311,6 +312,37 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     if (selected != null && mounted) _goToPage(selected.pageIndex);
   }
 
+  Set<int> get _currentVisiblePageIndices {
+    final session = _session;
+    if (session == null) return const {};
+    if (_presentationMode == ReaderPresentationMode.continuousVertical) {
+      return {session.currentPageIndex};
+    }
+    final groups = _pageGroups;
+    final groupIndex = readerPageGroupIndexForPage(
+      groups,
+      session.currentPageIndex,
+    );
+    if (groupIndex < 0) return {session.currentPageIndex};
+    return groups[groupIndex].pageIndices.toSet();
+  }
+
+  void _updatePageRequestWindow() {
+    final document = _document;
+    if (document == null || _session == null) return;
+    final visible = _currentVisiblePageIndices;
+    final preload = <int>{};
+    for (final pageIndex in visible) {
+      if (pageIndex > 0) preload.add(pageIndex - 1);
+      if (pageIndex + 1 < document.pageCount) preload.add(pageIndex + 1);
+    }
+    preload.removeAll(visible);
+    document.updatePageRequestWindow(
+      visiblePageIndices: visible,
+      preloadPageIndices: preload,
+    );
+  }
+
   void _scheduleProgressSave() {
     _progressTimer?.cancel();
     _progressTimer = Timer(const Duration(milliseconds: 500), _saveProgress);
@@ -354,6 +386,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     final session = _session;
     if (session == null) return;
     session.goTo(index);
+    _updatePageRequestWindow();
     if (_presentationMode == ReaderPresentationMode.continuousVertical) {
       if (_verticalController.hasClients) {
         final height = _verticalController.position.viewportDimension;
@@ -414,6 +447,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     final page = (position.pixels / position.viewportDimension).round();
     if (page != session.currentPageIndex) {
       session.goTo(page);
+      _updatePageRequestWindow();
       _scheduleProgressSave();
       if (mounted) setState(() {});
     }
@@ -446,6 +480,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         );
       }
     });
+    _updatePageRequestWindow();
     if (mode == ReaderPresentationMode.continuousVertical) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_verticalController.hasClients) {
@@ -475,6 +510,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       );
     }
     setState(() {});
+    _updatePageRequestWindow();
   }
 
   Future<void> _showReaderSettings() async {
@@ -712,6 +748,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                               : _boxFit(session.fitMode),
                           quarterTurns: _rotationQuarterTurns,
                           backgroundColor: _backgroundColor,
+                          requestPriority: _currentVisiblePageIndices.contains(index)
+                              ? PageRequestPriority.visible
+                              : PageRequestPriority.preload,
                         ),
                       )
                     : PageView.builder(
@@ -727,6 +766,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                           );
                           _scheduleProgressSave();
                           setState(() {});
+                          _updatePageRequestWindow();
                         },
                         itemBuilder: (context, groupIndex) {
                           final group = _pageGroups[groupIndex];
@@ -743,6 +783,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                   : _boxFit(session.fitMode),
                               quarterTurns: _rotationQuarterTurns,
                               backgroundColor: _backgroundColor,
+                              requestPriority: _currentVisiblePageIndices.contains(index)
+                                  ? PageRequestPriority.visible
+                                  : PageRequestPriority.preload,
                             );
                           }
                           final indices =
@@ -766,6 +809,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                         : _boxFit(session.fitMode),
                                     quarterTurns: _rotationQuarterTurns,
                                     backgroundColor: _backgroundColor,
+                                    requestPriority: _currentVisiblePageIndices.contains(index)
+                                        ? PageRequestPriority.visible
+                                        : PageRequestPriority.preload,
                                   ),
                                 ),
                             ],
@@ -897,6 +943,7 @@ class _ReaderPage extends StatefulWidget {
     required this.fit,
     required this.quarterTurns,
     required this.backgroundColor,
+    required this.requestPriority,
   });
   final ComicDocument document;
   final int pageIndex;
@@ -905,6 +952,7 @@ class _ReaderPage extends StatefulWidget {
   final BoxFit fit;
   final int quarterTurns;
   final Color backgroundColor;
+  final PageRequestPriority requestPriority;
   @override
   State<_ReaderPage> createState() => _ReaderPageState();
 }
@@ -915,6 +963,7 @@ class _ReaderPageState extends State<_ReaderPage> {
     widget.pageIndex,
     targetWidth: widget.targetWidth,
     targetHeight: widget.targetHeight,
+    priority: widget.requestPriority,
   );
   @override
   void initState() {
@@ -928,7 +977,8 @@ class _ReaderPageState extends State<_ReaderPage> {
     if (oldWidget.document != widget.document ||
         oldWidget.pageIndex != widget.pageIndex ||
         oldWidget.targetWidth != widget.targetWidth ||
-        oldWidget.targetHeight != widget.targetHeight) {
+        oldWidget.targetHeight != widget.targetHeight ||
+        oldWidget.requestPriority != widget.requestPriority) {
       _page = _load();
     }
   }
