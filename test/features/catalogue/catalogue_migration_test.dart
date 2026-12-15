@@ -48,7 +48,7 @@ void main() {
         final progressTable = await database
             .customSelect(
               "SELECT name FROM sqlite_master WHERE type = 'table' "
-            "AND name = 'reading_order_entry_progress'",
+              "AND name = 'reading_order_entry_progress'",
             )
             .get();
         expect(progressTable, hasLength(1));
