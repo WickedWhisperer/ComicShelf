@@ -765,10 +765,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                               : PageRequestPriority.preload,
                           requestAllowed: _currentRequestWindowPageIndices
                               .contains(index),
-                          requestPriority:
-                              _currentVisiblePageIndices.contains(index)
-                              ? PageRequestPriority.visible
-                              : PageRequestPriority.preload,
                         ),
                       )
                     : PageView.builder(
@@ -807,10 +803,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                   : PageRequestPriority.preload,
                               requestAllowed: _currentRequestWindowPageIndices
                                   .contains(index),
-                              requestPriority:
-                                  _currentVisiblePageIndices.contains(index)
-                                  ? PageRequestPriority.visible
-                                  : PageRequestPriority.preload,
                             );
                           }
                           final indices =
@@ -843,12 +835,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                     requestAllowed:
                                         _currentRequestWindowPageIndices
                                             .contains(index),
-                                    requestPriority:
-                                        _currentVisiblePageIndices.contains(
-                                          index,
-                                        )
-                                        ? PageRequestPriority.visible
-                                        : PageRequestPriority.preload,
                                   ),
                                 ),
                             ],
