@@ -5719,3 +5719,10 @@ This is not the full Milestone 4 UI: manual drag reordering, event/story-arc scr
 ## 130. Milestone 4 manual reading-order reordering
 
 Reading-order entries can be manually reordered without changing their identity, issue links, roles, labels, notes or entry-scoped completion. Persist the complete ordered entry-ID sequence in one database transaction and normalize positions to a dense zero-based sequence. Validate that the submitted IDs contain every current entry exactly once. Use a collision-safe temporary position range because the table has a unique constraint on (reading_order_id, position). Reordering must not mutate global issue read state, ownership, reader page progress or event membership. Keep unmatched entries in the same sequence and allow them to be reordered.
+
+
+## 131. Milestone 4 event-scoped progress and presentation
+
+Schema v10 adds completion state keyed by `(event_id, issue_id)` for an issue's membership in a specific comic event. It references the composite primary key of `comic_event_issue`, so removing an event membership removes only that membership's progress. Event completion is independent from global `user_issue_state`, ownership, reader page progress and reading-order entry completion. Validate membership before writing progress; do not allow progress for an issue that is not part of the event.
+
+The Browse event workflow creates local events, attaches catalogue issues across series, displays typed roles and shows global read/ownership state as separate information. The event checkbox updates only event-scoped progress. This is not a claim that all Milestone 4 work is complete: story-arc presentation/progress, missing-issue placeholders, event reordering, direct issue-to-reader navigation, download availability, pull/wishlist collections and validated list import/export remain follow-ups. Physical Android verification remains separate from CI.
