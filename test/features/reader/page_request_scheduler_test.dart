@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:comic_shelf/features/reader/data/page_request_scheduler.dart';
+import 'package:comic_shelf/features/reader/domain/comic_document.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
