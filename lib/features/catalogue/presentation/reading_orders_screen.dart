@@ -351,7 +351,6 @@ class _ReadingOrderDetailScreenState
     int oldIndex,
     int newIndex,
   ) async {
-    if (newIndex > oldIndex) newIndex -= 1;
     if (oldIndex == newIndex) return;
 
     final reordered = List<ReadingOrderEntry>.of(entries);
@@ -517,7 +516,7 @@ class _ReadingOrderDetailScreenState
                 )
               : ReorderableListView.builder(
                   buildDefaultDragHandles: false,
-                  onReorder: (oldIndex, newIndex) =>
+                  onReorderItem: (oldIndex, newIndex) =>
                       _reorderEntries(entries, oldIndex, newIndex),
                   padding: const EdgeInsets.only(bottom: 24),
                   itemCount: entries.length,
