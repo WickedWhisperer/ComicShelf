@@ -26,6 +26,11 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Temporary formatter diagnostic
+        run: |
+          dart format .
+          git diff -- lib/features/catalogue/presentation/catalogue_providers.dart lib/features/catalogue/presentation/catalogue_screen.dart lib/features/catalogue/presentation/comic_events_screen.dart lib/features/library/data/comic_shelf_database.dart test/features/catalogue/comic_events_screen_test.dart test/features/catalogue/event_database_test.dart
+
       - name: Format Dart sources
         run: dart format --output=none --set-exit-if-changed .
 
