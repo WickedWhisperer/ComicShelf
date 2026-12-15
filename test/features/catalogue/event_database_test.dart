@@ -55,7 +55,9 @@ void main() {
     );
   }
 
-  test('creates schema v7 and persists cross-series events and story arcs', () async {
+  test(
+    'creates schema v7 and persists cross-series events and story arcs',
+    () async {
     final version = await database
         .customSelect('PRAGMA user_version')
         .getSingle();
@@ -129,11 +131,12 @@ void main() {
     expect(eventIssues.first.role, EventIssueRole.prologue);
     expect(eventIssues.last.notes, 'Main event issue');
 
-    expect(
-      (await database.searchComicEvents('world')).single.id,
-      'event-crossover',
-    );
-  });
+      expect(
+        (await database.searchComicEvents('world')).single.id,
+        'event-crossover',
+      );
+    },
+  );
 
   test('rejects negative positions and duplicate issue membership', () async {
     await seedIssues();
@@ -162,7 +165,9 @@ void main() {
     );
   });
 
-  test('event and arc memberships cascade when their issue is deleted', () async {
+  test(
+    'event and arc memberships cascade when their issue is deleted',
+    () async {
     await seedIssues();
     await database.insertStoryArc(
       const StoryArc(id: 'arc-1', title: 'Arc'),
@@ -184,5 +189,6 @@ void main() {
     final eventRows = await database.getIssuesForComicEvent('event-1');
     expect(arcRows, isEmpty);
     expect(eventRows, isEmpty);
-  });
+    },
+  );
 }
