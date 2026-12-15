@@ -1,0 +1,23 @@
+name: Temporary reading-order formatter
+on:
+  push:
+    branches:
+      - feat/reading-order-reordering
+    paths:
+      - .github/workflows/temp-reading-order-format.yml
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+          cache: true
+      - name: Format changed Dart files and print patch
+        run: |
+          dart format test/features/catalogue/reading_order_database_test.dart test/features/catalogue/reading_orders_screen_test.dart
+          git diff -- test/features/catalogue/reading_order_database_test.dart test/features/catalogue/reading_orders_screen_test.dart
