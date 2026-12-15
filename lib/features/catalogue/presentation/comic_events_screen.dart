@@ -246,8 +246,12 @@ class _ComicEventDetailScreenState
       return;
     }
 
-    final existingEntries = await database.getIssuesForComicEvent(widget.event.id);
-    final existingIssueIds = existingEntries.map((entry) => entry.issueId).toSet();
+    final existingEntries = await database.getIssuesForComicEvent(
+      widget.event.id,
+    );
+    final existingIssueIds = existingEntries
+        .map((entry) => entry.issueId)
+        .toSet();
     var selectedSeriesId = series.first.id;
     String? selectedIssueId;
     var role = EventIssueRole.main;
@@ -293,7 +297,8 @@ class _ComicEventDetailScreenState
                     FutureBuilder<List<ComicIssue>>(
                       future: database.getIssuesForSeries(selectedSeries.id),
                       builder: (context, snapshot) {
-                        if (snapshot.connectionState != ConnectionState.done) {
+                        if (snapshot.connectionState !=
+                            ConnectionState.done) {
                           return const Padding(
                             padding: EdgeInsets.all(12),
                             child: LinearProgressIndicator(),
@@ -304,9 +309,13 @@ class _ComicEventDetailScreenState
                             title: Text('Could not load this series.'),
                           );
                         }
-                        final issues = (snapshot.data ?? const <ComicIssue>[])
-                            .where((issue) => !existingIssueIds.contains(issue.id))
-                            .toList();
+                        final issues =
+                            (snapshot.data ?? const <ComicIssue>[])
+                                .where(
+                                  (issue) =>
+                                      !existingIssueIds.contains(issue.id),
+                                )
+                                .toList();
                         if (issues.isEmpty) {
                           return const ListTile(
                             title: Text('No unadded issues in this series.'),
