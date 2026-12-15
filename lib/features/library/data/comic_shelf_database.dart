@@ -2341,15 +2341,20 @@ class ComicShelfDatabase extends GeneratedDatabase {
     );
   }
 
-  Future<List<LibraryCategory>> getCategories() => libraryCategoryDao.getCategories();
+  Future<List<LibraryCategory>> getCategories() =>
+      libraryCategoryDao.getCategories();
 
-  Future<String> createCategory(String name) => libraryCategoryDao.createCategory(name);
+  Future<String> createCategory(String name) =>
+      libraryCategoryDao.createCategory(name);
 
-  Future<void> renameCategory(String id, String name) => libraryCategoryDao.renameCategory(id, name);
+  Future<void> renameCategory(String id, String name) =>
+      libraryCategoryDao.renameCategory(id, name);
 
-  Future<void> setCategoryHidden(String id, bool hidden) => libraryCategoryDao.setCategoryHidden(id, hidden);
+  Future<void> setCategoryHidden(String id, bool hidden) =>
+      libraryCategoryDao.setCategoryHidden(id, hidden);
 
-  Future<void> deleteCategory(String id) => libraryCategoryDao.deleteCategory(id);
+  Future<void> deleteCategory(String id) =>
+      libraryCategoryDao.deleteCategory(id);
 
   Future<void> updateComicCategories(String comicId, List<String> categoryIds) =>
       libraryCategoryDao.updateComicCategories(comicId, categoryIds);
