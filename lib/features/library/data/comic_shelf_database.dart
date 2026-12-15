@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../domain/comic_import_candidate.dart';
+import 'library_category_dao.dart';
 import '../../catalogue/domain/catalogue_models.dart';
 import '../../catalogue/domain/issue_number_sort.dart';
 import '../../catalogue/domain/issue_matcher.dart';
@@ -18,6 +19,8 @@ import '../../reader/domain/reader_bookmark.dart';
 
 class ComicShelfDatabase extends GeneratedDatabase {
   ComicShelfDatabase(super.executor);
+
+  late final LibraryCategoryDao libraryCategoryDao = LibraryCategoryDao(this);
 
   static Future<ComicShelfDatabase> open() async {
     final directory = await getApplicationSupportDirectory();
@@ -2338,140 +2341,24 @@ class ComicShelfDatabase extends GeneratedDatabase {
     );
   }
 
-  Future<List<LibraryCategory>> getCategories() async {
-    final rows = await customSelect('''
-      SELECT c.id, c.name, c.position, c.is_hidden, COUNT(a.comic_id) AS item_count
-      FROM library_categories c
-      LEFT JOIN comic_category_assignments a ON a.category_id = c.id
-      GROUP BY c.id
-      ORDER BY c.position ASC, c.name COLLATE NOCASE ASC
-    ''').get();
-    return rows
-        .map(
-          (row) => LibraryCategory(
-            id: row.data['id'] as String,
-            name: row.data['name'] as String,
-            position: row.data['position'] as int,
-            hidden: (row.data['is_hidden'] as int) == 1,
-            itemCount: row.data['item_count'] as int,
-          ),
-        )
-        .toList(growable: false);
-  }
+  Future<List<LibraryCategory>> getCategories() => libraryCategoryDao.getCategories();
 
-  Future<String> createCategory(String name) async {
-    final normalized = name.trim();
-    if (normalized.isEmpty) {
-      throw ArgumentError('Category name cannot be empty.');
-    }
+  Future<String> createCategory(String name) => libraryCategoryDao.createCategory(name);
 
-    return transaction(() async {
-      final existing = await customSelect(
-        'SELECT id FROM library_categories WHERE lower(name) = lower(?) LIMIT 1',
-        variables: [Variable.withString(normalized)],
-      ).get();
-      if (existing.isNotEmpty) {
-        throw CategoryNameAlreadyExistsException(normalized);
-      }
-      final row = await customSelect(
-        'SELECT coalesce(max(position), -1) + 1 AS next_position FROM library_categories',
-      ).getSingle();
-      final id = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
-      await customInsert(
-        'INSERT INTO library_categories (id, name, position, created_at) VALUES (?, ?, ?, ?)',
-        variables: [
-          Variable.withString(id),
-          Variable.withString(normalized),
-          Variable.withInt(row.data['next_position'] as int),
-          Variable.withInt(DateTime.now().millisecondsSinceEpoch),
-        ],
-      );
-      return id;
-    });
-  }
+  Future<void> renameCategory(String id, String name) => libraryCategoryDao.renameCategory(id, name);
 
-  Future<void> renameCategory(String id, String name) async {
-    final normalized = name.trim();
-    if (normalized.isEmpty) {
-      throw ArgumentError('Category name cannot be empty.');
-    }
-    await transaction(() async {
-      final existing = await customSelect(
-        'SELECT id FROM library_categories WHERE lower(name) = lower(?) AND id <> ? LIMIT 1',
-        variables: [Variable.withString(normalized), Variable.withString(id)],
-      ).get();
-      if (existing.isNotEmpty) {
-        throw CategoryNameAlreadyExistsException(normalized);
-      }
-      await customUpdate(
-        'UPDATE library_categories SET name = ? WHERE id = ?',
-        variables: [Variable.withString(normalized), Variable.withString(id)],
-      );
-    });
-  }
+  Future<void> setCategoryHidden(String id, bool hidden) => libraryCategoryDao.setCategoryHidden(id, hidden);
 
-  Future<void> setCategoryHidden(String id, bool hidden) async {
-    await customUpdate(
-      'UPDATE library_categories SET is_hidden = ? WHERE id = ?',
-      variables: [Variable.withInt(hidden ? 1 : 0), Variable.withString(id)],
-    );
-  }
+  Future<void> deleteCategory(String id) => libraryCategoryDao.deleteCategory(id);
 
-  Future<void> deleteCategory(String id) async {
-    await customStatement('DELETE FROM library_categories WHERE id = ?', [id]);
-  }
+  Future<void> updateComicCategories(String comicId, List<String> categoryIds) =>
+      libraryCategoryDao.updateComicCategories(comicId, categoryIds);
 
-  Future<void> updateComicCategories(
-    String comicId,
-    List<String> categoryIds,
-  ) async {
-    await transaction(() async {
-      await customStatement(
-        'DELETE FROM comic_category_assignments WHERE comic_id = ?',
-        [comicId],
-      );
-      for (final categoryId in categoryIds.toSet()) {
-        await customInsert(
-          'INSERT INTO comic_category_assignments (comic_id, category_id) VALUES (?, ?)',
-          variables: [
-            Variable.withString(comicId),
-            Variable.withString(categoryId),
-          ],
-        );
-      }
-    });
-  }
+  Future<void> addCategoryToComics(List<String> comicIds, String categoryId) =>
+      libraryCategoryDao.addCategoryToComics(comicIds, categoryId);
 
-  Future<void> addCategoryToComics(
-    List<String> comicIds,
-    String categoryId,
-  ) async {
-    await transaction(() async {
-      for (final comicId in comicIds) {
-        await customInsert(
-          'INSERT INTO comic_category_assignments (comic_id, category_id) VALUES (?, ?) ON CONFLICT(comic_id, category_id) DO NOTHING',
-          variables: [
-            Variable.withString(comicId),
-            Variable.withString(categoryId),
-          ],
-        );
-      }
-    });
-  }
-
-  Future<void> removeCategoryFromComics(
-    List<String> comicIds,
-    String categoryId,
-  ) async {
-    if (comicIds.isEmpty) {
-      return;
-    }
-    final placeholders = List.filled(comicIds.length, '?').join(', ');
-    await customStatement(
-      'DELETE FROM comic_category_assignments WHERE category_id = ? AND comic_id IN ($placeholders)',
-      [categoryId, ...comicIds],
-    );
-  }
+  Future<void> removeCategoryFromComics(List<String> comicIds, String categoryId) =>
+      libraryCategoryDao.removeCategoryFromComics(comicIds, categoryId);
 
   Future<void> updateMetadataOverrides({
     required String comicId,
