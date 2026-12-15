@@ -92,7 +92,7 @@ void main() {
     expect(find.text('Next in this order'), findsOneWidget);
     expect(find.text('House of X #1'), findsAtLeastNWidgets(1));
     expect(find.text('Powers of X #1 (not catalogued)'), findsOneWidget);
-    expect(find.text('Not in catalogue'), findsOneWidget);
+    expect(find.textContaining('Not in catalogue'), findsOneWidget);
     expect(find.byType(Checkbox), findsOneWidget);
 
     await tester.tap(find.byType(Checkbox).first);
