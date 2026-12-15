@@ -2,13 +2,6 @@ import 'dart:async';
 
 import '../domain/comic_document.dart';
 
-class PageRequestCancelledException implements Exception {
-  const PageRequestCancelledException();
-
-  @override
-  String toString() => 'The queued page request is no longer needed.';
-}
-
 /// Schedules page work with visible pages ahead of speculative preloads.
 class PageRequestScheduler {
   PageRequestScheduler({this.maxConcurrentRequests = 1})
