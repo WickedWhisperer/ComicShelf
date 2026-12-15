@@ -8,6 +8,13 @@ enum PageFitMode { fitScreen, fitWidth, fitHeight, originalSize }
 
 enum PageRequestPriority { preload, visible }
 
+class PageRequestCancelledException implements Exception {
+  const PageRequestCancelledException();
+
+  @override
+  String toString() => 'The page request is no longer needed.';
+}
+
 class ComicPageDescriptor {
   const ComicPageDescriptor({
     required this.pageIndex,
