@@ -10,7 +10,7 @@ Compared ComicShelf's current Flutter reader with the Mihon and Komikku reader l
 
 ### Reader controls and layout
 
-The reader placed back, title, add-bookmark, bookmarks, direction, reading mode, cover pairing, rotation, crop, background and fit controls in one top Row. The row had several fixed-size icon buttons and popup buttons, so a compact phone width could not accommodate it. The reader already had a bottom page slider and tap-zone navigation, but the top bar mixed primary actions and every advanced setting.
+Before the reader UI follow-ups, the reader placed back, title, bookmark, direction, reading mode, cover pairing, rotation, crop, background and fit controls in one top Row. PR #27 compacted the toolbar, and PR #31 (merged 15 December 2026) moved advanced controls into a grouped, scrollable settings bottom sheet. The top bar now focuses on back/title/bookmark/bookmarks/settings; the bottom page slider and tap-zone navigation remain separate.
 
 ### Page loading
 
@@ -21,7 +21,7 @@ CbzComicDocument.loadPageImage previously ran compute for every unique page requ
 4. Read and decoded that image, resized it and encoded it again for the Flutter image widget.
 5. Closed the stream and discarded the archive index.
 
-That repeated archive setup is avoidable. The page cache did not deduplicate concurrent requests for the same page, and the reader did not impose a decode concurrency limit. Continuous mode's two-viewport scroll cache could create a burst of page widgets and page requests on a phone.
+That repeated archive setup is avoidable. The page cache did not deduplicate concurrent requests for the same page, and the reader did not impose a decode concurrency limit. Continuous mode's two-viewport scroll cache could create a burst of page widgets and page requests on a phone. Those specific issues were subsequently addressed by in-flight request deduplication, a bounded cache, a FIFO request limiter and one-viewport continuous-mode cache extent. The remaining gap is that the limiter is FIFO: it cannot promote the visible page ahead of queued speculative work or cancel obsolete queued requests after a jump/session change.
 
 ## Upstream behavior worth adopting
 
@@ -89,3 +89,9 @@ Regression tests cover FIFO execution and continued queue operation after an ind
 The settings entry point is now a single compact toolbar action that opens a scrollable bottom sheet. Controls are grouped into reading mode, direction, spread layout, page appearance, background and image fit. The sheet returns a typed action to the existing reader state handler; preference persistence remains in the reader's existing action paths. This is a UI organization change, not a claim of measured rendering-performance improvement.
 
 Physical Android verification remains required for compact-height layouts, gesture navigation, landscape, display cutouts and settings selection while reading.
+
+## Current request-pipeline gap and next implementation slice
+
+The current `PageRequestLimiter` bounds active work and releases waiters FIFO. `CbzComicDocument` deduplicates identical in-flight page requests, caches decoded bytes and keeps one decode worker for the open document. `ReaderScreen` uses a one-viewport scroll cache in continuous mode. However, there is no request-priority signal from the active reader page to the document, no priority queue, and no cancellation handle for queued work. A rapid page jump can therefore leave speculative requests ahead of the newly visible page. The next implementation should add explicit request intent (visible/current versus neighbor preload), promote the current page, cancel stale queued work on jumps and close, and reject stale completions by document/session identity. Preserve bounded concurrency and deduplication. Add deterministic tests for priority, cancellation, queue recovery, close races and stale results before measuring performance.
+
+The grouped settings sheet is merged; it is a layout/organization improvement, not evidence of faster rendering. Device profiling and timings for archive open/index, extraction/decode/resize, cache hit/miss, first-page readiness, memory and dropped frames remain outstanding.
