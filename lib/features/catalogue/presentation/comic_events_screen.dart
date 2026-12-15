@@ -389,13 +389,11 @@ class _ComicEventDetailScreenState
       completed: completed,
     );
     ref.invalidate(comicEventIssuesProvider(widget.event.id));
-    ref.invalidate(comicEventProgressProvider(widget.event.id));
   }
 
   @override
   Widget build(BuildContext context) {
     final issues = ref.watch(comicEventIssuesProvider(widget.event.id));
-    final completed = ref.watch(comicEventProgressProvider(widget.event.id));
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.event.title),
@@ -450,8 +448,7 @@ class _ComicEventDetailScreenState
               ),
             );
           }
-          final completedIds = completed.asData?.value ?? <String>{};
-          final completedCount = completedIds.length;
+          final completedCount = items.where((item) => item.isCompleted).length;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -477,7 +474,7 @@ class _ComicEventDetailScreenState
                   itemCount: items.length,
                   itemBuilder: (context, index) {
                     final item = items[index];
-                    final isCompleted = completedIds.contains(item.issueId);
+                    final isCompleted = item.isCompleted;
                     return CheckboxListTile(
                       key: ValueKey(item.issueId),
                       value: isCompleted,
