@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
-    'upgrades schema v4 to v6 without replacing local comic records',
+    'upgrades schema v4 to v7 without replacing local comic records',
     () async {
       final directory = await Directory.systemTemp.createTemp(
         'comic-shelf-v4-',
@@ -31,7 +31,7 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.data['user_version'], 6);
+        expect(version.data['user_version'], 7);
 
         final candidates = await database
             .customSelect(

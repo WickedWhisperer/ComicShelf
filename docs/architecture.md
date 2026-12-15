@@ -55,6 +55,10 @@ All sources implement a typed `ComicSource` capability contract. Initial portabl
 
 A source receives only its own credential store and network scope. It never receives a database handle, unrelated file access or cloud admin secrets. Per-source errors must not affect local reading or other sources.
 
+## Events and story arcs (schema v7)
+
+Story arcs and crossover events are catalogue entities independent of series, issue identity and user reading state. `story_arc_issue` and `comic_event_issue` are many-to-many associations with explicit positions; an event issue also carries a typed role (main, tie-in, prologue, epilogue, recap, optional or alternate path). Deleting an issue removes only its event/arc memberships through foreign-key cascades. These records do not mark an issue read and do not yet represent a user reading order.
+
 ## Reader boundary
 
 The reader consumes a format-agnostic `ComicDocument` / page-provider contract. CBZ/ZIP, folders, PDF, CBR and remote pages are adapters. Archive indexing, XML parsing and image decoding run off the UI isolate, use bounded resources and reject unsafe paths/oversized content. Progress stores stable original page indexes, independent of display mode or RTL layout.

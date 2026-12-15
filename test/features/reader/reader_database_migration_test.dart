@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('reader bookmark schema migrations', () {
-    test('upgrades a full historical schema v1 fixture through v6', () async {
+    test('upgrades a full historical schema v1 fixture through v7', () async {
       final directory = await Directory.systemTemp.createTemp(
         'comic-shelf-schema-v1-',
       );
@@ -79,7 +79,7 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.data['user_version'], 6);
+        expect(version.data['user_version'], 7);
 
         final comic = await database
             .customSelect(
@@ -115,6 +115,10 @@ void main() {
           'metadata_field_provenance',
           'local_file_link',
           'metadata_field_candidate',
+          'story_arc',
+          'comic_event',
+          'story_arc_issue',
+          'comic_event_issue',
         };
         final tables = await database
             .customSelect("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -127,7 +131,7 @@ void main() {
       }
     });
 
-    test('upgrades a schema v2 database through v3, v4 and v5 to v6', () async {
+    test('upgrades a schema v2 database through v7', () async {
       final directory = await Directory.systemTemp.createTemp(
         'comic-shelf-schema-v2-',
       );
@@ -158,7 +162,7 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.data['user_version'], 6);
+        expect(version.data['user_version'], 7);
 
         await database.addReaderBookmark(
           id: 'bookmark-1',
