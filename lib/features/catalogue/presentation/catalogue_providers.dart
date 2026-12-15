@@ -34,8 +34,10 @@ final comicEventIssuesProvider =
       return database.getComicEventIssueDisplays(eventId);
     });
 
-final comicEventProgressProvider =
-    FutureProvider.family<Set<String>, String>((ref, eventId) async {
-      final database = await ref.watch(comicShelfDatabaseProvider.future);
-      return database.getCompletedComicEventIssueIds(eventId);
-    });
+final comicEventProgressProvider = FutureProvider.family<Set<String>, String>((
+  ref,
+  eventId,
+) async {
+  final database = await ref.watch(comicShelfDatabaseProvider.future);
+  return database.getCompletedComicEventIssueIds(eventId);
+});
