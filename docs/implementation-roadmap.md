@@ -10,7 +10,7 @@ This status block supersedes older planning labels below where implementation st
 |---|---|---|
 | 0 — Repository foundation | **Complete** | Continue routine CI/toolchain maintenance. |
 | 1 — Local CBZ library and reader | **Implemented; device verification outstanding** | Test SAF grants/relinking, real archives, process recreation and reading on Android hardware. PR #30 adds ordered progress writes and failed-open cleanup; exercise those paths on-device. |
-| 2 — Reader polish and file interoperability | **Active; not complete** | PR #27 compacted reader controls and improved the CBZ worker/request pipeline. PR #30 hardened progress persistence and document cleanup. PR #31 merged the grouped settings sheet into main (merge commit `d9d8e6e26228787832d2ce5a4bff25485fbf918a`). Remaining: visible-page request priority/cancellation, timing instrumentation, physical-device profiling, and PDF/CBR adapter/device validation. Do not claim smoothness without measured Android results. |
+| 2 — Reader polish and file interoperability | **Active; not complete** | PR #27 compacted reader controls and improved the CBZ worker/request pipeline. PR #30 hardened progress persistence and document cleanup. PR #31 merged the grouped settings sheet into main (merge commit `d9d8e6e26228787832d2ce5a4bff25485fbf918a`). PR #33 is the active draft for visible-page priority, queued-preload cancellation and stale-result rejection; CI is still being validated. Remaining after that slice: timing instrumentation, physical-device profiling, and PDF/CBR adapter/device validation. Do not claim smoothness without measured Android results. |
 | 3 — Comic catalogue and issue tracking | **Local-first implementation present** | Physical Android verification remains; live GCD transport is deferred to Milestone 6 and must retain provenance/licensing safeguards. |
 | 4 — Reading orders, events and personal lists | **Not started** | Begin only after the local reader/catalogue foundations are stable. |
 | 5 — Browse and source engine | **Research completed; implementation not started** | Build the comic-native source contract, OPDS and constrained declarative providers. Keiyoushi source findings prioritize XOXO, BatCave and Read Comics Online for adapter investigation; ReadAllComics is held as retired/unverified. Do not treat source-tree presence as live uptime. |
@@ -23,6 +23,8 @@ This status block supersedes older planning labels below where implementation st
 - **PR #26 — Library loading/dialog lifecycle:** merged into main (merge commit 482aa5c1a99d7b94abb1c6abb14db64c25563478).
 - **PR #27 — Reader performance/UI:** merged into main (merge commit 1c1d2bd10ff4f7ea357c0a9cbb350fc44afa3982).
 - **PR #30 — Reader progress ordering, failed-open cleanup and detailed roadmap:** merged into main (merge commit 859ae1851244fd9ebba6dcfd92188c85c57cb321).
+- **PR #31 — Grouped reader settings:** merged into main (merge commit `d9d8e6e26228787832d2ce5a4bff25485fbf918a`).
+- **PR #33 — Visible-page priority and queued-preload cancellation:** open draft; not merged. Check exact-head CI and physical-device verification before promotion.
 - **PRs #20–#23 and #25:** closed as merged into successive parent feature branches, but that stack has not been promoted to main; do not describe its features as shipped.
 - **PR #24:** closed without merge. Its diagnostic changes must not be assumed to exist on main.
 - **PR #28:** merged into main; it added contribution/PR workflow conventions. **PR #29** was superseded and closed unmerged.
