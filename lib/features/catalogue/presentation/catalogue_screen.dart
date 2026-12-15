@@ -393,9 +393,8 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
   }
 
   void _openStoryArcs() {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const StoryArcsScreen()));
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const StoryArcsScreen()));
   }
 
   Future<void> _setSeriesStatus(
