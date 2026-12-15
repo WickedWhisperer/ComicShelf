@@ -515,7 +515,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
       CREATE TABLE story_arc_issue (
         arc_id TEXT NOT NULL REFERENCES story_arc(id) ON DELETE CASCADE,
         issue_id TEXT NOT NULL REFERENCES issue(id) ON DELETE CASCADE,
-        position INTEGER NOT NULL DEFAULT 0,
+        position INTEGER NOT NULL DEFAULT 0 CHECK(position >= 0),
         notes TEXT,
         PRIMARY KEY(arc_id, issue_id)
       )
@@ -527,7 +527,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
       CREATE TABLE comic_event_issue (
         event_id TEXT NOT NULL REFERENCES comic_event(id) ON DELETE CASCADE,
         issue_id TEXT NOT NULL REFERENCES issue(id) ON DELETE CASCADE,
-        position INTEGER NOT NULL DEFAULT 0,
+        position INTEGER NOT NULL DEFAULT 0 CHECK(position >= 0),
         role TEXT NOT NULL CHECK(role IN (
           'main', 'tieIn', 'prologue', 'epilogue', 'recap', 'optional', 'alternatePath'
         )),
