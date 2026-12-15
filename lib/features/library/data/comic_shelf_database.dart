@@ -690,7 +690,6 @@ class ComicShelfDatabase extends GeneratedDatabase {
         .toList(growable: false);
   }
 
-
   Future<void> _createReadingOrderTables() async {
     await customStatement('''
       CREATE TABLE reading_order (
@@ -745,9 +744,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
         Variable.withString(order.id),
         Variable.withString(title),
         Variable<String>(order.description),
-        Variable.withString(order.sourceName.trim().isEmpty
-            ? 'Manual'
-            : order.sourceName.trim()),
+        Variable.withString(
+          order.sourceName.trim().isEmpty ? 'Manual' : order.sourceName.trim(),
+        ),
         Variable<String>(order.sourceVersion),
         Variable<String>(order.attribution),
         Variable<String>(order.sourceUrl),
@@ -759,7 +758,11 @@ class ComicShelfDatabase extends GeneratedDatabase {
 
   Future<void> addReadingOrderEntry(ReadingOrderEntry entry) async {
     if (entry.position < 0) {
-      throw ArgumentError.value(entry.position, 'position', 'Must not be negative.');
+      throw ArgumentError.value(
+        entry.position,
+        'position',
+        'Must not be negative.',
+      );
     }
     final label = entry.displayLabel.trim();
     if (label.isEmpty) {
@@ -816,15 +819,17 @@ class ComicShelfDatabase extends GeneratedDatabase {
       variables: [Variable.withString(readingOrderId)],
     ).get();
     return rows
-        .map((row) => ReadingOrderEntry(
-              id: row.data['id'] as String,
-              readingOrderId: row.data['reading_order_id'] as String,
-              issueId: row.data['issue_id'] as String?,
-              position: row.data['position'] as int,
-              role: EventIssueRole.values.byName(row.data['role'] as String),
-              displayLabel: row.data['display_label'] as String,
-              notes: row.data['notes'] as String?,
-            ))
+        .map(
+          (row) => ReadingOrderEntry(
+            id: row.data['id'] as String,
+            readingOrderId: row.data['reading_order_id'] as String,
+            issueId: row.data['issue_id'] as String?,
+            position: row.data['position'] as int,
+            role: EventIssueRole.values.byName(row.data['role'] as String),
+            displayLabel: row.data['display_label'] as String,
+            notes: row.data['notes'] as String?,
+          ),
+        )
         .toList(growable: false);
   }
 
@@ -842,18 +847,20 @@ class ComicShelfDatabase extends GeneratedDatabase {
       ],
     ).get();
     return rows
-        .map((row) => ReadingOrder(
-              id: row.data['id'] as String,
-              title: row.data['title'] as String,
-              description: row.data['description'] as String?,
-              sourceName: row.data['source_name'] as String,
-              sourceVersion: row.data['source_version'] as String?,
-              attribution: row.data['attribution'] as String?,
-              sourceUrl: row.data['source_url'] as String?,
-              updatedAt: DateTime.fromMillisecondsSinceEpoch(
-                row.data['updated_at'] as int,
-              ),
-            ))
+        .map(
+          (row) => ReadingOrder(
+            id: row.data['id'] as String,
+            title: row.data['title'] as String,
+            description: row.data['description'] as String?,
+            sourceName: row.data['source_name'] as String,
+            sourceVersion: row.data['source_version'] as String?,
+            attribution: row.data['attribution'] as String?,
+            sourceUrl: row.data['source_url'] as String?,
+            updatedAt: DateTime.fromMillisecondsSinceEpoch(
+              row.data['updated_at'] as int,
+            ),
+          ),
+        )
         .toList(growable: false);
   }
 
