@@ -56,7 +56,7 @@ void main() {
   }
 
   test(
-    'creates schema v9 and persists cross-series events and story arcs',
+    'creates schema v10 and persists cross-series events and story arcs',
     () async {
       final version = await database
           .customSelect('PRAGMA user_version')
