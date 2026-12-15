@@ -22,8 +22,7 @@ class CbzComicDocument implements ComicDocument {
 
   static PageRequestScheduler _createScheduler(
     PageRequestScheduler? scheduler,
-  ) =>
-      scheduler ?? PageRequestScheduler(maxConcurrentRequests: 1);
+  ) => scheduler ?? PageRequestScheduler(maxConcurrentRequests: 1);
 
   static const int maximumPageBytes = 128 * 1024 * 1024;
   static const int maximumDecodedPixels = 40 * 1000 * 1000;
