@@ -156,4 +156,3 @@ void main() {
     expect(scheduler.activeRequests, 0);
   });
 }
-
