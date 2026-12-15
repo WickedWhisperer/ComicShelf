@@ -35,7 +35,7 @@ The PR merge state and the target branch both matter: merged into a feature pare
 ### PR #31 — Grouped reader settings (merged 15 December 2026)
 
 - The grouped, scrollable reader settings bottom sheet is present on `main`; its controls return typed actions to the existing reader state handler and preserve existing preference persistence.
-- PR #31 CI format, analyze and full Flutter tests passed (67 tests). Its merge-triggered Android debug APK build was still running at the latest status check; do not record the APK gate as passed until the run concludes.
+- PR #31 CI format, analyze and full Flutter tests passed (67 tests). Its merge-triggered Android debug APK build passed on GitHub Actions run `49466380330`.
 - Physical-device checks remain outstanding: compact-height layouts, landscape, gesture navigation, display cutouts, opening/closing the sheet while reading, and settings persistence after restart.
 - Next Milestone 2 engineering slice: visible-page request priority and cancellation of obsolete queued preloads, followed by timing instrumentation and measured physical-device profiling. The current `PageRequestLimiter` is FIFO and bounded; it does not yet implement priority or cancellation.
 
