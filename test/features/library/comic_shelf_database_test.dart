@@ -251,7 +251,9 @@ void main() {
   });
 
   group('category integrity', () {
-    test('rejects case-insensitive duplicate names on create and rename', () async {
+    test(
+      'rejects case-insensitive duplicate names on create and rename',
+      () async {
       await database.createCategory('Favorites');
 
       await expectLater(
@@ -272,7 +274,9 @@ void main() {
       ]);
     });
 
-    test('assigns unique contiguous positions for concurrent creates', () async {
+    test(
+      'assigns unique contiguous positions for concurrent creates',
+      () async {
       final names = List.generate(20, (index) => 'Category $index');
 
       final ids = await Future.wait(
@@ -280,7 +284,9 @@ void main() {
       );
 
       final categories = await database.getCategories();
-      final positions = categories.map((category) => category.position).toList();
+      final positions = categories
+          .map((category) => category.position)
+          .toList();
 
       expect(ids.toSet(), hasLength(names.length));
       expect(categories, hasLength(names.length));
@@ -292,7 +298,9 @@ void main() {
       );
     });
 
-    test('preserves insertion order for sequential category creation', () async {
+    test(
+      'preserves insertion order for sequential category creation',
+      () async {
       await database.createCategory('Reading');
       await database.createCategory('Favorites');
       await database.createCategory('Archived');
@@ -308,5 +316,4 @@ void main() {
       );
     });
   });
-
 }
