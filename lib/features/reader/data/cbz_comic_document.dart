@@ -62,6 +62,10 @@ class CbzComicDocument implements ComicDocument {
 
     final existingRequest = _inFlightRequests[key];
     if (existingRequest != null) return existingRequest;
+    final retained = _retainedPageIndices;
+    if (retained != null && !retained.contains(pageIndex)) {
+      throw const PageRequestCancelledException();
+    }
 
     final request = _requestScheduler.run(
       pageIndex: pageIndex,
