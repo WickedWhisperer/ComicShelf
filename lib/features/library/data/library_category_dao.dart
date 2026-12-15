@@ -9,7 +9,7 @@ import 'comic_shelf_database.dart';
 /// this accessor isolates category queries and transaction boundaries from
 /// the rest of the database API.
 class LibraryCategoryDao extends DatabaseAccessor<ComicShelfDatabase> {
-  LibraryCategoryDao(ComicShelfDatabase db) : super(db);
+  LibraryCategoryDao(super.db);
 
   Future<List<LibraryCategory>> getCategories() async {
     final rows = await customSelect('''
