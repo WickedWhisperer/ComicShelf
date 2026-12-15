@@ -787,7 +787,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
     } else {
       await customStatement(
         'DELETE FROM reading_order_entry_progress WHERE reading_order_entry_id = ?',
-        [Variable.withString(entryId)],
+        [entryId],
       );
     }
   }

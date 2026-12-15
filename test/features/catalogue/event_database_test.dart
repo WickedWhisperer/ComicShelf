@@ -56,12 +56,12 @@ void main() {
   }
 
   test(
-    'creates schema v8 and persists cross-series events and story arcs',
+    'creates schema v9 and persists cross-series events and story arcs',
     () async {
       final version = await database
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.data['user_version'], 8);
+      expect(version.data['user_version'], 9);
 
       await seedIssues();
       await database.insertStoryArc(
