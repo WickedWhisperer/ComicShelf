@@ -124,10 +124,10 @@ void main() {
       final eventIssues = await database.getIssuesForComicEvent(
         'event-crossover',
       );
-      expect(
-        eventIssues.map((entry) => entry.issueId).toList(),
-        ['fantastic-1', 'spider-1'],
-      );
+      expect(eventIssues.map((entry) => entry.issueId).toList(), [
+        'fantastic-1',
+        'spider-1',
+      ]);
       expect(eventIssues.first.role, EventIssueRole.prologue);
       expect(eventIssues.last.notes, 'Main event issue');
       expect(
@@ -156,10 +156,7 @@ void main() {
       issueId: 'spider-1',
     );
     await expectLater(
-      database.addIssueToComicEvent(
-        eventId: 'event-1',
-        issueId: 'spider-1',
-      ),
+      database.addIssueToComicEvent(eventId: 'event-1', issueId: 'spider-1'),
       throwsA(anything),
     );
   });
@@ -168,9 +165,7 @@ void main() {
     'event and arc memberships cascade when their issue is deleted',
     () async {
       await seedIssues();
-      await database.insertStoryArc(
-        const StoryArc(id: 'arc-1', title: 'Arc'),
-      );
+      await database.insertStoryArc(const StoryArc(id: 'arc-1', title: 'Arc'));
       await database.insertComicEvent(
         const ComicEvent(id: 'event-1', title: 'Event'),
       );
@@ -180,9 +175,7 @@ void main() {
         issueId: 'spider-1',
       );
 
-      await database.customStatement(
-        "DELETE FROM issue WHERE id = 'spider-1'",
-      );
+      await database.customStatement("DELETE FROM issue WHERE id = 'spider-1'");
 
       final arcRows = await database.getIssuesForStoryArc('arc-1');
       final eventRows = await database.getIssuesForComicEvent('event-1');
