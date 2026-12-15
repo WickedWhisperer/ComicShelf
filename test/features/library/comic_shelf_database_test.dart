@@ -268,13 +268,10 @@ void main() {
         );
 
         final categories = await database.getCategories();
-        expect(
-          categories.map((category) => category.name),
-          [
-            'Favorites',
-            'Reading',
-          ],
-        );
+        expect(categories.map((category) => category.name), [
+          'Favorites',
+          'Reading',
+        ]);
       },
     );
 
@@ -311,14 +308,12 @@ void main() {
         await database.createCategory('Archived');
 
         final categories = await database.getCategories();
-        expect(
-          categories.map((category) => category.name),
-          ['Reading', 'Favorites', 'Archived'],
-        );
-        expect(
-          categories.map((category) => category.position),
-          [0, 1, 2],
-        );
+        expect(categories.map((category) => category.name), [
+          'Reading',
+          'Favorites',
+          'Archived',
+        ]);
+        expect(categories.map((category) => category.position), [0, 1, 2]);
       },
     );
   });
