@@ -5751,3 +5751,8 @@ The corrective slice wraps next-position calculation and insertion in one databa
 ## 134. Category duplicate-name error mapping (15 December 2026)
 
 Category create and rename now check case-insensitive name collisions inside the same transaction as the write and raise a typed `CategoryNameAlreadyExistsException`. The database unique index on `lower(name)` remains the final integrity guard. The library UI reports duplicate names distinctly and reports other persistence failures as generic operation errors with diagnostic logging; it must never label unrelated failures as duplicates. Database tests assert the typed exception, and the library widget test covers duplicate creation without an uncaught Flutter exception.
+
+
+## 135. Feature-scoped database accessors (15 December 2026)
+
+The first database API extraction moves library-category SQL and transaction logic into LibraryCategoryDao, a Drift DatabaseAccessor attached to the single ComicShelfDatabase owner. The database continues to own the connection, schema and migrations. Existing database category methods remain thin forwarding methods during the transition so current callers can migrate incrementally without duplicating SQL or changing persistence semantics. Future feature slices should follow the same boundary: feature-owned accessors/repositories, one database owner, and tests at both the accessor contract and relevant user journey.

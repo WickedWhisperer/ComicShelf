@@ -293,3 +293,11 @@ The Mihon/Komikku research informs boundaries and operational lessons; it does n
 - PR #43 is merged into `main` at `8e26b4495dee3c51d03c43a8ced3ccd509df0c75`; story-arc browsing and membership-scoped progress are now part of main.
 - PR #44 is the active draft for category integrity: it serializes next-position allocation and insertion, adds duplicate/case-equivalent and rename-collision tests, verifies concurrent creation, ordering and assignment cascades, and maps duplicate names through a typed domain exception in both create and rename UI paths.
 - Physical Android validation remains separate from automated tests, particularly category interaction, SAF permission/relinking and reader lifecycle checks.
+
+
+## Execution status update — 15 December 2026 (after PR #44)
+
+- PR #44 is merged into main at 8e6547617975cf6eb520309f284981f373179179. Category position allocation and insertion are transactional; create/rename duplicate conflicts use a typed domain exception while the case-insensitive unique index remains the final guard.
+- The next P1 architecture slice begins extracting feature-scoped persistence APIs without creating multiple database owners. The first slice isolates library-category SQL/transactions in a Drift accessor while retaining forwarding methods for incremental migration.
+- Keep the broader P1 work in view: move widget orchestration into feature application layers, add paginated library queries and query-plan review, fake-storage import/document tests, and migration rollback/foreign-key integrity coverage.
+- Reader/SAF profiling and physical Android validation remain separate gates. Do not interpret CI success as device verification, and do not begin source/provider work before the local-first core gates are addressed.
