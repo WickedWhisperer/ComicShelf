@@ -286,3 +286,10 @@ The Mihon/Komikku research informs boundaries and operational lessons; it does n
 - Event completion must not mutate global issue read status, ownership, local reader progress or reading-order progress. The new progress table is keyed by event and issue membership and cascades only when that membership is removed.
 - Story-arc presentation/progress, missing-issue placeholders, direct issue-to-reader navigation, download availability, pull/wishlist collections and validated import/export remain outstanding.
 - PR #41's merge-triggered Android debug build was still in progress at the time of the follow-up audit. Physical Android validation remains a separate gate.
+
+
+## Execution status update — 15 December 2026 (category integrity)
+
+- PR #43 is merged into `main` at `8e26b4495dee3c51d03c43a8ced3ccd509df0c75`; story-arc browsing and membership-scoped progress are now part of main.
+- The next corrective slice is category integrity: serialize next-position calculation and insertion in one transaction, and add regression coverage for case-insensitive duplicate names, rename collisions, concurrent creation, stable ordering and assignment cascade behavior.
+- Physical Android validation remains separate from automated tests, particularly SAF permission/relinking and reader lifecycle checks.

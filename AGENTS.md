@@ -5739,3 +5739,10 @@ Schema v11 adds `story_arc_issue_progress`, keyed by the issue's membership in a
 - PR #43 (`feat/story-arc-progress`) is the next draft slice: story-arc list/detail, cross-series issue membership, separate progress and schema v11 migration.
 - Keep story-arc progress independent from global read/ownership, reader page progress, event completion and reading-order entry completion.
 - Physical Android verification remains outstanding; install the merged `main` build on-device and record the manual reader/catalogue checks rather than treating CI as device verification.
+
+
+## 133. Category creation ordering and integrity follow-up (15 December 2026)
+
+The category audit identified that category creation calculated the next position and inserted the row as two independent database operations. Concurrent create requests could therefore observe the same maximum position. Category names are already protected by a case-insensitive unique index on `lower(name)`; preserve that database constraint as the authority for duplicate and case-equivalent names.
+
+The corrective slice wraps next-position calculation and insertion in one database transaction. Regression coverage verifies case-insensitive duplicate rejection on create and rename, unique contiguous positions under concurrent creation, sequential display order, and cascading removal of category assignments without deleting the comic. Keep duplicate-name presentation separate from unrelated database failures; do not convert every exception into a duplicate warning.
