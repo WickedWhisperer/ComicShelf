@@ -5701,3 +5701,9 @@ The first PR 7 slice introduces schema v7 story arcs, cross-series events and is
 ## 127. Milestone 4 ordered reading-list persistence
 
 Schema v8 introduces user/catalogue reading orders independently from event membership and issue chronology. Each order records source name, optional source version, attribution and source URL. Entries use stable IDs, explicit non-negative positions, typed event-style roles and a required display-label snapshot. The issue link is nullable: an unavailable/unmatched issue remains a visible sequence entry, and deleting a linked catalogue issue must preserve its entry with a null issue reference. Never infer issue completion from list position or membership. Reading-order progress and next-issue navigation are a separate follow-up slice; pull lists and wishlists remain later work. Keep this persistence layer local-first and source-independent.
+
+
+
+## 128. Milestone 4 reading-order progress and navigation
+
+Schema v9 adds completion state keyed by reading-order entry, not by catalogue issue. The same issue may appear in multiple curated orders with independent completion. Marking/resetting an order entry must never mutate `user_issue_state`, ownership, local reader page progress or event membership. Unmatched entries remain visible and cannot be marked complete; next-issue lookup skips unmatched and already-completed entries. Optional and alternate-path entries are included by default and may be excluded explicitly. Entry progress is removed only with its reading-order entry. Keep this slice local-first and persistence/domain-only; screens, pull lists, wishlists and provider sync are separate work.

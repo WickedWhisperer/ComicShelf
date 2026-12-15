@@ -191,4 +191,141 @@ void main() {
       expect(state.data['count'], 0);
     },
   );
+
+  test(
+    'tracks completion per reading-order entry and navigates to the next issue',
+    () async {
+      await seedIssues();
+      await database.insertIssue(
+        const ComicIssue(
+          id: 'spider-2',
+          seriesId: 'series-a',
+          displayNumber: '2',
+        ),
+      );
+      await database.insertReadingOrder(
+        const ReadingOrder(id: 'order-1', title: 'Navigation order'),
+      );
+      final entries = [
+        const ReadingOrderEntry(
+          id: 'entry-1',
+          readingOrderId: 'order-1',
+          issueId: 'spider-1',
+          position: 0,
+          displayLabel: 'Amazing Spider-Man #1',
+        ),
+        const ReadingOrderEntry(
+          id: 'entry-gap',
+          readingOrderId: 'order-1',
+          position: 1,
+          displayLabel: 'Unavailable issue',
+          role: EventIssueRole.tieIn,
+        ),
+        const ReadingOrderEntry(
+          id: 'entry-optional',
+          readingOrderId: 'order-1',
+          issueId: 'fantastic-1',
+          position: 2,
+          displayLabel: 'Fantastic Four #1',
+          role: EventIssueRole.optional,
+        ),
+        const ReadingOrderEntry(
+          id: 'entry-3',
+          readingOrderId: 'order-1',
+          issueId: 'spider-2',
+          position: 3,
+          displayLabel: 'Amazing Spider-Man #2',
+        ),
+      ];
+      for (final entry in entries) {
+        await database.addReadingOrderEntry(entry);
+      }
+
+      await database.setReadingOrderEntryCompleted(
+        readingOrderId: 'order-1',
+        entryId: 'entry-1',
+        completed: true,
+      );
+
+      final progress = await database.getReadingOrderProgress('order-1');
+      expect(progress, hasLength(1));
+      expect(progress.single.entryId, 'entry-1');
+
+      await database.insertReadingOrder(
+        const ReadingOrder(id: 'order-2', title: 'Independent progress'),
+      );
+      await database.addReadingOrderEntry(
+        const ReadingOrderEntry(
+          id: 'entry-1-second-order',
+          readingOrderId: 'order-2',
+          issueId: 'spider-1',
+          position: 0,
+          displayLabel: 'Amazing Spider-Man #1',
+        ),
+      );
+      expect(await database.getReadingOrderProgress('order-2'), isEmpty);
+      expect(
+        (await database.getNextReadingOrderEntry('order-2'))?.id,
+        'entry-1-second-order',
+      );
+
+      final nextIncludingOptional = await database.getNextReadingOrderEntry(
+        'order-1',
+        afterEntryId: 'entry-1',
+      );
+      expect(nextIncludingOptional?.id, 'entry-optional');
+
+      final nextRequiredOnly = await database.getNextReadingOrderEntry(
+        'order-1',
+        afterEntryId: 'entry-1',
+        includeOptional: false,
+      );
+      expect(nextRequiredOnly?.id, 'entry-3');
+
+      await database.setReadingOrderEntryCompleted(
+        readingOrderId: 'order-1',
+        entryId: 'entry-1',
+        completed: false,
+      );
+      expect(await database.getReadingOrderProgress('order-1'), isEmpty);
+
+      final issueStateCount = await database
+          .customSelect(
+            "SELECT COUNT(*) AS count FROM user_issue_state WHERE issue_id = 'spider-1'",
+          )
+          .getSingle();
+      expect(issueStateCount.data['count'], 0);
+    },
+  );
+
+  test(
+    'unmatched entries remain visible but cannot be marked completed',
+    () async {
+      await database.insertReadingOrder(
+        const ReadingOrder(id: 'order-gap', title: 'Gaps'),
+      );
+      await database.addReadingOrderEntry(
+        const ReadingOrderEntry(
+          id: 'entry-gap',
+          readingOrderId: 'order-gap',
+          position: 0,
+          displayLabel: 'Not yet catalogued',
+        ),
+      );
+
+      await expectLater(
+        database.setReadingOrderEntryCompleted(
+          readingOrderId: 'order-gap',
+          entryId: 'entry-gap',
+          completed: true,
+        ),
+        throwsArgumentError,
+      );
+      expect(await database.getNextReadingOrderEntry('order-gap'), isNull);
+      expect(
+        (await database.getReadingOrderEntries('order-gap')).single.isUnmatched,
+        isTrue,
+      );
+    },
+  );
 }

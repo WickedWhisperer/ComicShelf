@@ -43,3 +43,13 @@ class ReadingOrderEntry {
 
   bool get isUnmatched => issueId == null;
 }
+
+class ReadingOrderEntryProgress {
+  const ReadingOrderEntryProgress({
+    required this.entryId,
+    required this.completedAt,
+  });
+
+  final String entryId;
+  final DateTime completedAt;
+}

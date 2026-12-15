@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
-    'upgrades schema v4 to v8 without replacing local comic records',
+    'upgrades schema v4 to v9 without replacing local comic records',
     () async {
       final directory = await Directory.systemTemp.createTemp(
         'comic-shelf-v4-',
@@ -31,7 +31,7 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.data['user_version'], 8);
+        expect(version.data['user_version'], 9);
 
         final candidates = await database
             .customSelect(
@@ -45,6 +45,13 @@ void main() {
             )
             .get();
         expect(readingOrders, hasLength(1));
+        final progressTable = await database
+            .customSelect(
+              "SELECT name FROM sqlite_master WHERE type = 'table' "
+              "AND name = 'reading_order_entry_progress'",
+            )
+            .get();
+        expect(progressTable, hasLength(1));
 
         final local = await database
             .customSelect(
@@ -69,6 +76,67 @@ void main() {
           ),
         );
         expect(await database.getIssuesForSeries('series-1'), hasLength(1));
+      } finally {
+        await database.close();
+        await directory.delete(recursive: true);
+      }
+    },
+  );
+
+  test(
+    'upgrades schema v8 while preserving existing reading-order entries',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'comic-shelf-schema-v8-',
+      );
+      final database = ComicShelfDatabase(
+        NativeDatabase(
+          File('${directory.path}/comic-shelf.sqlite'),
+          setup: (db) {
+            db.execute('''
+              CREATE TABLE reading_order_entry (
+                id TEXT PRIMARY KEY NOT NULL,
+                reading_order_id TEXT NOT NULL,
+                issue_id TEXT,
+                position INTEGER NOT NULL,
+                role TEXT NOT NULL,
+                display_label TEXT NOT NULL,
+                notes TEXT
+              )
+            ''');
+            db.execute('''
+              INSERT INTO reading_order_entry (
+                id, reading_order_id, issue_id, position, role, display_label
+              ) VALUES (
+                'entry-v8', 'order-v8', NULL, 0, 'tieIn', 'Unavailable issue'
+              )
+            ''');
+            db.execute('PRAGMA user_version = 8');
+          },
+        ),
+      );
+
+      try {
+        final version = await database
+            .customSelect('PRAGMA user_version')
+            .getSingle();
+        expect(version.data['user_version'], 9);
+
+        final entry = await database
+            .customSelect(
+              "SELECT id, display_label FROM reading_order_entry "
+              "WHERE id = 'entry-v8'",
+            )
+            .getSingle();
+        expect(entry.data['display_label'], 'Unavailable issue');
+
+        final progressTable = await database
+            .customSelect(
+              "SELECT name FROM sqlite_master WHERE type = 'table' "
+              "AND name = 'reading_order_entry_progress'",
+            )
+            .get();
+        expect(progressTable, hasLength(1));
       } finally {
         await database.close();
         await directory.delete(recursive: true);
