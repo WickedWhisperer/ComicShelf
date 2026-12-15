@@ -8,6 +8,7 @@ import '../domain/catalogue_models.dart';
 import 'catalogue_inspection_screen.dart';
 import 'catalogue_providers.dart';
 import 'reading_orders_screen.dart';
+import 'comic_events_screen.dart';
 
 class CatalogueScreen extends ConsumerStatefulWidget {
   const CatalogueScreen({super.key});
@@ -384,6 +385,12 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
     );
   }
 
+  void _openEvents() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const ComicEventsScreen()),
+    );
+  }
+
   Future<void> _setSeriesStatus(
     ComicSeries series,
     SeriesReadingStatus status,
@@ -421,6 +428,11 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
             tooltip: 'Reading orders',
             onPressed: _openReadingOrders,
             icon: const Icon(Icons.format_list_numbered),
+          ),
+          IconButton(
+            tooltip: 'Comic events',
+            onPressed: _openEvents,
+            icon: const Icon(Icons.event_note_outlined),
           ),
           IconButton(
             tooltip: 'Creators and metadata sources',
