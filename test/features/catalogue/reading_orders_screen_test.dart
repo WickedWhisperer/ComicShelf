@@ -151,5 +151,4 @@ void main() {
     final reordered = await database.getReadingOrderEntries('order-sort');
     expect(reordered.map((entry) => entry.id), ['second', 'third', 'first']);
   });
-
 }
