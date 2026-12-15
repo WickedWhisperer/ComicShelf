@@ -18,8 +18,8 @@ class CbzComicDocument implements ComicDocument {
     PageRequestScheduler? requestScheduler,
   }) : pages = List.unmodifiable(pages),
        _cache = cache ?? BoundedPageCache(),
-       _requestScheduler =
-           requestScheduler ?? PageRequestScheduler(maxConcurrentRequests: 1);
+       _requestScheduler = requestScheduler ??
+           PageRequestScheduler(maxConcurrentRequests: 1);
 
   static const int maximumPageBytes = 128 * 1024 * 1024;
   static const int maximumDecodedPixels = 40 * 1000 * 1000;
