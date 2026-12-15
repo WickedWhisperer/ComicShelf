@@ -27,9 +27,9 @@ void main() {
         return 1;
       },
     );
-    final visible = scheduler.run<int>(
+    final newlyVisible = scheduler.run<int>(
       pageIndex: 2,
-      priority: PageRequestPriority.visible,
+      priority: PageRequestPriority.preload,
       request: () async {
         started.add(2);
         return 2;
@@ -38,9 +38,13 @@ void main() {
 
     await Future<void>.delayed(Duration.zero);
     expect(started, [0]);
+    scheduler.updateWindow(
+      visiblePageIndices: {2},
+      preloadPageIndices: {1, 3},
+    );
     release.complete();
 
-    expect(await Future.wait([active, visible, preload]), [0, 2, 1]);
+    expect(await Future.wait([active, newlyVisible, preload]), [0, 2, 1]);
     expect(started, [0, 2, 1]);
     expect(scheduler.activeRequests, 0);
     expect(scheduler.queuedRequests, 0);
