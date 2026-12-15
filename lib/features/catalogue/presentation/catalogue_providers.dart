@@ -33,4 +33,3 @@ final comicEventIssuesProvider =
       final database = await ref.watch(comicShelfDatabaseProvider.future);
       return database.getComicEventIssueDisplays(eventId);
     });
-
