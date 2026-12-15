@@ -31,7 +31,7 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.data['user_version'], 9);
+        expect(version.data['user_version'], 10);
 
         final candidates = await database
             .customSelect(
@@ -52,6 +52,14 @@ void main() {
             )
             .get();
         expect(progressTable, hasLength(1));
+
+        final eventProgressTable = await database
+            .customSelect(
+              "SELECT name FROM sqlite_master WHERE type = 'table' "
+              "AND name = 'comic_event_issue_progress'",
+            )
+            .get();
+        expect(eventProgressTable, hasLength(1));
 
         final local = await database
             .customSelect(
@@ -120,7 +128,7 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.data['user_version'], 9);
+        expect(version.data['user_version'], 10);
 
         final entry = await database
             .customSelect(
@@ -137,6 +145,14 @@ void main() {
             )
             .get();
         expect(progressTable, hasLength(1));
+
+        final eventProgressTable = await database
+            .customSelect(
+              "SELECT name FROM sqlite_master WHERE type = 'table' "
+              "AND name = 'comic_event_issue_progress'",
+            )
+            .get();
+        expect(eventProgressTable, hasLength(1));
       } finally {
         await database.close();
         await directory.delete(recursive: true);
