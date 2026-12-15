@@ -6,6 +6,8 @@ enum PageDirection { leftToRight, rightToLeft }
 
 enum PageFitMode { fitScreen, fitWidth, fitHeight, originalSize }
 
+enum PageRequestPriority { preload, visible }
+
 class ComicPageDescriptor {
   const ComicPageDescriptor({
     required this.pageIndex,
@@ -35,6 +37,11 @@ abstract interface class ComicDocument {
     int pageIndex, {
     required int targetWidth,
     required int targetHeight,
+    PageRequestPriority priority = PageRequestPriority.preload,
+  });
+  void updatePageRequestWindow({
+    required Set<int> visiblePageIndices,
+    required Set<int> preloadPageIndices,
   });
   Future<void> close();
 }
