@@ -38,10 +38,7 @@ void main() {
 
     await Future<void>.delayed(Duration.zero);
     expect(started, [0]);
-    scheduler.updateWindow(
-      visiblePageIndices: {2},
-      preloadPageIndices: {1, 3},
-    );
+    scheduler.updateWindow(visiblePageIndices: {2}, preloadPageIndices: {1, 3});
     release.complete();
 
     expect(await Future.wait([active, newlyVisible, preload]), [0, 2, 1]);
@@ -50,51 +47,54 @@ void main() {
     expect(scheduler.queuedRequests, 0);
   });
 
-  test('obsolete queued preloads are cancelled when the window moves', () async {
-    final scheduler = PageRequestScheduler(maxConcurrentRequests: 1);
-    final release = Completer<void>();
-    final started = <int>[];
+  test(
+    'obsolete queued preloads are cancelled when the window moves',
+    () async {
+      final scheduler = PageRequestScheduler(maxConcurrentRequests: 1);
+      final release = Completer<void>();
+      final started = <int>[];
 
-    final active = scheduler.run<int>(
-      pageIndex: 0,
-      priority: PageRequestPriority.visible,
-      request: () async {
-        started.add(0);
-        await release.future;
-        return 0;
-      },
-    );
-    final obsolete = scheduler.run<int>(
-      pageIndex: 1,
-      priority: PageRequestPriority.preload,
-      request: () async {
-        started.add(1);
-        return 1;
-      },
-    );
-    final retained = scheduler.run<int>(
-      pageIndex: 3,
-      priority: PageRequestPriority.preload,
-      request: () async {
-        started.add(3);
-        return 3;
-      },
-    );
+      final active = scheduler.run<int>(
+        pageIndex: 0,
+        priority: PageRequestPriority.visible,
+        request: () async {
+          started.add(0);
+          await release.future;
+          return 0;
+        },
+      );
+      final obsolete = scheduler.run<int>(
+        pageIndex: 1,
+        priority: PageRequestPriority.preload,
+        request: () async {
+          started.add(1);
+          return 1;
+        },
+      );
+      final retained = scheduler.run<int>(
+        pageIndex: 3,
+        priority: PageRequestPriority.preload,
+        request: () async {
+          started.add(3);
+          return 3;
+        },
+      );
 
-    await Future<void>.delayed(Duration.zero);
-    scheduler.updateWindow(
-      visiblePageIndices: {3},
-      preloadPageIndices: {2, 4},
-    );
-    await expectLater(
-      obsolete,
-      throwsA(isA<PageRequestCancelledException>()),
-    );
+      await Future<void>.delayed(Duration.zero);
+      scheduler.updateWindow(
+        visiblePageIndices: {3},
+        preloadPageIndices: {2, 4},
+      );
+      await expectLater(
+        obsolete,
+        throwsA(isA<PageRequestCancelledException>()),
+      );
 
-    release.complete();
-    expect(await Future.wait([active, retained]), [0, 3]);
-    expect(started, [0, 3]);
-  });
+      release.complete();
+      expect(await Future.wait([active, retained]), [0, 3]);
+      expect(started, [0, 3]);
+    },
+  );
 
   test('closing cancels queued work but lets active work finish', () async {
     final scheduler = PageRequestScheduler(maxConcurrentRequests: 1);
@@ -156,3 +156,4 @@ void main() {
     expect(scheduler.activeRequests, 0);
   });
 }
+
