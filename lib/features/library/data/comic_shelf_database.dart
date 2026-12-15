@@ -26,7 +26,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
@@ -136,6 +136,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
       await _createCatalogueTables();
       await _createMetadataCandidateTable();
       await _createEventTables();
+      await _createComicEventProgressTable();
       await _createReadingOrderTables();
       await _createReadingOrderProgressTable();
     },
@@ -226,6 +227,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
       }
       if (from < 9) {
         await _createReadingOrderProgressTable();
+      }
+      if (from < 10) {
+        await _createComicEventProgressTable();
       }
     },
     beforeOpen: (details) async {
@@ -549,6 +553,19 @@ class ComicShelfDatabase extends GeneratedDatabase {
     );
   }
 
+  Future<void> _createComicEventProgressTable() async {
+    await customStatement('''
+      CREATE TABLE comic_event_issue_progress (
+        event_id TEXT NOT NULL,
+        issue_id TEXT NOT NULL,
+        completed_at INTEGER NOT NULL,
+        PRIMARY KEY(event_id, issue_id),
+        FOREIGN KEY(event_id, issue_id)
+          REFERENCES comic_event_issue(event_id, issue_id) ON DELETE CASCADE
+      )
+    ''');
+  }
+
   Future<void> insertStoryArc(StoryArc arc) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     await customInsert(
@@ -666,6 +683,93 @@ class ComicShelfDatabase extends GeneratedDatabase {
             notes: row.data['notes'] as String?,
           ),
         )
+        .toList(growable: false);
+  }
+
+  Future<void> setComicEventIssueCompleted({
+    required String eventId,
+    required String issueId,
+    required bool completed,
+  }) async {
+    final membership = await customSelect(
+      '''SELECT 1 FROM comic_event_issue
+      WHERE event_id = ? AND issue_id = ?''',
+      variables: [Variable.withString(eventId), Variable.withString(issueId)],
+    ).get();
+    if (membership.isEmpty) {
+      throw ArgumentError.value(
+        issueId,
+        'issueId',
+        'Issue is not part of this event.',
+      );
+    }
+
+    if (completed) {
+      await customInsert(
+        '''INSERT INTO comic_event_issue_progress (event_id, issue_id, completed_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT(event_id, issue_id) DO UPDATE SET
+          completed_at = excluded.completed_at''',
+        variables: [
+          Variable.withString(eventId),
+          Variable.withString(issueId),
+          Variable.withInt(DateTime.now().millisecondsSinceEpoch),
+        ],
+      );
+    } else {
+      await customStatement(
+        'DELETE FROM comic_event_issue_progress WHERE event_id = ? AND issue_id = ?',
+        [eventId, issueId],
+      );
+    }
+  }
+
+  Future<Set<String>> getCompletedComicEventIssueIds(String eventId) async {
+    final rows = await customSelect(
+      '''SELECT issue_id FROM comic_event_issue_progress
+      WHERE event_id = ? ORDER BY completed_at, issue_id''',
+      variables: [Variable.withString(eventId)],
+    ).get();
+    return rows.map((row) => row.data['issue_id'] as String).toSet();
+  }
+
+  Future<List<ComicEventIssueDisplay>> getComicEventIssueDisplays(
+    String eventId,
+  ) async {
+    final rows = await customSelect(
+      '''SELECT cei.event_id, cei.issue_id, cei.position, cei.role, cei.notes,
+        i.display_number, i.title AS issue_title, s.title AS series_title,
+        coalesce(uis.read_status, 'unread') AS read_status,
+        coalesce(uis.ownership_status, 'notOwned') AS ownership_status,
+        CASE WHEN progress.issue_id IS NULL THEN 0 ELSE 1 END AS event_completed
+      FROM comic_event_issue cei
+      INNER JOIN issue i ON i.id = cei.issue_id
+      INNER JOIN series s ON s.id = i.series_id
+      LEFT JOIN user_issue_state uis ON uis.issue_id = cei.issue_id
+      LEFT JOIN comic_event_issue_progress progress
+        ON progress.event_id = cei.event_id AND progress.issue_id = cei.issue_id
+      WHERE cei.event_id = ?
+      ORDER BY cei.position, cei.issue_id''',
+      variables: [Variable.withString(eventId)],
+    ).get();
+
+    return rows
+        .map((row) {
+          final data = row.data;
+          return ComicEventIssueDisplay(
+            eventId: data['event_id'] as String,
+            issueId: data['issue_id'] as String,
+            position: data['position'] as int,
+            role: EventIssueRole.values.byName(data['role'] as String),
+            notes: data['notes'] as String?,
+            displayNumber: data['display_number'] as String,
+            issueTitle: data['issue_title'] as String?,
+            seriesTitle: data['series_title'] as String,
+            readStatus: data['read_status'] as String,
+            ownershipStatus: data['ownership_status'] as String,
+            isCompleted: (data['event_completed'] as int) == 1,
+          );
+        })
         .toList(growable: false);
   }
 

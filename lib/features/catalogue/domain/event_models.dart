@@ -69,3 +69,31 @@ class ComicEventIssue {
   final EventIssueRole role;
   final String? notes;
 }
+
+class ComicEventIssueDisplay {
+  const ComicEventIssueDisplay({
+    required this.eventId,
+    required this.issueId,
+    required this.position,
+    required this.role,
+    required this.displayNumber,
+    required this.seriesTitle,
+    required this.readStatus,
+    required this.ownershipStatus,
+    required this.isCompleted,
+    this.notes,
+    this.issueTitle,
+  });
+
+  final String eventId;
+  final String issueId;
+  final int position;
+  final EventIssueRole role;
+  final String displayNumber;
+  final String? issueTitle;
+  final String seriesTitle;
+  final String? notes;
+  final String readStatus;
+  final String ownershipStatus;
+  final bool isCompleted;
+}
