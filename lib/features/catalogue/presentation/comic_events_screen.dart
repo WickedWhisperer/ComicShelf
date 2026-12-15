@@ -202,11 +202,13 @@ class _ComicEventsScreenState extends ConsumerState<ComicEventsScreen> {
                         child: Icon(Icons.auto_stories_outlined),
                       ),
                       title: Text(event.title),
-                      subtitle: Text([
-                        if (years.isNotEmpty) years,
-                        if (event.description?.isNotEmpty == true)
-                          event.description!,
-                      ].join(' • ')),
+                      subtitle: Text(
+                        [
+                          if (years.isNotEmpty) years,
+                          if (event.description?.isNotEmpty == true)
+                            event.description!,
+                        ].join(' • '),
+                      ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => _openEvent(event),
                     );
@@ -305,9 +307,7 @@ class _ComicEventDetailScreenState
                         return DropdownButtonFormField<String>(
                           initialValue: selectedIssueId,
                           isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Issue',
-                          ),
+                          decoration: const InputDecoration(labelText: 'Issue'),
                           items: issues
                               .map(
                                 (issue) => DropdownMenuItem(
@@ -450,7 +450,7 @@ class _ComicEventDetailScreenState
               ),
             );
           }
-          final completedIds = completed.valueOrNull ?? <String>{};
+          final completedIds = completed.asData?.value ?? <String>{};
           final completedCount = completedIds.length;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -466,15 +466,11 @@ class _ComicEventDetailScreenState
                   children: [
                     Text('$completedCount of ${items.length} completed'),
                     const Spacer(),
-                    Text(
-                      '${(completedCount / items.length * 100).round()}%',
-                    ),
+                    Text('${(completedCount / items.length * 100).round()}%'),
                   ],
                 ),
               ),
-              LinearProgressIndicator(
-                value: completedCount / items.length,
-              ),
+              LinearProgressIndicator(value: completedCount / items.length),
               Expanded(
                 child: ListView.builder(
                   padding: const EdgeInsets.only(bottom: 24),
@@ -495,14 +491,16 @@ class _ComicEventDetailScreenState
                               : null,
                         ),
                       ),
-                      subtitle: Text([
-                        if (item.issueTitle?.isNotEmpty == true)
-                          item.issueTitle!,
-                        _eventRoleLabel(item.role),
-                        'Issue status: ${item.readStatus}',
-                        'Ownership: ${item.ownershipStatus}',
-                        if (item.notes?.isNotEmpty == true) item.notes!,
-                      ].join(' • ')),
+                      subtitle: Text(
+                        [
+                          if (item.issueTitle?.isNotEmpty == true)
+                            item.issueTitle!,
+                          _eventRoleLabel(item.role),
+                          'Issue status: ${item.readStatus}',
+                          'Ownership: ${item.ownershipStatus}',
+                          if (item.notes?.isNotEmpty == true) item.notes!,
+                        ].join(' • '),
+                      ),
                       secondary: CircleAvatar(child: Text('${index + 1}')),
                       controlAffinity: ListTileControlAffinity.trailing,
                     );
