@@ -5,8 +5,6 @@ import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../domain/comic_import_candidate.dart';
-import '../domain/library_query.dart';
-import '../domain/local_comic.dart';
 import 'library_category_dao.dart';
 import 'library_comic_dao.dart';
 import '../../catalogue/domain/catalogue_models.dart';
@@ -15,6 +13,8 @@ import '../../catalogue/domain/issue_matcher.dart';
 import '../../catalogue/domain/event_models.dart';
 import '../../catalogue/domain/reading_order_models.dart';
 import '../domain/library_category.dart';
+import '../domain/library_query.dart';
+import '../domain/local_comic.dart';
 import '../../reader/domain/reader_progress.dart';
 import '../../reader/domain/reader_bookmark.dart';
 
@@ -2227,16 +2227,16 @@ class ComicShelfDatabase extends GeneratedDatabase {
       purchaseStore: data['purchase_store'] as String?,
       purchaseDate: purchaseDate == null
           ? null
-          : DateTime.tryParse(  Future<List<LocalComic>> getLibrary({
+          : DateTime.tryParse(purchaseDate),
+    );
+  }
+
+  Future<List<LocalComic>> getLibrary({
     LibraryQuery query = const LibraryQuery(),
   }) => libraryComicDao.getLibrary(query: query);
 
   Future<LocalComic?> getComicById(String id) =>
       libraryComicDao.getComicById(id);
-
-'] as String?,
-    );
-  }
 
   Future<List<LibraryCategory>> getCategories() =>
       libraryCategoryDao.getCategories();
