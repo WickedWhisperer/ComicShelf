@@ -2366,6 +2366,13 @@ class ComicShelfDatabase extends GeneratedDatabase {
     }
 
     return transaction(() async {
+      final existing = await customSelect(
+        'SELECT id FROM library_categories WHERE lower(name) = lower(?) LIMIT 1',
+        variables: [Variable.withString(normalized)],
+      ).get();
+      if (existing.isNotEmpty) {
+        throw CategoryNameAlreadyExistsException(normalized);
+      }
       final row = await customSelect(
         'SELECT coalesce(max(position), -1) + 1 AS next_position FROM library_categories',
       ).getSingle();
@@ -2388,10 +2395,22 @@ class ComicShelfDatabase extends GeneratedDatabase {
     if (normalized.isEmpty) {
       throw ArgumentError('Category name cannot be empty.');
     }
-    await customUpdate(
-      'UPDATE library_categories SET name = ? WHERE id = ?',
-      variables: [Variable.withString(normalized), Variable.withString(id)],
-    );
+    await transaction(() async {
+      final existing = await customSelect(
+        'SELECT id FROM library_categories WHERE lower(name) = lower(?) AND id <> ? LIMIT 1',
+        variables: [
+          Variable.withString(normalized),
+          Variable.withString(id),
+        ],
+      ).get();
+      if (existing.isNotEmpty) {
+        throw CategoryNameAlreadyExistsException(normalized);
+      }
+      await customUpdate(
+        'UPDATE library_categories SET name = ? WHERE id = ?',
+        variables: [Variable.withString(normalized), Variable.withString(id)],
+      );
+    });
   }
 
   Future<void> setCategoryHidden(String id, bool hidden) async {

@@ -56,6 +56,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Favorites · 0'), findsOneWidget);
 
+      await tester.tap(find.text('Create category'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'favorites');
+      await tester.tap(find.text('Create'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('A category named "favorites" already exists.'),
+        findsOneWidget,
+      );
+      expect(find.text('Favorites · 0'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
       await tester.tap(find.byType(PopupMenuButton<String>));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Manage categories'));

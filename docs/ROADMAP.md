@@ -293,3 +293,6 @@ The Mihon/Komikku research informs boundaries and operational lessons; it does n
 - PR #43 is merged into `main` at `8e26b4495dee3c51d03c43a8ced3ccd509df0c75`; story-arc browsing and membership-scoped progress are now part of main.
 - The next corrective slice is category integrity: serialize next-position calculation and insertion in one transaction, and add regression coverage for case-insensitive duplicate names, rename collisions, concurrent creation, stable ordering and assignment cascade behavior.
 - Physical Android validation remains separate from automated tests, particularly SAF permission/relinking and reader lifecycle checks.
+
+
+- Category duplicate-name feedback is now a typed domain error shared by create and rename; the unique index remains the final database guard. Widget coverage verifies duplicate creation produces feedback without an uncaught exception.
