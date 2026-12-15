@@ -393,8 +393,9 @@ void main() {
       ),
       throwsArgumentError,
     );
-    final afterInvalidRequest =
-        await database.getReadingOrderEntries('order-reorder');
+    final afterInvalidRequest = await database.getReadingOrderEntries(
+      'order-reorder',
+    );
     expect(afterInvalidRequest.map((entry) => entry.id), [
       'entry-b',
       'entry-gap',
