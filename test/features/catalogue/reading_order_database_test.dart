@@ -328,4 +328,78 @@ void main() {
       );
     },
   );
+  test('reorders entries transactionally without changing issue or completion state', () async {
+    await seedIssues();
+    await database.insertReadingOrder(
+      const ReadingOrder(id: 'order-reorder', title: 'Reorder me'),
+    );
+    final entries = [
+      const ReadingOrderEntry(
+        id: 'entry-a',
+        readingOrderId: 'order-reorder',
+        issueId: 'spider-1',
+        position: 0,
+        displayLabel: 'Amazing Spider-Man #1',
+      ),
+      const ReadingOrderEntry(
+        id: 'entry-gap',
+        readingOrderId: 'order-reorder',
+        position: 1,
+        displayLabel: 'Unavailable issue',
+      ),
+      const ReadingOrderEntry(
+        id: 'entry-b',
+        readingOrderId: 'order-reorder',
+        issueId: 'fantastic-1',
+        position: 2,
+        displayLabel: 'Fantastic Four #1',
+      ),
+    ];
+    for (final entry in entries) {
+      await database.addReadingOrderEntry(entry);
+    }
+    await database.setReadingOrderEntryCompleted(
+      readingOrderId: 'order-reorder',
+      entryId: 'entry-a',
+      completed: true,
+    );
+
+    await database.reorderReadingOrderEntries(
+      readingOrderId: 'order-reorder',
+      orderedEntryIds: ['entry-b', 'entry-gap', 'entry-a'],
+    );
+
+    final reordered = await database.getReadingOrderEntries('order-reorder');
+    expect(reordered.map((entry) => entry.id), [
+      'entry-b',
+      'entry-gap',
+      'entry-a',
+    ]);
+    expect(reordered.map((entry) => entry.position), [0, 1, 2]);
+    expect(
+      (await database.getReadingOrderProgress('order-reorder'))
+          .map((item) => item.entryId),
+      ['entry-a'],
+    );
+    expect(
+      (await database.getIssueTrackingState('spider-1')).readStatus,
+      IssueReadingStatus.unread,
+    );
+
+    await expectLater(
+      database.reorderReadingOrderEntries(
+        readingOrderId: 'order-reorder',
+        orderedEntryIds: ['entry-b', 'entry-a'],
+      ),
+      throwsArgumentError,
+    );
+    final afterInvalidRequest = await database.getReadingOrderEntries(
+      'order-reorder',
+    );
+    expect(afterInvalidRequest.map((entry) => entry.id), [
+      'entry-b',
+      'entry-gap',
+      'entry-a',
+    ]);
+  });
 }

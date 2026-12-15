@@ -177,3 +177,8 @@ Reading-order completion is tracked per reading-order entry, not on the catalogu
 ## Reading-order presentation
 
 Browse exposes reading orders as a dedicated local-first catalogue workflow. The order detail view renders entries in their persisted position order, keeps unmatched labels visible, shows each entry's role and order-scoped completion, and surfaces the first eligible next entry. Users can append a catalogue-linked issue or an unmatched placeholder. Completion is persisted through the schema v9 entry-progress API; it is not a proxy for global issue read state, ownership or reader page progress. The current presentation slice does not yet provide drag reordering, event screens, direct reader launch or personal pull/wishlist collections.
+
+
+## Manual reading-order ordering
+
+Reading-order detail supports explicit drag reordering. The presentation submits the full ordered entry-ID sequence to a single transactional database operation. The persistence boundary validates that the sequence is an exact permutation of the order's current entries, moves existing positions into a temporary collision-free range, and writes dense zero-based positions. Entry identity, catalogue links, unmatched placeholders, role/label/notes and entry-scoped completion remain unchanged. Reordering is independent of issue read state, ownership, reader page progress and event membership.
