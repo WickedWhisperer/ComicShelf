@@ -26,6 +26,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Show canonical Dart formatting
+        run: dart format --output=show lib/features/reader/data/cbz_comic_document.dart
+
       - name: Format Dart sources
         run: dart format --output=none --set-exit-if-changed .
 
