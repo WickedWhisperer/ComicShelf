@@ -259,3 +259,12 @@ This note records repository delivery status; the milestone descriptions above r
 - The merge-triggered Android debug build for PR #31 passed on GitHub Actions run `49466380330`. Physical-device verification has not been performed by CI.
 
 The Mihon/Komikku research informs boundaries and operational lessons; it does not mean copying Android/Compose/Kotlin implementation details or manga-only domain assumptions. Re-check upstream source and licenses when a milestone selects a specific integration or algorithm.
+
+
+## Execution status update — 15 December 2026 (after PR #33)
+
+- PR #30 and PR #31 remain merged; PR #32 reconciled the reader documentation.
+- PR #33 is now merged into `main` at `47a867bbb1b4079091a0ffce5f12b6c1f6c7946e`. Visible-page priority, queued-preload cancellation, stale-result rejection and scheduler regression tests are now part of the main reader pipeline.
+- The next Milestone 2 implementation slice is stage-level reader timing instrumentation. It must measure archive open/index, entry extraction, image decode/resize/encode, cache hit/miss, total page request latency and first-page readiness.
+- Physical Android validation remains outstanding. CI does not verify SAF grants/relinking, reader gestures, process recreation, low-memory behavior or real-device page-turn smoothness.
+- PDF and CBR/RAR remain gated adapter decisions under ADR-0010; do not add them as part of the timing work.
