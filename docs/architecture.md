@@ -162,3 +162,8 @@ IssueMatchInput is scored against catalogue candidates using provider identity, 
 Field merge precedence is user override > local ComicInfo > primary provider > secondary provider. Provider refreshes cannot overwrite user edits; provenance rows retain provider, field, retrieval time, license, source URL, confidence and payload hash.
 
 The GCD adapter is a versioned payload mapper, not an assumption that GCD's current API schema is stable. It maps documented v1 fields, rejects missing required fields, stores the GCD identifier separately and carries CC BY-SA 4.0 attribution metadata. Cover artwork is intentionally not imported by this adapter because GCD states cover-image rights are reserved separately. There is no automatic bulk sync or background crawler.
+
+
+## Reading orders (schema v8)
+
+A reading order is a curated sequence, not a release chronology, event-membership list or user issue state. Schema v8 stores reading-order metadata (title, source name/version, attribution, source URL and update timestamps) separately from ordered entries. Entries have stable IDs, explicit positions, typed roles and a display-label snapshot. An entry may have no linked catalogue issue, allowing unavailable or not-yet-catalogued issues to remain visible without breaking sequence order. If a linked issue is deleted, the foreign key is set to null and the entry's label, role, notes and position remain. Reading-order membership does not mark issues read or owned.
