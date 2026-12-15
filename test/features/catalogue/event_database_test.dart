@@ -70,6 +70,15 @@ void main() {
         startYear: 2025,
       ),
     );
+
+    await expectLater(
+      database.addIssueToStoryArc(
+        arcId: 'arc-cosmic',
+        issueId: 'spider-1',
+        position: -1,
+      ),
+      throwsArgumentError,
+    );
     await database.insertComicEvent(
       const ComicEvent(
         id: 'event-crossover',
