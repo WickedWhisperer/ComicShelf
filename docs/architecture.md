@@ -182,3 +182,8 @@ Browse exposes reading orders as a dedicated local-first catalogue workflow. The
 ## Manual reading-order ordering
 
 Reading-order detail supports explicit drag reordering. The presentation submits the full ordered entry-ID sequence to a single transactional database operation. The persistence boundary validates that the sequence is an exact permutation of the order's current entries, moves existing positions into a temporary collision-free range, and writes dense zero-based positions. Entry identity, catalogue links, unmatched placeholders, role/label/notes and entry-scoped completion remain unchanged. Reordering is independent of issue read state, ownership, reader page progress and event membership.
+
+
+## Story-arc progress (schema v11)
+
+Story-arc issue completion is scoped to the membership of an issue in a specific story arc. The `story_arc_issue_progress` table uses the composite `(arc_id, issue_id)` key and references `story_arc_issue` with `ON DELETE CASCADE`. Removing an issue membership removes only that arc's completion record. Story-arc completion must not mutate global issue read status, ownership, local reader page progress, comic-event progress or reading-order entry progress. The Browse story-arc detail screen displays global read/ownership state separately from arc completion.
