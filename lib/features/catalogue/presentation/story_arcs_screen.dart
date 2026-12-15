@@ -88,7 +88,7 @@ class _StoryArcsScreenState extends ConsumerState<StoryArcsScreen> {
           endYear: int.tryParse(endYear.text.trim()),
         ),
       );
-      ref.invalidate(storyArcsProvider(_query));
+      if (mounted) ref.invalidate(storyArcsProvider(_query));
     }
     title.dispose();
     description.dispose();
@@ -363,7 +363,7 @@ class _StoryArcDetailScreenState extends ConsumerState<StoryArcDetailScreen> {
         position: existingEntries.length,
         notes: notes.text.trim().isEmpty ? null : notes.text.trim(),
       );
-      ref.invalidate(storyArcIssuesProvider(widget.arc.id));
+      if (mounted) ref.invalidate(storyArcIssuesProvider(widget.arc.id));
     }
     notes.dispose();
   }
@@ -375,7 +375,7 @@ class _StoryArcDetailScreenState extends ConsumerState<StoryArcDetailScreen> {
       issueId: issueId,
       completed: completed,
     );
-    ref.invalidate(storyArcIssuesProvider(widget.arc.id));
+    if (mounted) ref.invalidate(storyArcIssuesProvider(widget.arc.id));
   }
 
   @override
