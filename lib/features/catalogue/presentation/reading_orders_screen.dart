@@ -197,6 +197,7 @@ class _ReadingOrderDetailScreenState
           for (final item in series) {
             if (item.id == selectedSeriesId) selectedSeries = item;
           }
+          final seriesForSelection = selectedSeries;
           return AlertDialog(
             title: const Text('Add reading-order entry'),
             content: SizedBox(
@@ -233,7 +234,7 @@ class _ReadingOrderDetailScreenState
                         });
                       },
                     ),
-                    if (selectedSeries != null)
+                    if (seriesForSelection != null)
                       FutureBuilder<List<ComicIssue>>(
                         future: database.getIssuesForSeries(selectedSeries.id),
                         builder: (context, snapshot) {
@@ -276,7 +277,7 @@ class _ReadingOrderDetailScreenState
                                 if (selectedIssue != null &&
                                     label.text.trim().isEmpty) {
                                   label.text =
-                                      '${selectedSeries.title} #${selectedIssue!.displayNumber}';
+                                      '${seriesForSelection.title} #${selectedIssue!.displayNumber}';
                                 }
                               });
                             },
