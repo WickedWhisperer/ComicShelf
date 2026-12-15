@@ -142,7 +142,10 @@ void main() {
     await tester.tap(find.text('Manual order'));
     await tester.pumpAndSettle();
 
-    await tester.drag(find.byIcon(Icons.drag_handle).first, const Offset(0, 260));
+    await tester.drag(
+      find.byIcon(Icons.drag_handle).first,
+      const Offset(0, 260),
+    );
     await tester.pumpAndSettle();
 
     final reordered = await database.getReadingOrderEntries('order-sort');
