@@ -47,7 +47,8 @@ void main() {
         expect(readingOrders, hasLength(1));
         final progressTable = await database
             .customSelect(
-              "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'reading_order_entry_progress'",
+              "SELECT name FROM sqlite_master WHERE type = 'table' "
+            "AND name = 'reading_order_entry_progress'",
             )
             .get();
         expect(progressTable, hasLength(1));
@@ -82,7 +83,9 @@ void main() {
     },
   );
 
-  test('upgrades schema v8 while preserving existing reading-order entries', () async {
+  test(
+    'upgrades schema v8 while preserving existing reading-order entries',
+    () async {
     final directory = await Directory.systemTemp.createTemp(
       'comic-shelf-schema-v8-',
     );
@@ -121,7 +124,8 @@ void main() {
 
       final entry = await database
           .customSelect(
-            "SELECT id, display_label FROM reading_order_entry WHERE id = 'entry-v8'",
+            "SELECT id, display_label FROM reading_order_entry "
+            "WHERE id = 'entry-v8'",
           )
           .getSingle();
       expect(entry.data['display_label'], 'Unavailable issue');
@@ -137,5 +141,4 @@ void main() {
       await directory.delete(recursive: true);
     }
   });
-
 }
