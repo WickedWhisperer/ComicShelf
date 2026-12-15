@@ -98,9 +98,7 @@ class _StoryArcsScreenState extends ConsumerState<StoryArcsScreen> {
 
   void _openArc(StoryArc arc) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => StoryArcDetailScreen(arc: arc),
-      ),
+      MaterialPageRoute<void>(builder: (_) => StoryArcDetailScreen(arc: arc)),
     );
   }
 
@@ -150,7 +148,8 @@ class _StoryArcsScreenState extends ConsumerState<StoryArcsScreen> {
                   children: [
                     const Text('Could not load story arcs.'),
                     TextButton(
-                      onPressed: () => ref.invalidate(storyArcsProvider(_query)),
+                      onPressed: () =>
+                          ref.invalidate(storyArcsProvider(_query)),
                       child: const Text('Retry'),
                     ),
                   ],
@@ -201,11 +200,13 @@ class _StoryArcsScreenState extends ConsumerState<StoryArcsScreen> {
                         child: Icon(Icons.account_tree_outlined),
                       ),
                       title: Text(arc.title),
-                      subtitle: Text([
-                        if (years.isNotEmpty) years,
-                        if (arc.description?.isNotEmpty == true)
-                          arc.description!,
-                      ].join(' • ')),
+                      subtitle: Text(
+                        [
+                          if (years.isNotEmpty) years,
+                          if (arc.description?.isNotEmpty == true)
+                            arc.description!,
+                        ].join(' • '),
+                      ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => _openArc(arc),
                     );
@@ -473,13 +474,15 @@ class _StoryArcDetailScreenState extends ConsumerState<StoryArcDetailScreen> {
                               : null,
                         ),
                       ),
-                      subtitle: Text([
-                        if (item.issueTitle?.isNotEmpty == true)
-                          item.issueTitle!,
-                        'Issue status: ${item.readStatus}',
-                        'Ownership: ${item.ownershipStatus}',
-                        if (item.notes?.isNotEmpty == true) item.notes!,
-                      ].join(' • ')),
+                      subtitle: Text(
+                        [
+                          if (item.issueTitle?.isNotEmpty == true)
+                            item.issueTitle!,
+                          'Issue status: ${item.readStatus}',
+                          'Ownership: ${item.ownershipStatus}',
+                          if (item.notes?.isNotEmpty == true) item.notes!,
+                        ].join(' • '),
+                      ),
                       secondary: CircleAvatar(child: Text('${index + 1}')),
                       controlAffinity: ListTileControlAffinity.trailing,
                     );
