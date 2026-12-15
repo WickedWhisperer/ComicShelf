@@ -2,7 +2,7 @@
 
 The master project specification's milestone order is binding. Each PR should deliver a coherent, testable vertical slice and avoid unrelated refactors. The commit lists below are the intended commit sequence for upcoming PRs; keep commits conventional and independently understandable.
 
-## Current milestone status — 14 December 2026 (updated after PR #30 merge)
+## Current milestone status — 15 December 2026 (updated after PR #31 merge)
 
 This status block supersedes older planning labels below where implementation state has since changed. A feature is not considered device-verified merely because CI is green.
 
@@ -10,7 +10,7 @@ This status block supersedes older planning labels below where implementation st
 |---|---|---|
 | 0 — Repository foundation | **Complete** | Continue routine CI/toolchain maintenance. |
 | 1 — Local CBZ library and reader | **Implemented; device verification outstanding** | Test SAF grants/relinking, real archives, process recreation and reading on Android hardware. PR #30 adds ordered progress writes and failed-open cleanup; exercise those paths on-device. |
-| 2 — Reader polish and file interoperability | **Active; not complete** | PR #27 compacted reader controls and improved the CBZ worker/request pipeline. PR #30 hardened progress persistence and document cleanup. PR #31 proposes a grouped settings sheet (open draft; not yet merged). Remaining: visible-page request priority/cancellation, timing instrumentation, physical-device profiling, and PDF/CBR adapter/device validation. Do not claim smoothness without measured Android results. |
+| 2 — Reader polish and file interoperability | **Active; not complete** | PR #27 compacted reader controls and improved the CBZ worker/request pipeline. PR #30 hardened progress persistence and document cleanup. PR #31 merged the grouped settings sheet into main (merge commit `d9d8e6e26228787832d2ce5a4bff25485fbf918a`). Remaining: visible-page request priority/cancellation, timing instrumentation, physical-device profiling, and PDF/CBR adapter/device validation. Do not claim smoothness without measured Android results. |
 | 3 — Comic catalogue and issue tracking | **Local-first implementation present** | Physical Android verification remains; live GCD transport is deferred to Milestone 6 and must retain provenance/licensing safeguards. |
 | 4 — Reading orders, events and personal lists | **Not started** | Begin only after the local reader/catalogue foundations are stable. |
 | 5 — Browse and source engine | **Research completed; implementation not started** | Build the comic-native source contract, OPDS and constrained declarative providers. Keiyoushi source findings prioritize XOXO, BatCave and Read Comics Online for adapter investigation; ReadAllComics is held as retired/unverified. Do not treat source-tree presence as live uptime. |
@@ -26,9 +26,16 @@ This status block supersedes older planning labels below where implementation st
 - **PRs #20–#23 and #25:** closed as merged into successive parent feature branches, but that stack has not been promoted to main; do not describe its features as shipped.
 - **PR #24:** closed without merge. Its diagnostic changes must not be assumed to exist on main.
 - **PR #28:** merged into main; it added contribution/PR workflow conventions. **PR #29** was superseded and closed unmerged.
-- At this status refresh, PR #31 is the only open PR. Re-query before acting; this is not a permanent status.
+- PR #31 is merged into main. Re-query open PRs before acting; this is not a permanent status.
 
 The PR merge state and the target branch both matter: merged into a feature parent is not the same as present on main. Verify the current main tree before promoting any stacked work.
+
+### PR #31 — Grouped reader settings (merged 15 December 2026)
+
+- The grouped, scrollable reader settings bottom sheet is present on `main`; its controls return typed actions to the existing reader state handler and preserve existing preference persistence.
+- PR #31 CI format, analyze and full Flutter tests passed (67 tests). Its merge-triggered Android debug APK build was still running at the latest status check; do not record the APK gate as passed until the run concludes.
+- Physical-device checks remain outstanding: compact-height layouts, landscape, gesture navigation, display cutouts, opening/closing the sheet while reading, and settings persistence after restart.
+- Next Milestone 2 engineering slice: visible-page request priority and cancellation of obsolete queued preloads, followed by timing instrumentation and measured physical-device profiling. The current `PageRequestLimiter` is FIFO and bounded; it does not yet implement priority or cancellation.
 
 
 ## PR 1 — Foundation and app shell
