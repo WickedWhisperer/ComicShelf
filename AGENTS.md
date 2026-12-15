@@ -5731,3 +5731,11 @@ The Browse event workflow creates local events, attaches catalogue issues across
 ## 132. Milestone 4 story-arc progress
 
 Schema v11 adds `story_arc_issue_progress`, keyed by the issue's membership in a specific story arc and foreign-keyed to `story_arc_issue(arc_id, issue_id)` with cascade deletion. Validate membership before changing progress. A story-arc checkbox may update only this table: it must not change global `user_issue_state`, ownership, local reader page progress, comic-event progress or reading-order entry progress. Browse must expose story arcs as a local-first discovery/detail workflow, support cross-series issue membership, and display global read/ownership state separately from arc completion. CI and migration tests do not replace physical Android validation.
+
+
+## Execution status update — 15 December 2026 (after PR #42)
+
+- PR #42 is merged into `main` at `853c376273eaa3a91a341c25b2a412f4ba6adedb`. Browse now includes local comic-event list/detail and event-membership-scoped completion in schema v10.
+- PR #43 (`feat/story-arc-progress`) is the next draft slice: story-arc list/detail, cross-series issue membership, separate progress and schema v11 migration.
+- Keep story-arc progress independent from global read/ownership, reader page progress, event completion and reading-order entry completion.
+- Physical Android verification remains outstanding; install the merged `main` build on-device and record the manual reader/catalogue checks rather than treating CI as device verification.
