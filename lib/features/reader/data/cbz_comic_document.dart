@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import '../domain/comic_document.dart';
 import 'bounded_page_cache.dart';
 import 'cbz_page_decode_worker.dart';
-import 'page_request_limiter.dart';
+import 'page_request_scheduler.dart';
 
 class CbzComicDocument implements ComicDocument {
   CbzComicDocument({
@@ -14,11 +14,11 @@ class CbzComicDocument implements ComicDocument {
     required List<ComicPageDescriptor> pages,
     this.deleteArchiveOnClose = false,
     BoundedPageCache? cache,
-    PageRequestLimiter? requestLimiter,
+    PageRequestScheduler? requestScheduler,
   }) : pages = List.unmodifiable(pages),
        _cache = cache ?? BoundedPageCache(),
-       _requestLimiter =
-           requestLimiter ?? PageRequestLimiter(maxConcurrentRequests: 1);
+       _requestScheduler =
+           requestScheduler ?? PageRequestScheduler(maxConcurrentRequests: 1);
 
   static const int maximumPageBytes = 128 * 1024 * 1024;
   static const int maximumDecodedPixels = 40 * 1000 * 1000;
@@ -29,7 +29,8 @@ class CbzComicDocument implements ComicDocument {
   final String archivePath;
   final bool deleteArchiveOnClose;
   final BoundedPageCache _cache;
-  final PageRequestLimiter _requestLimiter;
+  final PageRequestScheduler _requestScheduler;
+  Set<int>? _retainedPageIndices;
   final Map<String, Future<Uint8List>> _inFlightRequests = {};
   Future<CbzPageDecodeWorker>? _workerFuture;
   @override
@@ -46,6 +47,7 @@ class CbzComicDocument implements ComicDocument {
     int pageIndex, {
     required int targetWidth,
     required int targetHeight,
+    PageRequestPriority priority = PageRequestPriority.preload,
   }) async {
     if (_closed) throw StateError('This comic document is closed.');
     if (pageIndex < 0 || pageIndex >= pages.length) {
@@ -61,24 +63,32 @@ class CbzComicDocument implements ComicDocument {
     final existingRequest = _inFlightRequests[key];
     if (existingRequest != null) return existingRequest;
 
-    final request = _requestLimiter.run(() async {
-      if (_closed) throw StateError('This comic document is closed.');
-      final worker = await (_workerFuture ??= CbzPageDecodeWorker.open(
-        archivePath: archivePath,
-      ));
-      final decoded = await worker.loadPage(
-        entryName: page.archivePath,
-        targetWidth: width,
-        targetHeight: height,
-        maximumPageBytes: maximumPageBytes,
-        maximumDecodedPixels: maximumDecodedPixels,
-      );
-      if (_closed) {
-        throw StateError('The document closed while a page was loading.');
-      }
-      _cache.put(key, decoded);
-      return decoded;
-    });
+    final request = _requestScheduler.run(
+      pageIndex: pageIndex,
+      priority: priority,
+      request: () async {
+        if (_closed) throw StateError('This comic document is closed.');
+        final worker = await (_workerFuture ??= CbzPageDecodeWorker.open(
+          archivePath: archivePath,
+        ));
+        final decoded = await worker.loadPage(
+          entryName: page.archivePath,
+          targetWidth: width,
+          targetHeight: height,
+          maximumPageBytes: maximumPageBytes,
+          maximumDecodedPixels: maximumDecodedPixels,
+        );
+        if (_closed) {
+          throw StateError('The document closed while a page was loading.');
+        }
+        final retained = _retainedPageIndices;
+        if (retained != null && !retained.contains(pageIndex)) {
+          throw const PageRequestCancelledException();
+        }
+        _cache.put(key, decoded);
+        return decoded;
+      },
+    );
     _inFlightRequests[key] = request;
     try {
       return await request;
@@ -90,9 +100,26 @@ class CbzComicDocument implements ComicDocument {
   }
 
   @override
+  void updatePageRequestWindow({
+    required Set<int> visiblePageIndices,
+    required Set<int> preloadPageIndices,
+  }) {
+    if (_closed) return;
+    _retainedPageIndices = {
+      ...visiblePageIndices,
+      ...preloadPageIndices,
+    };
+    _requestScheduler.updateWindow(
+      visiblePageIndices: visiblePageIndices,
+      preloadPageIndices: preloadPageIndices,
+    );
+  }
+
+  @override
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    _requestScheduler.cancelQueuedRequests();
     final pendingRequests = _inFlightRequests.values.toList(growable: false);
     await Future.wait(
       pendingRequests.map((request) async {
