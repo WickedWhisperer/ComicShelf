@@ -76,7 +76,9 @@ class CbzComicDocument implements ComicDocument {
           archivePath: archivePath,
         ));
         if (_closed) {
-          throw StateError('The document closed while its archive worker opened.');
+          throw StateError(
+            'The document closed while its archive worker opened.',
+          );
         }
         final decoded = await worker.loadPage(
           entryName: page.archivePath,
