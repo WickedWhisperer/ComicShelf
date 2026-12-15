@@ -327,9 +327,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     return groups[groupIndex].pageIndices.toSet();
   }
 
-  void _updatePageRequestWindow() {
+  Set<int> get _currentPreloadPageIndices {
     final document = _document;
-    if (document == null || _session == null) return;
+    if (document == null) return const {};
     final visible = _currentVisiblePageIndices;
     final preload = <int>{};
     for (final pageIndex in visible) {
@@ -337,9 +337,20 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       if (pageIndex + 1 < document.pageCount) preload.add(pageIndex + 1);
     }
     preload.removeAll(visible);
+    return preload;
+  }
+
+  Set<int> get _currentRequestWindowPageIndices => {
+    ..._currentVisiblePageIndices,
+    ..._currentPreloadPageIndices,
+  };
+
+  void _updatePageRequestWindow() {
+    final document = _document;
+    if (document == null || _session == null) return;
     document.updatePageRequestWindow(
-      visiblePageIndices: visible,
-      preloadPageIndices: preload,
+      visiblePageIndices: _currentVisiblePageIndices,
+      preloadPageIndices: _currentPreloadPageIndices,
     );
   }
 
@@ -751,6 +762,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                           requestPriority: _currentVisiblePageIndices.contains(index)
                               ? PageRequestPriority.visible
                               : PageRequestPriority.preload,
+                          requestAllowed: _currentRequestWindowPageIndices.contains(index),
+                          requestPriority: _currentVisiblePageIndices.contains(index)
+                              ? PageRequestPriority.visible
+                              : PageRequestPriority.preload,
                         ),
                       )
                     : PageView.builder(
@@ -786,6 +801,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                               requestPriority: _currentVisiblePageIndices.contains(index)
                                   ? PageRequestPriority.visible
                                   : PageRequestPriority.preload,
+                              requestAllowed: _currentRequestWindowPageIndices.contains(index),
+                              requestPriority: _currentVisiblePageIndices.contains(index)
+                                  ? PageRequestPriority.visible
+                                  : PageRequestPriority.preload,
                             );
                           }
                           final indices =
@@ -809,6 +828,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                         : _boxFit(session.fitMode),
                                     quarterTurns: _rotationQuarterTurns,
                                     backgroundColor: _backgroundColor,
+                                    requestPriority: _currentVisiblePageIndices.contains(index)
+                                        ? PageRequestPriority.visible
+                                        : PageRequestPriority.preload,
+                                    requestAllowed: _currentRequestWindowPageIndices.contains(index),
                                     requestPriority: _currentVisiblePageIndices.contains(index)
                                         ? PageRequestPriority.visible
                                         : PageRequestPriority.preload,
@@ -944,6 +967,7 @@ class _ReaderPage extends StatefulWidget {
     required this.quarterTurns,
     required this.backgroundColor,
     required this.requestPriority,
+    required this.requestAllowed,
   });
   final ComicDocument document;
   final int pageIndex;
@@ -953,18 +977,24 @@ class _ReaderPage extends StatefulWidget {
   final int quarterTurns;
   final Color backgroundColor;
   final PageRequestPriority requestPriority;
+  final bool requestAllowed;
   @override
   State<_ReaderPage> createState() => _ReaderPageState();
 }
 
 class _ReaderPageState extends State<_ReaderPage> {
   late Future<Uint8List> _page;
-  Future<Uint8List> _load() => widget.document.loadPageImage(
-    widget.pageIndex,
-    targetWidth: widget.targetWidth,
-    targetHeight: widget.targetHeight,
-    priority: widget.requestPriority,
-  );
+  Future<Uint8List> _load() {
+    if (!widget.requestAllowed) {
+      return Future<Uint8List>.error(const PageRequestCancelledException());
+    }
+    return widget.document.loadPageImage(
+      widget.pageIndex,
+      targetWidth: widget.targetWidth,
+      targetHeight: widget.targetHeight,
+      priority: widget.requestPriority,
+    );
+  }
   @override
   void initState() {
     super.initState();
@@ -978,7 +1008,8 @@ class _ReaderPageState extends State<_ReaderPage> {
         oldWidget.pageIndex != widget.pageIndex ||
         oldWidget.targetWidth != widget.targetWidth ||
         oldWidget.targetHeight != widget.targetHeight ||
-        oldWidget.requestPriority != widget.requestPriority) {
+        oldWidget.requestPriority != widget.requestPriority ||
+        oldWidget.requestAllowed != widget.requestAllowed) {
       _page = _load();
     }
   }
@@ -987,6 +1018,11 @@ class _ReaderPageState extends State<_ReaderPage> {
   Widget build(BuildContext context) => FutureBuilder<Uint8List>(
     future: _page,
     builder: (context, snapshot) {
+      if (snapshot.error is PageRequestCancelledException) {
+        return const Center(
+          child: CircularProgressIndicator(color: Colors.white),
+        );
+      }
       if (snapshot.hasError) {
         return Center(
           child: Column(
