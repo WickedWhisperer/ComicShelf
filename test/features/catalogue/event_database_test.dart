@@ -124,10 +124,10 @@ void main() {
       final eventIssues = await database.getIssuesForComicEvent(
         'event-crossover',
       );
-      expect(eventIssues.map((entry) => entry.issueId).toList(), [
-        'fantastic-1',
-        'spider-1',
-      ]);
+      expect(
+        eventIssues.map((entry) => entry.issueId).toList(),
+        ['fantastic-1', 'spider-1'],
+      );
       expect(eventIssues.first.role, EventIssueRole.prologue);
       expect(eventIssues.last.notes, 'Main event issue');
       expect(
