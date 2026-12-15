@@ -256,6 +256,6 @@ This note records repository delivery status; the milestone descriptions above r
 - The CBZ page pipeline currently deduplicates in-flight requests, uses a bounded cache and a FIFO concurrency limiter, and owns a session-scoped archive worker. It does not yet prioritize the visible page or cancel obsolete queued preloads.
 - PR #33 is the active draft for the next Milestone 2 slice: visible-page request priority, cancellation of queued work outside the active page window, and stale-result rejection before caching. It remains unmerged until exact-head CI and review pass. Add stage timings after the request lifecycle is stable, then profile representative archives on physical low/mid-range Android devices.
 - PDF and CBR/RAR remain separate adapter decisions. Do not add them before the selected package, licensing, security, import, lifecycle and device gates in ADR-0010 are satisfied.
-- The merge-triggered Android debug build for PR #31 was still running at the latest status check; update this record only after its final result is observed. Physical-device verification has not been performed by CI.
+- The merge-triggered Android debug build for PR #31 passed on GitHub Actions run `49466380330`. Physical-device verification has not been performed by CI.
 
 The Mihon/Komikku research informs boundaries and operational lessons; it does not mean copying Android/Compose/Kotlin implementation details or manga-only domain assumptions. Re-check upstream source and licenses when a milestone selects a specific integration or algorithm.
