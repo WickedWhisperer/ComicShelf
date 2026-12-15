@@ -33,3 +33,21 @@ final comicEventIssuesProvider =
       final database = await ref.watch(comicShelfDatabaseProvider.future);
       return database.getComicEventIssueDisplays(eventId);
     });
+
+
+final storyArcsProvider = FutureProvider.family<List<StoryArc>, String>((
+  ref,
+  query,
+) async {
+  final database = await ref.watch(comicShelfDatabaseProvider.future);
+  return database.searchStoryArcs(query);
+});
+
+final storyArcIssuesProvider =
+    FutureProvider.family<List<StoryArcIssueDisplay>, String>((
+      ref,
+      arcId,
+    ) async {
+      final database = await ref.watch(comicShelfDatabaseProvider.future);
+      return database.getStoryArcIssueDisplays(arcId);
+    });
