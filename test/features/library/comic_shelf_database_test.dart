@@ -268,10 +268,13 @@ void main() {
         );
 
         final categories = await database.getCategories();
-        expect(categories.map((category) => category.name), [
-          'Favorites',
-          'Reading',
-        ]);
+        expect(
+          categories.map((category) => category.name),
+          [
+            'Favorites',
+            'Reading',
+          ],
+        );
       },
     );
 
