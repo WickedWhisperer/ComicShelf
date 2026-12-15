@@ -2356,14 +2356,20 @@ class ComicShelfDatabase extends GeneratedDatabase {
   Future<void> deleteCategory(String id) =>
       libraryCategoryDao.deleteCategory(id);
 
-  Future<void> updateComicCategories(String comicId, List<String> categoryIds) =>
-      libraryCategoryDao.updateComicCategories(comicId, categoryIds);
+  Future<void> updateComicCategories(
+    String comicId,
+    List<String> categoryIds,
+  ) => libraryCategoryDao.updateComicCategories(comicId, categoryIds);
 
-  Future<void> addCategoryToComics(List<String> comicIds, String categoryId) =>
-      libraryCategoryDao.addCategoryToComics(comicIds, categoryId);
+  Future<void> addCategoryToComics(
+    List<String> comicIds,
+    String categoryId,
+  ) => libraryCategoryDao.addCategoryToComics(comicIds, categoryId);
 
-  Future<void> removeCategoryFromComics(List<String> comicIds, String categoryId) =>
-      libraryCategoryDao.removeCategoryFromComics(comicIds, categoryId);
+  Future<void> removeCategoryFromComics(
+    List<String> comicIds,
+    String categoryId,
+  ) => libraryCategoryDao.removeCategoryFromComics(comicIds, categoryId);
 
   Future<void> updateMetadataOverrides({
     required String comicId,
