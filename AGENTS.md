@@ -5648,10 +5648,27 @@ PR #31 (merged into main on 15 December 2026) replaces the long reader-settings 
 The change is a control-layout improvement only. It does not establish page-turn performance or Mihon/Komikku parity. Verify compact-height phones, landscape, gesture navigation and display cutouts on physical Android hardware. Keep visible-page priority/cancellation and timing instrumentation as separate follow-up work packages.
 
 
-## 123. Reader settings merge and next request-pipeline slice (15 December 2026)
+## 123. Reader settings and request-pipeline delivery status (15 December 2026)
 
-PR #31 is merged into `main` at `d9d8e6e26228787832d2ce5a4bff25485fbf918a`. The grouped settings bottom sheet is now part of the main reader UI. Its typed actions continue to route state changes through `ReaderScreen`; existing preference persistence remains authoritative. This is a control-layout improvement, not a measured performance improvement.
+PR #31's grouped reader settings bottom sheet is merged into `main` at `d9d8e6e26228787832d2ce5a4bff25485fbf918a`. PR #33 is also merged into `main` at `47a867bbb1b4079091a0ffce5f12b6c1f6c7946e`; the CBZ request pipeline now prioritizes visible pages, promotes queued work when it becomes visible, cancels queued requests outside the active/neighbor window and rejects stale completions before caching.
 
-PR #33 is the active draft implementing the next Milestone 2 target: visible-page request priority and cancellation of obsolete queued preloads. Main currently has in-flight request deduplication, a bounded page cache, a FIFO concurrency limiter and a session-scoped archive worker. The PR replaces FIFO scheduling with visible/current and neighbor-preload intent, promotes newly visible requests, cancels queued work outside the current page window and rejects stale completions before caching. It preserves bounded concurrency and deduplication. Active decodes are not interrupted mid-operation. PR #33 is not merged; formatting, analysis and full tests passed on run `49468236973`, while the Android debug APK build remains in progress. Verify that build and review before treating this as shipped.
+The scheduler keeps bounded concurrency and FIFO ordering within each priority. Active archive decodes are not interrupted mid-operation; stale results are discarded. The PR #33 merge-triggered Flutter CI run `49471538876` passed format, analyze and tests; its Android debug APK build was still running at the time this note was written.
 
-Keep the separate validation gates visible: the PR #31 merge-triggered Android debug build passed (run `49466380330`), but physical-device checks for compact-height settings layouts, landscape, gesture navigation, display cutouts, settings persistence, SAF/relinking and reader lifecycle remain manual. CI does not establish device verification.
+Physical-device checks remain separate: compact-height settings, landscape, gesture navigation, display cutouts, settings persistence, SAF/relinking, reader lifecycle, low-memory behavior and real archive performance.
+
+## 124. Reader stage-timing instrumentation follow-up
+
+The next Milestone 2 slice is diagnostic instrumentation around the existing CBZ pipeline, not another unmeasured optimization. The `perf/reader-stage-timing` branch adds Dart VM timeline events for:
+
+1. Archive open and ZIP entry indexing in the session worker.
+2. Selected page-entry extraction.
+3. Image decode, resize and output encoding.
+4. Page-cache hit/miss and in-flight request deduplication.
+5. End-to-end page-request duration, including scheduler wait.
+6. First-page readiness from the first uncached request.
+
+Inspect the named `ComicShelf.reader.*` events in Flutter DevTools' Performance view. Instrumentation must remain observational: it must not change page scheduling, cache policy, persistence or reader UI, and it must not log archive paths, page bytes or user content.
+
+After CI passes on the exact PR head, profile representative archives on physical low/mid-range Android devices. Record device/Android version, archive size/page count, cold and warm first-page/next-page timings, peak memory and dropped frames. Do not claim smoothness or a speed improvement without those measurements.
+
+PDF and CBR/RAR remain separate adapter decisions. Do not add them before the package, licensing, archive-security, lifecycle and device gates in ADR-0010 are satisfied.

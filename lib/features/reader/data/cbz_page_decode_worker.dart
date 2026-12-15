@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 import 'dart:isolate';
 import 'dart:typed_data';
 
@@ -73,6 +74,7 @@ class CbzPageDecodeWorker {
 
   Future<Uint8List> loadPage({
     required String entryName,
+    required int pageIndex,
     required int targetWidth,
     required int targetHeight,
     required int maximumPageBytes,
@@ -88,6 +90,7 @@ class CbzPageDecodeWorker {
     _commandPort.send({
       'id': id,
       'entryName': entryName,
+      'pageIndex': pageIndex,
       'targetWidth': targetWidth,
       'targetHeight': targetHeight,
       'maximumPageBytes': maximumPageBytes,
@@ -159,12 +162,25 @@ void _cbzPageDecoderEntry(List<Object> arguments) {
   InputFileStream? input;
 
   try {
-    input = InputFileStream(archivePath);
-    final archive = ZipDecoder().decodeStream(input, verify: true);
-    final entries = <String, ArchiveFile>{};
-    for (final entry in archive.files) {
-      if (entry.isFile) entries.putIfAbsent(entry.name, () => entry);
-    }
+    final entries = developer.Timeline.timeSync(
+      'ComicShelf.reader.archive.open_index',
+      () {
+        input = InputFileStream(archivePath);
+        final archive = ZipDecoder().decodeStream(input!, verify: true);
+        final indexedEntries = <String, ArchiveFile>{};
+        for (final entry in archive.files) {
+          if (entry.isFile) {
+            indexedEntries.putIfAbsent(entry.name, () => entry);
+          }
+        }
+        return indexedEntries;
+      },
+      arguments: const {'format': 'cbz'},
+    );
+    developer.Timeline.instantSync(
+      'ComicShelf.reader.archive.indexed',
+      arguments: {'entryCount': '${entries.length}'},
+    );
 
     readyPort.send(commands.sendPort);
     commands.listen((dynamic message) {
@@ -182,6 +198,7 @@ void _cbzPageDecoderEntry(List<Object> arguments) {
       final id = message['id'];
       if (id is! int) return;
       try {
+        final pageIndex = message['pageIndex']! as int;
         final entryName = message['entryName']! as String;
         final selected = entries[entryName];
         if (selected == null) {
@@ -197,7 +214,11 @@ void _cbzPageDecoderEntry(List<Object> arguments) {
           );
         }
 
-        final bytes = selected.readBytes();
+        final bytes = developer.Timeline.timeSync(
+          'ComicShelf.reader.page.extract',
+          selected.readBytes,
+          arguments: {'pageIndex': '$pageIndex'},
+        );
         if (bytes == null ||
             bytes.isEmpty ||
             bytes.lengthInBytes > maximumPageBytes) {
@@ -208,7 +229,11 @@ void _cbzPageDecoderEntry(List<Object> arguments) {
 
         image.Decoder.defaultMaxPixels =
             message['maximumDecodedPixels']! as int;
-        final decoded = image.decodeImage(bytes, frame: 0);
+        final decoded = developer.Timeline.timeSync(
+          'ComicShelf.reader.image.decode',
+          () => image.decodeImage(bytes, frame: 0),
+          arguments: {'pageIndex': '$pageIndex'},
+        );
         if (decoded == null) {
           throw const FormatException(
             'This page is not a supported or valid image.',
@@ -217,18 +242,26 @@ void _cbzPageDecoderEntry(List<Object> arguments) {
 
         final width = message['targetWidth']! as int;
         final height = message['targetHeight']! as int;
-        final output = decoded.width > width || decoded.height > height
-            ? image.copyResize(
-                decoded,
-                width: width,
-                height: height,
-                maintainAspect: true,
-                interpolation: image.Interpolation.linear,
-              )
-            : decoded;
-        final encoded = output.hasAlpha
-            ? Uint8List.fromList(image.encodePng(output))
-            : Uint8List.fromList(image.encodeJpg(output, quality: 92));
+        final output = developer.Timeline.timeSync(
+          'ComicShelf.reader.image.resize',
+          () => decoded.width > width || decoded.height > height
+              ? image.copyResize(
+                  decoded,
+                  width: width,
+                  height: height,
+                  maintainAspect: true,
+                  interpolation: image.Interpolation.linear,
+                )
+              : decoded,
+          arguments: {'pageIndex': '$pageIndex'},
+        );
+        final encoded = developer.Timeline.timeSync(
+          'ComicShelf.reader.image.encode',
+          () => output.hasAlpha
+              ? Uint8List.fromList(image.encodePng(output))
+              : Uint8List.fromList(image.encodeJpg(output, quality: 92)),
+          arguments: {'pageIndex': '$pageIndex'},
+        );
 
         replyTo.send({
           'id': id,

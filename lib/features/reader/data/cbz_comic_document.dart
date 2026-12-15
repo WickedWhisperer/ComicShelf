@@ -1,3 +1,4 @@
+import 'dart:developer' as developer;
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -17,8 +18,11 @@ class CbzComicDocument implements ComicDocument {
     PageRequestScheduler? requestScheduler,
   }) : pages = List.unmodifiable(pages),
        _cache = cache ?? BoundedPageCache(),
-       _requestScheduler =
-           requestScheduler ?? PageRequestScheduler(maxConcurrentRequests: 1);
+       _requestScheduler = _createScheduler(requestScheduler);
+
+  static PageRequestScheduler _createScheduler(
+    PageRequestScheduler? scheduler,
+  ) => scheduler ?? PageRequestScheduler(maxConcurrentRequests: 1);
 
   static const int maximumPageBytes = 128 * 1024 * 1024;
   static const int maximumDecodedPixels = 40 * 1000 * 1000;
@@ -36,6 +40,7 @@ class CbzComicDocument implements ComicDocument {
   @override
   final List<ComicPageDescriptor> pages;
   bool _closed = false;
+  bool _firstPageReadyRecorded = false;
 
   @override
   ComicDocumentFormat get format => ComicDocumentFormat.cbz;
@@ -58,15 +63,37 @@ class CbzComicDocument implements ComicDocument {
     final page = pages[pageIndex];
     final key = '${page.stableId}:$width:$height';
     final cached = _cache.get(key);
-    if (cached != null) return cached;
+    if (cached != null) {
+      developer.Timeline.instantSync(
+        'ComicShelf.reader.cache.hit',
+        arguments: {'pageIndex': '$pageIndex'},
+      );
+      return cached;
+    }
+    developer.Timeline.instantSync(
+      'ComicShelf.reader.cache.miss',
+      arguments: {'pageIndex': '$pageIndex'},
+    );
 
     final existingRequest = _inFlightRequests[key];
-    if (existingRequest != null) return existingRequest;
+    if (existingRequest != null) {
+      developer.Timeline.instantSync(
+        'ComicShelf.reader.request.deduplicated',
+        arguments: {'pageIndex': '$pageIndex'},
+      );
+      return existingRequest;
+    }
     final retained = _retainedPageIndices;
     if (retained != null && !retained.contains(pageIndex)) {
       throw const PageRequestCancelledException();
     }
 
+    final requestTask = developer.TimelineTask()
+      ..start(
+        'ComicShelf.reader.page_request',
+        arguments: {'pageIndex': '$pageIndex', 'priority': priority.name},
+      );
+    final requestStarted = Stopwatch()..start();
     final request = _requestScheduler.run(
       pageIndex: pageIndex,
       priority: priority,
@@ -82,6 +109,7 @@ class CbzComicDocument implements ComicDocument {
         }
         final decoded = await worker.loadPage(
           entryName: page.archivePath,
+          pageIndex: pageIndex,
           targetWidth: width,
           targetHeight: height,
           maximumPageBytes: maximumPageBytes,
@@ -100,8 +128,20 @@ class CbzComicDocument implements ComicDocument {
     );
     _inFlightRequests[key] = request;
     try {
-      return await request;
+      final result = await request;
+      if (!_firstPageReadyRecorded) {
+        _firstPageReadyRecorded = true;
+        developer.Timeline.instantSync(
+          'ComicShelf.reader.first_page_ready',
+          arguments: {
+            'pageIndex': '$pageIndex',
+            'elapsedMicros': '${requestStarted.elapsedMicroseconds}',
+          },
+        );
+      }
+      return result;
     } finally {
+      requestTask.finish();
       if (identical(_inFlightRequests[key], request)) {
         _inFlightRequests.remove(key);
       }

@@ -2,7 +2,7 @@
 
 The master project specification's milestone order is binding. Each PR should deliver a coherent, testable vertical slice and avoid unrelated refactors. The commit lists below are the intended commit sequence for upcoming PRs; keep commits conventional and independently understandable.
 
-## Current milestone status — 15 December 2026 (updated after PR #31 merge)
+## Current milestone status — 15 December 2026 (updated after PR #33 merge)
 
 This status block supersedes older planning labels below where implementation state has since changed. A feature is not considered device-verified merely because CI is green.
 
@@ -10,7 +10,7 @@ This status block supersedes older planning labels below where implementation st
 |---|---|---|
 | 0 — Repository foundation | **Complete** | Continue routine CI/toolchain maintenance. |
 | 1 — Local CBZ library and reader | **Implemented; device verification outstanding** | Test SAF grants/relinking, real archives, process recreation and reading on Android hardware. PR #30 adds ordered progress writes and failed-open cleanup; exercise those paths on-device. |
-| 2 — Reader polish and file interoperability | **Active; not complete** | PR #27 compacted reader controls and improved the CBZ worker/request pipeline. PR #30 hardened progress persistence and document cleanup. PR #31 merged the grouped settings sheet into main (merge commit `d9d8e6e26228787832d2ce5a4bff25485fbf918a`). PR #33 is the active draft for visible-page priority, queued-preload cancellation and stale-result rejection; Format, analyze and the full Flutter test suite passed on run `49468236973`; the Android debug APK build remains in progress. Remaining after that slice: timing instrumentation, physical-device profiling, and PDF/CBR adapter/device validation. Do not claim smoothness without measured Android results. |
+| 2 — Reader polish and file interoperability | **Active; not complete** | PR #27 compacted reader controls and improved the CBZ worker/request pipeline. PR #30 hardened progress persistence and document cleanup. PR #31 merged the grouped settings sheet into main (merge commit `d9d8e6e26228787832d2ce5a4bff25485fbf918a`). PR #33 is merged into main at `47a867bbb1b4079091a0ffce5f12b6c1f6c7946e`, adding visible-page priority, queued-preload cancellation and stale-result rejection. The merge-triggered Android debug build is still being verified. The next implementation slice adds timeline instrumentation for archive open/index, extraction, decode, resize, encode, cache outcomes and first-page readiness. Physical-device profiling and PDF/CBR adapter/device validation remain separate gates. Do not claim smoothness without measured Android results. |
 | 3 — Comic catalogue and issue tracking | **Local-first implementation present** | Physical Android verification remains; live GCD transport is deferred to Milestone 6 and must retain provenance/licensing safeguards. |
 | 4 — Reading orders, events and personal lists | **Not started** | Begin only after the local reader/catalogue foundations are stable. |
 | 5 — Browse and source engine | **Research completed; implementation not started** | Build the comic-native source contract, OPDS and constrained declarative providers. Keiyoushi source findings prioritize XOXO, BatCave and Read Comics Online for adapter investigation; ReadAllComics is held as retired/unverified. Do not treat source-tree presence as live uptime. |
@@ -24,7 +24,7 @@ This status block supersedes older planning labels below where implementation st
 - **PR #27 — Reader performance/UI:** merged into main (merge commit 1c1d2bd10ff4f7ea357c0a9cbb350fc44afa3982).
 - **PR #30 — Reader progress ordering, failed-open cleanup and detailed roadmap:** merged into main (merge commit 859ae1851244fd9ebba6dcfd92188c85c57cb321).
 - **PR #31 — Grouped reader settings:** merged into main (merge commit `d9d8e6e26228787832d2ce5a4bff25485fbf918a`).
-- **PR #33 — Visible-page priority and queued-preload cancellation:** open draft; not merged. Check exact-head CI and physical-device verification before promotion.
+- **PR #33 — Visible-page priority and queued-preload cancellation:** merged into main (merge commit `47a867bbb1b4079091a0ffce5f12b6c1f6c7946e`). The merge-triggered Flutter CI run `49471538876` passed format, analyze and tests; the Android debug APK build was still running at the time of this update.
 - **PRs #20–#23 and #25:** closed as merged into successive parent feature branches, but that stack has not been promoted to main; do not describe its features as shipped.
 - **PR #24:** closed without merge. Its diagnostic changes must not be assumed to exist on main.
 - **PR #28:** merged into main; it added contribution/PR workflow conventions. **PR #29** was superseded and closed unmerged.
@@ -37,7 +37,7 @@ The PR merge state and the target branch both matter: merged into a feature pare
 - The grouped, scrollable reader settings bottom sheet is present on `main`; its controls return typed actions to the existing reader state handler and preserve existing preference persistence.
 - PR #31 CI format, analyze and full Flutter tests passed (67 tests). Its merge-triggered Android debug APK build passed on GitHub Actions run `49466380330`.
 - Physical-device checks remain outstanding: compact-height layouts, landscape, gesture navigation, display cutouts, opening/closing the sheet while reading, and settings persistence after restart.
-- Next Milestone 2 engineering slice: visible-page request priority and cancellation of obsolete queued preloads, followed by timing instrumentation and measured physical-device profiling. The current `PageRequestLimiter` is FIFO and bounded; it does not yet implement priority or cancellation.
+- PR #33 delivered visible-page request priority and cancellation of obsolete queued preloads. The next Milestone 2 engineering slice is stage-timing instrumentation, followed by measured physical-device profiling. Do not claim smoothness without measured Android results.
 
 
 ## PR 1 — Foundation and app shell
@@ -345,3 +345,25 @@ Acceptance:
 - Release APK is signed with protected secrets; keystore is never committed.
 - SHA-256, changelog, version and commit SHA accompany release assets.
 - No mock sources, test data or debug menus ship enabled.
+
+
+## PR #34 — Reader stage-timing instrumentation
+
+**Branch:** `perf/reader-stage-timing`  
+**Milestone:** 2  
+**Status:** Implementation in progress; CI and physical-device profiling are pending.
+
+### Scope
+
+- Add Dart VM timeline events around archive open/index in the session worker.
+- Measure archive-entry extraction, image decode, resize and encode independently.
+- Record page-cache hits/misses and in-flight request deduplication.
+- Trace total page-request latency, including scheduler wait, and first-page readiness.
+- Keep instrumentation observational: no scheduling, cache, persistence or UI behavior changes.
+
+### Validation and limitations
+
+- Run format, analyze, focused reader tests, the full Flutter suite and Android debug APK build on the exact PR head.
+- Inspect the named events in Flutter DevTools on an Android device.
+- Profile representative small, large and image-heavy CBZ fixtures; record device/OS, archive characteristics, cold/warm timings, memory and dropped frames.
+- Timeline instrumentation is not a substitute for device measurements. No performance improvement is claimed by adding events.

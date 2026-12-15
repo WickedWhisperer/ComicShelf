@@ -90,8 +90,28 @@ The settings entry point is now a single compact toolbar action that opens a scr
 
 Physical Android verification remains required for compact-height layouts, gesture navigation, landscape, display cutouts and settings selection while reading.
 
-## Current request-pipeline gap and next implementation slice
+## Current request-pipeline state after PR #33
 
-The current `PageRequestLimiter` bounds active work and releases waiters FIFO. `CbzComicDocument` deduplicates identical in-flight page requests, caches decoded bytes and keeps one decode worker for the open document. `ReaderScreen` uses a one-viewport scroll cache in continuous mode. However, there is no request-priority signal from the active reader page to the document, no priority queue, and no cancellation handle for queued work. A rapid page jump can therefore leave speculative requests ahead of the newly visible page. PR #33 is the active draft implementing explicit request intent (visible/current versus neighbor preload), queued-work promotion, cancellation outside the active window and stale-result rejection before caching. It preserves bounded concurrency and in-flight deduplication and adds deterministic scheduler tests for promotion, cancellation, close behavior and queue recovery. Formatting, analysis and the full Flutter test suite passed on run `49468236973`; the Android debug APK build remains in progress. PR #33 is still unmerged pending that build and review. Active archive decodes are not interrupted mid-operation; stale results are discarded. Add stage timing and device profiling as separate follow-ups.
+PR #33 is merged into `main` at `47a867bbb1b4079091a0ffce5f12b6c1f6c7946e`. The CBZ page pipeline now has:
+- A session-scoped archive worker and one-time ZIP indexing.
+- In-flight page-request deduplication and a bounded decoded-page cache.
+- A priority-aware scheduler that promotes newly visible pages ahead of speculative preloads.
+- Cancellation of queued requests outside the active/neighbor page window and stale-result rejection before caching.
+- Bounded decode concurrency and safe worker shutdown. Active archive decodes are not interrupted mid-operation; stale results are discarded.
 
-The grouped settings sheet is merged; it is a layout/organization improvement, not evidence of faster rendering. Device profiling and timings for archive open/index, extraction/decode/resize, cache hit/miss, first-page readiness, memory and dropped frames remain outstanding.
+The remaining reader-performance work is measurement, not another speculative scheduler rewrite. Physical-device profiling remains a separate release gate.
+
+## Reader stage-timing instrumentation
+
+The `perf/reader-stage-timing` follow-up adds named Dart VM timeline events around the existing CBZ pipeline. Inspect them in Flutter DevTools' Performance view while running a profile/debug build with timeline recording enabled.
+
+Instrumented stages/events:
+- `ComicShelf.reader.archive.open_index`: open the archive and build the entry index in the worker isolate.
+- `ComicShelf.reader.page.extract`: read the selected archive entry.
+- `ComicShelf.reader.image.decode`, `ComicShelf.reader.image.resize`, and `ComicShelf.reader.image.encode`: image processing stages in the worker isolate.
+- `ComicShelf.reader.cache.hit` / `ComicShelf.reader.cache.miss`: page-cache outcomes.
+- `ComicShelf.reader.request.deduplicated`: concurrent callers sharing an in-flight request.
+- `ComicShelf.reader.page_request`: end-to-end page request, including scheduler wait and worker round-trip.
+- `ComicShelf.reader.first_page_ready`: elapsed microseconds from the first uncached page request until its bytes are ready.
+
+These events are diagnostic instrumentation only. They do not persist comic content or user reading data, do not change scheduling policy, and do not constitute a performance claim. Record device model, Android version, archive size/page count, cold and warm runs, first-page readiness, subsequent-page readiness, memory and dropped frames during physical profiling. Do not compare results across different devices or archive fixtures as if they were controlled measurements.
