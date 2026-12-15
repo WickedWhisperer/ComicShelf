@@ -386,9 +386,9 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
   }
 
   void _openEvents() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const ComicEventsScreen()),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const ComicEventsScreen()));
   }
 
   Future<void> _setSeriesStatus(
