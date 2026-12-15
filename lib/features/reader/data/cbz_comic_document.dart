@@ -151,4 +151,3 @@ class CbzComicDocument implements ComicDocument {
     }
   }
 }
-
