@@ -98,7 +98,6 @@ class ComicEventIssueDisplay {
   final bool isCompleted;
 }
 
-
 class StoryArcIssueDisplay {
   const StoryArcIssueDisplay({
     required this.arcId,
