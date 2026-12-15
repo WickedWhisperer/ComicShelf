@@ -396,3 +396,10 @@ Use [READER_DEVICE_PROFILING.md](research/READER_DEVICE_PROFILING.md) to capture
 **Scope in progress:** the first Browse-facing reading-order UI slice adds an order list/detail view, manual order creation, catalogue-linked and unmatched entry creation, role labels, entry-scoped completion controls, completion summary and a next-eligible-entry preview. It uses the schema v8/v9 database APIs and keeps unmatched entries visible but non-completable.
 
 **Still outstanding:** drag reordering, event/story-arc screens and progress, ownership/download indicators, issue-to-reader navigation, pull lists, wishlists and list import/export. This UI does not claim the full Milestone 4 exit criteria or physical Android validation.
+
+
+### PR 8 progress — manual reading-order reordering
+
+**Scope in progress:** reading-order detail adds drag handles and persists user-defined entry order through a transactional, collision-safe position update. The database validates the complete entry-ID permutation and normalizes positions without changing issue links, unmatched gaps, roles, labels, notes or entry-scoped completion.
+
+**Validation target:** database tests for reorder persistence, invalid permutations, gap preservation and independent progress; widget test for drag reordering; formatter, analyzer, full Flutter tests and Android debug APK CI. This does not close the physical Android reader/catalogue validation gate or the remaining Milestone 4 event, ownership/download, issue-navigation, pull/wishlist and import/export work.
