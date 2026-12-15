@@ -49,10 +49,7 @@ void main() {
     await database.insertStoryArc(
       const StoryArc(id: 'arc-cosmic', title: 'Cosmic Saga'),
     );
-    await database.addIssueToStoryArc(
-      arcId: 'arc-cosmic',
-      issueId: 'spider-1',
-    );
+    await database.addIssueToStoryArc(arcId: 'arc-cosmic', issueId: 'spider-1');
 
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
