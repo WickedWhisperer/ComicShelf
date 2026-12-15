@@ -91,10 +91,7 @@ class CbzComicDocument implements ComicDocument {
     final requestTask = developer.TimelineTask()
       ..start(
         'ComicShelf.reader.page_request',
-        arguments: {
-          'pageIndex': '$pageIndex',
-          'priority': priority.name,
-        },
+        arguments: {'pageIndex': '$pageIndex', 'priority': priority.name},
       );
     final requestStarted = Stopwatch()..start();
     final request = _requestScheduler.run(
