@@ -272,7 +272,6 @@ void main() {
           'Favorites',
           'Reading',
         ]);
-
       },
     );
 
@@ -298,7 +297,6 @@ void main() {
           categories.map((category) => category.name).toSet(),
           names.toSet(),
         );
-
       },
     );
 
@@ -318,7 +316,6 @@ void main() {
           categories.map((category) => category.position),
           [0, 1, 2],
         );
-
       },
     );
   });
