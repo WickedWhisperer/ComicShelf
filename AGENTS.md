@@ -5707,3 +5707,10 @@ Schema v8 introduces user/catalogue reading orders independently from event memb
 ## 128. Milestone 4 reading-order progress and navigation
 
 Schema v9 adds completion state keyed by reading-order entry, not by catalogue issue. The same issue may appear in multiple curated orders with independent completion. Marking/resetting an order entry must never mutate `user_issue_state`, ownership, local reader page progress or event membership. Unmatched entries remain visible and cannot be marked complete; next-issue lookup skips unmatched and already-completed entries. Optional and alternate-path entries are included by default and may be excluded explicitly. Entry progress is removed only with its reading-order entry. Keep this slice local-first and persistence/domain-only; screens, pull lists, wishlists and provider sync are separate work.
+
+
+## 129. Milestone 4 reading-order presentation
+
+The first reading-order UI slice is developed on `feat/reading-order-ui`. Browse opens a dedicated Reading orders screen; users can create local orders, add linked catalogue issues or preserve unavailable issues as unmatched labelled entries, inspect role labels, and toggle completion for linked entries. The detail view shows the first eligible next entry and order-level completion progress. Completion must continue to use schema v9's entry-scoped API and must not mutate global issue read/ownership/page state.
+
+This is not the full Milestone 4 UI: manual drag reordering, event/story-arc screens and progress, ownership/download indicators, issue-to-reader navigation, personal pull/wishlist collections and list import/export remain follow-up work. Keep unmatched entries visible and non-completable. Physical Android verification remains separate from CI.
