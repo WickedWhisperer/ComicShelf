@@ -29,7 +29,7 @@ The complete authoritative product requirements, roadmap and agent instructions 
 ## Current status
 
 - The local-first CBZ/ZIP import, ComicInfo parsing, persistent library and paged/continuous reader are implemented.
-- Browse includes the local Western-comic catalogue, issue tracking, creator credits, metadata provenance and reading-order management. PR #41 adds manual reading-order reordering.
-- PR #42 develops local comic event screens and event-specific progress. Check its merge status before treating that workflow as available on `main`.
-- Updates and History remain staged destinations. Third-party source integrations, story-arc presentation, personal pull/wishlist lists, list import/export, backup and sync are not represented as completed features.
+- Browse includes the local Western-comic catalogue, issue tracking, creator credits, metadata provenance, reading orders, manual reading-order reordering and comic event progress (PRs #40–#42).
+- Story-arc browsing and membership-scoped progress are the next Milestone 4 slice, under active development on `feat/story-arc-progress`.
+- Updates and History remain staged destinations. Third-party source integrations, personal pull/wishlist lists, list import/export, backup and sync are not represented as completed features.
 - Physical Android verification of SAF providers, permissions/relinking, reader lifecycle, gestures, memory behavior and catalogue workflows remains a separate release gate.
