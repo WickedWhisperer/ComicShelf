@@ -67,10 +67,9 @@ void main() {
     await tester.tap(find.byType(Checkbox).first);
     await tester.pumpAndSettle();
 
-    expect(
-      await database.getCompletedComicEventIssueIds('event-secret'),
-      {'spider-1'},
-    );
+    expect(await database.getCompletedComicEventIssueIds('event-secret'), {
+      'spider-1',
+    });
     expect(
       (await database.getIssueTrackingLabels('spider-1'))['read'],
       'unread',
