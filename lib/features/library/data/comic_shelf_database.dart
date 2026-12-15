@@ -26,7 +26,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
@@ -137,6 +137,7 @@ class ComicShelfDatabase extends GeneratedDatabase {
       await _createMetadataCandidateTable();
       await _createEventTables();
       await _createReadingOrderTables();
+      await _createReadingOrderProgressTable();
     },
     onUpgrade: (migrator, from, to) async {
       if (from < 2) {
@@ -222,6 +223,9 @@ class ComicShelfDatabase extends GeneratedDatabase {
       }
       if (from < 8) {
         await _createReadingOrderTables();
+      }
+      if (from < 9) {
+        await _createReadingOrderProgressTable();
       }
     },
     beforeOpen: (details) async {
@@ -726,6 +730,142 @@ class ComicShelfDatabase extends GeneratedDatabase {
     );
     await customStatement(
       'CREATE INDEX reading_order_entry_issue ON reading_order_entry(issue_id)',
+    );
+  }
+
+  Future<void> _createReadingOrderProgressTable() async {
+    await customStatement('''
+      CREATE TABLE reading_order_entry_progress (
+        reading_order_entry_id TEXT PRIMARY KEY NOT NULL
+          REFERENCES reading_order_entry(id) ON DELETE CASCADE,
+        completed_at INTEGER NOT NULL
+      )
+    ''');
+  }
+
+  Future<void> setReadingOrderEntryCompleted({
+    required String readingOrderId,
+    required String entryId,
+    required bool completed,
+  }) async {
+    final rows = await customSelect(
+      '''SELECT issue_id FROM reading_order_entry
+      WHERE id = ? AND reading_order_id = ?''',
+      variables: [
+        Variable.withString(entryId),
+        Variable.withString(readingOrderId),
+      ],
+    ).get();
+
+    if (rows.isEmpty) {
+      throw ArgumentError.value(
+        entryId,
+        'entryId',
+        'Entry does not belong to this reading order.',
+      );
+    }
+    if (completed && rows.single.data['issue_id'] == null) {
+      throw ArgumentError.value(
+        entryId,
+        'entryId',
+        'An unmatched entry cannot be completed as read.',
+      );
+    }
+
+    if (completed) {
+      await customInsert(
+        '''INSERT INTO reading_order_entry_progress (
+          reading_order_entry_id, completed_at
+        ) VALUES (?, ?)
+        ON CONFLICT(reading_order_entry_id) DO UPDATE SET
+          completed_at = excluded.completed_at''',
+        variables: [
+          Variable.withString(entryId),
+          Variable.withInt(DateTime.now().millisecondsSinceEpoch),
+        ],
+      );
+    } else {
+      await customStatement(
+        'DELETE FROM reading_order_entry_progress WHERE reading_order_entry_id = ?',
+        [Variable.withString(entryId)],
+      );
+    }
+  }
+
+  Future<List<ReadingOrderEntryProgress>> getReadingOrderProgress(
+    String readingOrderId,
+  ) async {
+    final rows = await customSelect(
+      '''SELECT p.reading_order_entry_id, p.completed_at
+      FROM reading_order_entry_progress p
+      INNER JOIN reading_order_entry e
+        ON e.id = p.reading_order_entry_id
+      WHERE e.reading_order_id = ?
+      ORDER BY e.position, e.id''',
+      variables: [Variable.withString(readingOrderId)],
+    ).get();
+
+    return rows
+        .map(
+          (row) => ReadingOrderEntryProgress(
+            entryId: row.data['reading_order_entry_id'] as String,
+            completedAt: DateTime.fromMillisecondsSinceEpoch(
+              row.data['completed_at'] as int,
+            ),
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  Future<ReadingOrderEntry?> getNextReadingOrderEntry(
+    String readingOrderId, {
+    String? afterEntryId,
+    bool includeOptional = true,
+  }) async {
+    var afterPosition = -1;
+    if (afterEntryId != null) {
+      final current = await customSelect(
+        '''SELECT position FROM reading_order_entry
+        WHERE id = ? AND reading_order_id = ?''',
+        variables: [
+          Variable.withString(afterEntryId),
+          Variable.withString(readingOrderId),
+        ],
+      ).get();
+      if (current.isEmpty) return null;
+      afterPosition = current.single.data['position'] as int;
+    }
+
+    final rows = await customSelect(
+      '''SELECT e.id, e.reading_order_id, e.issue_id, e.position,
+        e.role, e.display_label, e.notes
+      FROM reading_order_entry e
+      LEFT JOIN reading_order_entry_progress p
+        ON p.reading_order_entry_id = e.id
+      WHERE e.reading_order_id = ?
+        AND e.position > ?
+        AND e.issue_id IS NOT NULL
+        AND p.reading_order_entry_id IS NULL
+        AND (? = 1 OR e.role NOT IN ('optional', 'alternatePath'))
+      ORDER BY e.position, e.id
+      LIMIT 1''',
+      variables: [
+        Variable.withString(readingOrderId),
+        Variable.withInt(afterPosition),
+        Variable.withInt(includeOptional ? 1 : 0),
+      ],
+    ).get();
+
+    if (rows.isEmpty) return null;
+    final row = rows.single.data;
+    return ReadingOrderEntry(
+      id: row['id'] as String,
+      readingOrderId: row['reading_order_id'] as String,
+      issueId: row['issue_id'] as String?,
+      position: row['position'] as int,
+      role: EventIssueRole.values.byName(row['role'] as String),
+      displayLabel: row['display_label'] as String,
+      notes: row['notes'] as String?,
     );
   }
 

@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
-    'upgrades schema v4 to v8 without replacing local comic records',
+    'upgrades schema v4 to v9 without replacing local comic records',
     () async {
       final directory = await Directory.systemTemp.createTemp(
         'comic-shelf-v4-',
@@ -31,7 +31,7 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.data['user_version'], 8);
+        expect(version.data['user_version'], 9);
 
         final candidates = await database
             .customSelect(
@@ -45,6 +45,12 @@ void main() {
             )
             .get();
         expect(readingOrders, hasLength(1));
+        final progressTable = await database
+            .customSelect(
+              "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'reading_order_entry_progress'",
+            )
+            .get();
+        expect(progressTable, hasLength(1));
 
         final local = await database
             .customSelect(

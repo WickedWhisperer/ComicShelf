@@ -167,3 +167,8 @@ The GCD adapter is a versioned payload mapper, not an assumption that GCD's curr
 ## Reading orders (schema v8)
 
 A reading order is a curated sequence, not a release chronology, event-membership list or user issue state. Schema v8 stores reading-order metadata (title, source name/version, attribution, source URL and update timestamps) separately from ordered entries. Entries have stable IDs, explicit positions, typed roles and a display-label snapshot. An entry may have no linked catalogue issue, allowing unavailable or not-yet-catalogued issues to remain visible without breaking sequence order. If a linked issue is deleted, the foreign key is set to null and the entry's label, role, notes and position remain. Reading-order membership does not mark issues read or owned.
+
+
+## Reading-order progress (schema v9)
+
+Reading-order completion is tracked per reading-order entry, not on the catalogue issue. A single issue can appear in multiple curated sequences with independent completion state. Completing or resetting an entry must not change `user_issue_state`, ownership, local-file progress or event membership. Unmatched entries remain visible and cannot be marked complete; next-issue navigation skips unmatched and already-completed entries. Optional and alternate-path entries are included by default and can be excluded explicitly by the caller. Entry progress is removed only when its reading-order entry is removed.
