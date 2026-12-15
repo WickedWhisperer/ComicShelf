@@ -114,10 +114,7 @@ class CbzComicDocument implements ComicDocument {
     required Set<int> preloadPageIndices,
   }) {
     if (_closed) return;
-    _retainedPageIndices = {
-      ...visiblePageIndices,
-      ...preloadPageIndices,
-    };
+    _retainedPageIndices = {...visiblePageIndices, ...preloadPageIndices};
     _requestScheduler.updateWindow(
       visiblePageIndices: visiblePageIndices,
       preloadPageIndices: preloadPageIndices,
@@ -154,3 +151,4 @@ class CbzComicDocument implements ComicDocument {
     }
   }
 }
+
