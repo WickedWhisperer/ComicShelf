@@ -254,66 +254,72 @@ void main() {
     test(
       'rejects case-insensitive duplicate names on create and rename',
       () async {
-      await database.createCategory('Favorites');
+        await database.createCategory('Favorites');
 
-      await expectLater(
-        database.createCategory(' favorites '),
-        throwsA(anything),
-      );
+        await expectLater(
+          database.createCategory(' favorites '),
+          throwsA(anything),
+        );
 
-      final readingId = await database.createCategory('Reading');
-      await expectLater(
-        database.renameCategory(readingId, 'FAVORITES'),
-        throwsA(anything),
-      );
+        final readingId = await database.createCategory('Reading');
+        await expectLater(
+          database.renameCategory(readingId, 'FAVORITES'),
+          throwsA(anything),
+        );
 
-      final categories = await database.getCategories();
-      expect(categories.map((category) => category.name), [
-        'Favorites',
-        'Reading',
-      ]);
-    });
+        final categories = await database.getCategories();
+        expect(categories.map((category) => category.name), [
+          'Favorites',
+          'Reading',
+        ]);
+
+      },
+    );
 
     test(
       'assigns unique contiguous positions for concurrent creates',
       () async {
-      final names = List.generate(20, (index) => 'Category $index');
+        final names = List.generate(20, (index) => 'Category $index');
 
-      final ids = await Future.wait(
-        names.map((name) => database.createCategory(name)),
-      );
+        final ids = await Future.wait(
+          names.map((name) => database.createCategory(name)),
+        );
 
-      final categories = await database.getCategories();
-      final positions = categories
-          .map((category) => category.position)
-          .toList();
+        final categories = await database.getCategories();
+        final positions = categories
+            .map((category) => category.position)
+            .toList();
 
-      expect(ids.toSet(), hasLength(names.length));
-      expect(categories, hasLength(names.length));
-      expect(positions.toSet(), hasLength(names.length));
-      expect(positions, List.generate(names.length, (index) => index));
-      expect(
-        categories.map((category) => category.name).toSet(),
-        names.toSet(),
-      );
-    });
+        expect(ids.toSet(), hasLength(names.length));
+        expect(categories, hasLength(names.length));
+        expect(positions.toSet(), hasLength(names.length));
+        expect(positions, List.generate(names.length, (index) => index));
+        expect(
+          categories.map((category) => category.name).toSet(),
+          names.toSet(),
+        );
+
+      },
+    );
 
     test(
       'preserves insertion order for sequential category creation',
       () async {
-      await database.createCategory('Reading');
-      await database.createCategory('Favorites');
-      await database.createCategory('Archived');
+        await database.createCategory('Reading');
+        await database.createCategory('Favorites');
+        await database.createCategory('Archived');
 
-      final categories = await database.getCategories();
-      expect(
-        categories.map((category) => category.name),
-        ['Reading', 'Favorites', 'Archived'],
-      );
-      expect(
-        categories.map((category) => category.position),
-        [0, 1, 2],
-      );
-    });
+        final categories = await database.getCategories();
+        expect(
+          categories.map((category) => category.name),
+          ['Reading', 'Favorites', 'Archived'],
+        );
+        expect(
+          categories.map((category) => category.position),
+          [0, 1, 2],
+        );
+
+      },
+    );
   });
 }
