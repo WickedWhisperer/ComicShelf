@@ -5726,3 +5726,16 @@ Reading-order entries can be manually reordered without changing their identity,
 Schema v10 adds completion state keyed by `(event_id, issue_id)` for an issue's membership in a specific comic event. It references the composite primary key of `comic_event_issue`, so removing an event membership removes only that membership's progress. Event completion is independent from global `user_issue_state`, ownership, reader page progress and reading-order entry completion. Validate membership before writing progress; do not allow progress for an issue that is not part of the event.
 
 The Browse event workflow creates local events, attaches catalogue issues across series, displays typed roles and shows global read/ownership state as separate information. The event checkbox updates only event-scoped progress. This is not a claim that all Milestone 4 work is complete: story-arc presentation/progress, missing-issue placeholders, event reordering, direct issue-to-reader navigation, download availability, pull/wishlist collections and validated list import/export remain follow-ups. Physical Android verification remains separate from CI.
+
+
+## 132. Milestone 4 story-arc progress
+
+Schema v11 adds `story_arc_issue_progress`, keyed by the issue's membership in a specific story arc and foreign-keyed to `story_arc_issue(arc_id, issue_id)` with cascade deletion. Validate membership before changing progress. A story-arc checkbox may update only this table: it must not change global `user_issue_state`, ownership, local reader page progress, comic-event progress or reading-order entry progress. Browse must expose story arcs as a local-first discovery/detail workflow, support cross-series issue membership, and display global read/ownership state separately from arc completion. CI and migration tests do not replace physical Android validation.
+
+
+## Execution status update — 15 December 2026 (after PR #42)
+
+- PR #42 is merged into `main` at `853c376273eaa3a91a341c25b2a412f4ba6adedb`. Browse now includes local comic-event list/detail and event-membership-scoped completion in schema v10.
+- PR #43 (`feat/story-arc-progress`) is the next draft slice: story-arc list/detail, cross-series issue membership, separate progress and schema v11 migration.
+- Keep story-arc progress independent from global read/ownership, reader page progress, event completion and reading-order entry completion.
+- Physical Android verification remains outstanding; install the merged `main` build on-device and record the manual reader/catalogue checks rather than treating CI as device verification.

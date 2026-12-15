@@ -97,3 +97,29 @@ class ComicEventIssueDisplay {
   final String ownershipStatus;
   final bool isCompleted;
 }
+
+class StoryArcIssueDisplay {
+  const StoryArcIssueDisplay({
+    required this.arcId,
+    required this.issueId,
+    required this.position,
+    required this.displayNumber,
+    required this.seriesTitle,
+    required this.readStatus,
+    required this.ownershipStatus,
+    required this.isCompleted,
+    this.issueTitle,
+    this.notes,
+  });
+
+  final String arcId;
+  final String issueId;
+  final int position;
+  final String displayNumber;
+  final String? issueTitle;
+  final String seriesTitle;
+  final String? notes;
+  final String readStatus;
+  final String ownershipStatus;
+  final bool isCompleted;
+}

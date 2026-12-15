@@ -56,12 +56,12 @@ void main() {
   }
 
   test(
-    'creates schema v10 and persists cross-series events and story arcs',
+    'creates schema v11 and persists cross-series events and story arcs',
     () async {
       final version = await database
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.data['user_version'], 10);
+      expect(version.data['user_version'], 11);
 
       await seedIssues();
       await database.insertStoryArc(
@@ -273,4 +273,94 @@ void main() {
       isEmpty,
     );
   });
+
+  test(
+    'story arc completion is independent from global issue read state',
+    () async {
+      await seedIssues();
+      await database.insertStoryArc(
+        const StoryArc(id: 'arc-progress', title: 'Progress Arc'),
+      );
+      await database.addIssueToStoryArc(
+        arcId: 'arc-progress',
+        issueId: 'spider-1',
+        position: 0,
+      );
+      await database.addIssueToStoryArc(
+        arcId: 'arc-progress',
+        issueId: 'fantastic-1',
+        position: 1,
+      );
+
+      await database.setIssueReadStatus('spider-1', IssueReadingStatus.unread);
+      await database.setStoryArcIssueCompleted(
+        arcId: 'arc-progress',
+        issueId: 'spider-1',
+        completed: true,
+      );
+
+      expect(await database.getCompletedStoryArcIssueIds('arc-progress'), {
+        'spider-1',
+      });
+      expect(
+        (await database.getIssueTrackingLabels('spider-1'))['read'],
+        'unread',
+      );
+
+      final displays = await database.getStoryArcIssueDisplays('arc-progress');
+      expect(displays, hasLength(2));
+      expect(displays.first.seriesTitle, 'Amazing Spider-Man');
+      expect(displays.first.displayNumber, '1');
+      expect(displays.first.isCompleted, isTrue);
+      expect(displays.last.isCompleted, isFalse);
+      expect(displays.first.ownershipStatus, 'notOwned');
+
+      await database.setStoryArcIssueCompleted(
+        arcId: 'arc-progress',
+        issueId: 'spider-1',
+        completed: false,
+      );
+      expect(
+        await database.getCompletedStoryArcIssueIds('arc-progress'),
+        isEmpty,
+      );
+
+      await expectLater(
+        database.setStoryArcIssueCompleted(
+          arcId: 'arc-progress',
+          issueId: 'spider-2',
+          completed: true,
+        ),
+        throwsArgumentError,
+      );
+    },
+  );
+
+  test(
+    'story arc progress cascades when an arc membership is removed',
+    () async {
+      await seedIssues();
+      await database.insertStoryArc(
+        const StoryArc(id: 'arc-cascade', title: 'Cascade Arc'),
+      );
+      await database.addIssueToStoryArc(
+        arcId: 'arc-cascade',
+        issueId: 'spider-1',
+      );
+      await database.setStoryArcIssueCompleted(
+        arcId: 'arc-cascade',
+        issueId: 'spider-1',
+        completed: true,
+      );
+
+      await database.customStatement(
+        "DELETE FROM story_arc_issue WHERE arc_id = 'arc-cascade' AND issue_id = 'spider-1'",
+      );
+
+      expect(
+        await database.getCompletedStoryArcIssueIds('arc-cascade'),
+        isEmpty,
+      );
+    },
+  );
 }

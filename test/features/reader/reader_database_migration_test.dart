@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('reader bookmark schema migrations', () {
-    test('upgrades a full historical schema v1 fixture through v10', () async {
+    test('upgrades a full historical schema v1 fixture through v11', () async {
       final directory = await Directory.systemTemp.createTemp(
         'comic-shelf-schema-v1-',
       );
@@ -79,7 +79,7 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.data['user_version'], 10);
+        expect(version.data['user_version'], 11);
 
         final comic = await database
             .customSelect(
@@ -123,6 +123,7 @@ void main() {
           'reading_order_entry',
           'reading_order_entry_progress',
           'comic_event_issue_progress',
+          'story_arc_issue_progress',
         };
         final tables = await database
             .customSelect("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -135,7 +136,7 @@ void main() {
       }
     });
 
-    test('upgrades a schema v2 database through v10', () async {
+    test('upgrades a schema v2 database through v11', () async {
       final directory = await Directory.systemTemp.createTemp(
         'comic-shelf-schema-v2-',
       );
@@ -166,7 +167,7 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.data['user_version'], 10);
+        expect(version.data['user_version'], 11);
 
         await database.addReaderBookmark(
           id: 'bookmark-1',
@@ -240,6 +241,56 @@ void main() {
           label: 'Resume point',
         );
         expect(await database.getReaderBookmarks('comic-1'), hasLength(1));
+      } finally {
+        await database.close();
+        await directory.delete(recursive: true);
+      }
+    });
+
+    test('upgrades schema v10 and creates story arc progress', () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'comic-shelf-schema-v10-',
+      );
+      final database = ComicShelfDatabase(
+        NativeDatabase(
+          File('${directory.path}/comic-shelf.sqlite'),
+          setup: (database) {
+            database.execute('''
+              CREATE TABLE story_arc_issue (
+                arc_id TEXT NOT NULL,
+                issue_id TEXT NOT NULL,
+                position INTEGER NOT NULL,
+                notes TEXT,
+                PRIMARY KEY(arc_id, issue_id)
+              )
+            ''');
+            database.execute(
+              "INSERT INTO story_arc_issue VALUES ('arc-1', 'issue-1', 0, NULL)",
+            );
+            database.execute('PRAGMA user_version = 10');
+          },
+        ),
+      );
+
+      try {
+        final version = await database
+            .customSelect('PRAGMA user_version')
+            .getSingle();
+        expect(version.data['user_version'], 11);
+
+        await database.setStoryArcIssueCompleted(
+          arcId: 'arc-1',
+          issueId: 'issue-1',
+          completed: true,
+        );
+        expect(await database.getCompletedStoryArcIssueIds('arc-1'), {
+          'issue-1',
+        });
+
+        await database.customStatement(
+          "DELETE FROM story_arc_issue WHERE arc_id = 'arc-1' AND issue_id = 'issue-1'",
+        );
+        expect(await database.getCompletedStoryArcIssueIds('arc-1'), isEmpty);
       } finally {
         await database.close();
         await directory.delete(recursive: true);
