@@ -2,34 +2,34 @@
 
 The master project specification's milestone order is binding. Each PR should deliver a coherent, testable vertical slice and avoid unrelated refactors. The commit lists below are the intended commit sequence for upcoming PRs; keep commits conventional and independently understandable.
 
-## Current milestone status — 14 December 2026
+## Current milestone status — 14 December 2026 (updated after PR #30 merge)
 
 This status block supersedes older planning labels below where implementation state has since changed. A feature is not considered device-verified merely because CI is green.
 
 | Milestone | Current status | Remaining gate / next work |
 |---|---|---|
 | 0 — Repository foundation | **Complete** | Continue routine CI/toolchain maintenance. |
-| 1 — Local CBZ library and reader | **Implemented; device verification outstanding** | Test SAF grants/relinking, real archives, process recreation and reading on Android hardware. |
-| 2 — Reader polish and file interoperability | **Active; not complete** | Current reader has single/continuous/spread modes, bookmarks and controls, but user testing reports toolbar overflow and choppy page turns. The active reader follow-up compacts controls, keeps one CBZ archive worker alive per reader session, bounds decode work, deduplicates in-flight page requests and reduces unnecessary preloading. The comparison and follow-up profiling plan are in [the reader performance audit](research/READER_PERFORMANCE_AUDIT.md). Profile on physical Android before claiming smoothness. PDF/CBR remain gated by adapter and device validation. |
+| 1 — Local CBZ library and reader | **Implemented; device verification outstanding** | Test SAF grants/relinking, real archives, process recreation and reading on Android hardware. PR #30 adds ordered progress writes and failed-open cleanup; exercise those paths on-device. |
+| 2 — Reader polish and file interoperability | **Active; not complete** | PR #27 compacted reader controls and improved the CBZ worker/request pipeline. PR #30 hardened progress persistence and document cleanup. PR #31 proposes a grouped settings sheet (open draft; not yet merged). Remaining: visible-page request priority/cancellation, timing instrumentation, physical-device profiling, and PDF/CBR adapter/device validation. Do not claim smoothness without measured Android results. |
 | 3 — Comic catalogue and issue tracking | **Local-first implementation present** | Physical Android verification remains; live GCD transport is deferred to Milestone 6 and must retain provenance/licensing safeguards. |
 | 4 — Reading orders, events and personal lists | **Not started** | Begin only after the local reader/catalogue foundations are stable. |
 | 5 — Browse and source engine | **Research completed; implementation not started** | Build the comic-native source contract, OPDS and constrained declarative providers. Keiyoushi source findings prioritize XOXO, BatCave and Read Comics Online for adapter investigation; ReadAllComics is held as retired/unverified. Do not treat source-tree presence as live uptime. |
 | 6 — External catalogue and remote libraries | **Deferred** | Harden GCD only after API/licensing validation; optional Metron/Open Library/Komga/Kavita integrations remain independent. |
-| 7 — Sync, accounts and backup | **Partially implemented on feature branches; not promoted to main** | PR #20 export was merged into its feature parent branch, not main. PR #21 is stacked on PR #20's head branch; PRs #22 → #23 depend in sequence, and PR #25 depends on #23. All reported CI runs are green, but real-device SAF and restore/lifecycle checks remain before merge. |
+| 7 — Sync, accounts and backup | **Implemented only on a stacked feature branch; absent from main** | PRs #20–#23 and #25 were merged into their parent feature branches, not into main. PR #24 was closed unmerged. The current main tree contains no ComicVault/sync implementation. Promote the complete dependency stack only after reviewing its final combined diff and completing physical SAF/restore validation. |
 | 8 — Advanced features and polish | **Deferred** | No social/statistics expansion ahead of reader, source and core reliability. |
 
-### Open pull-request review order
+### Recent PR status and branch promotion
 
-- **PR #26 — Library loading/dialog lifecycle:** independent of the backup stack; CI format, analyze, tests and Android debug build all pass on head `40047d7`. The widget regression test reproduces and closes the reported dialog lifecycle failure and verifies the imported comic renders. Ready for human review; keep it focused and do not fold reader work into it.
-- **PR #21 — ComicVault validation:** based on PR #20's head branch (`feat/comicvault-backup-export`); PR #20 itself merged into `feat/sync-account-link-enforcement`, not `main`. Keep the stack intact until its parent feature branch is promoted/reviewed; CI green.
-- **PR #22 — ComicVault preview:** depends on PR #21; CI green. Do not merge ahead of #21.
-- **PR #23 — ComicVault transactional restore:** depends on PR #22; CI green. Do not merge ahead of #22.
-- **PR #25 — Reader-session history:** depends on PR #23; CI green. Physical Android lifecycle verification is still required.
-- **PR #27 — Reader performance/UI:** separate Milestone 2 work; do not mix it into PR #26 or the backup/restore stack.
+- **PR #26 — Library loading/dialog lifecycle:** merged into main (merge commit 482aa5c1a99d7b94abb1c6abb14db64c25563478).
+- **PR #27 — Reader performance/UI:** merged into main (merge commit 1c1d2bd10ff4f7ea357c0a9cbb350fc44afa3982).
+- **PR #30 — Reader progress ordering, failed-open cleanup and detailed roadmap:** merged into main (merge commit 859ae1851244fd9ebba6dcfd92188c85c57cb321).
+- **PRs #20–#23 and #25:** closed as merged into successive parent feature branches, but that stack has not been promoted to main; do not describe its features as shipped.
+- **PR #24:** closed without merge. Its diagnostic changes must not be assumed to exist on main.
+- **PR #28:** merged into main; it added contribution/PR workflow conventions. **PR #29** was superseded and closed unmerged.
+- At this status refresh, PR #31 is the only open PR. Re-query before acting; this is not a permanent status.
 
-PRs #21, #22, #23 and #25 remain drafts in the GitHub snapshot. Their green automation is not a substitute for physical Android validation. PR #20 is merged only within the feature-branch stack and is not part of main yet. Keep the dependency order intact and avoid merging a child branch before its parent.
+The PR merge state and the target branch both matter: merged into a feature parent is not the same as present on main. Verify the current main tree before promoting any stacked work.
 
----
 
 ## PR 1 — Foundation and app shell
 

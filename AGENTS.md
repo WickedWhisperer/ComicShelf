@@ -5639,3 +5639,10 @@ The queue tests are automated coverage of the ordering primitive. The full Flutt
 
 The implementation-ready milestone plan, work packages, acceptance criteria, cross-cutting definition of done and release gates are maintained in [docs/ROADMAP.md](docs/ROADMAP.md). Treat it as the execution companion to Part IX. The roadmap is planned scope, not a claim that listed features are implemented; re-audit the active branch before starting each milestone.
 
+
+
+## 122. Grouped reader settings surface
+
+The Milestone 2 reader follow-up replaces the long reader-settings popup menu with a scrollable bottom sheet. The settings are grouped into reading mode, direction, spread layout, page appearance, background and image fit. The sheet returns typed actions to the existing reader handler; state changes and persistence remain owned by the reader screen.
+
+The change is a control-layout improvement only. It does not establish page-turn performance or Mihon/Komikku parity. Verify compact-height phones, landscape, gesture navigation and display cutouts on physical Android hardware. Keep visible-page priority/cancellation and timing instrumentation as separate follow-up work packages.
