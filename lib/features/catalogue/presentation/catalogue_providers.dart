@@ -34,7 +34,6 @@ final comicEventIssuesProvider =
       return database.getComicEventIssueDisplays(eventId);
     });
 
-
 final storyArcsProvider = FutureProvider.family<List<StoryArc>, String>((
   ref,
   query,
