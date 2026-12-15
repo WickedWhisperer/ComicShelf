@@ -86,7 +86,10 @@ void main() {
       visiblePageIndices: {3},
       preloadPageIndices: {2, 4},
     );
-    await expectLater(obsolete, throwsA(isA<PageRequestCancelledException>()));
+    await expectLater(
+      obsolete,
+      throwsA(isA<PageRequestCancelledException>()),
+    );
 
     release.complete();
     expect(await Future.wait([active, retained]), [0, 3]);
