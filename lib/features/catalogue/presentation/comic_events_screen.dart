@@ -246,6 +246,8 @@ class _ComicEventDetailScreenState
       return;
     }
 
+    final existingEntries = await database.getIssuesForComicEvent(widget.event.id);
+    final existingIssueIds = existingEntries.map((entry) => entry.issueId).toSet();
     var selectedSeriesId = series.first.id;
     String? selectedIssueId;
     var role = EventIssueRole.main;
@@ -297,13 +299,19 @@ class _ComicEventDetailScreenState
                             child: LinearProgressIndicator(),
                           );
                         }
-                        if (snapshot.hasError ||
-                            snapshot.data?.isEmpty != false) {
+                        if (snapshot.hasError) {
                           return const ListTile(
-                            title: Text('This series has no issues yet.'),
+                            title: Text('Could not load this series.'),
                           );
                         }
-                        final issues = snapshot.data!;
+                        final issues = (snapshot.data ?? const <ComicIssue>[])
+                            .where((issue) => !existingIssueIds.contains(issue.id))
+                            .toList();
+                        if (issues.isEmpty) {
+                          return const ListTile(
+                            title: Text('No unadded issues in this series.'),
+                          );
+                        }
                         return DropdownButtonFormField<String>(
                           initialValue: selectedIssueId,
                           isExpanded: true,
@@ -368,11 +376,10 @@ class _ComicEventDetailScreenState
     );
 
     if (saved == true && selectedIssueId != null) {
-      final existing = await database.getIssuesForComicEvent(widget.event.id);
       await database.addIssueToComicEvent(
         eventId: widget.event.id,
         issueId: selectedIssueId!,
-        position: existing.length,
+        position: existingEntries.length,
         role: role,
         notes: notes.text.trim().isEmpty ? null : notes.text.trim(),
       );
