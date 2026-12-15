@@ -236,7 +236,7 @@ class _ReadingOrderDetailScreenState
                     ),
                     if (seriesForSelection != null)
                       FutureBuilder<List<ComicIssue>>(
-                        future: database.getIssuesForSeries(selectedSeries.id),
+                        future: database.getIssuesForSeries(seriesForSelection.id),
                         builder: (context, snapshot) {
                           if (snapshot.connectionState !=
                               ConnectionState.done) {
