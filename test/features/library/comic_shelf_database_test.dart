@@ -273,6 +273,42 @@ void main() {
     },
   );
 
+  test('library comic DAO preserves filtering and row mapping', () async {
+    final candidate = ComicImportCandidate(
+      id: 'comic-dao',
+      sourceUri: 'content://provider/document/comic-dao',
+      fileName: 'silver-surfer-01.cbz',
+      fileSize: 2048,
+      importedAt: DateTime.utc(2026, 12, 15),
+      sha256: 'comic-dao-hash',
+      coverPath: '/private/covers/comic-dao.jpg',
+      metadata: const ComicInfoMetadata(
+        fields: {
+          'Series': 'Silver Surfer',
+          'Number': '1',
+          'Publisher': 'Marvel',
+        },
+        pages: [],
+        rawXml: '<ComicInfo />',
+      ),
+      pages: const [],
+    );
+    await database.insertImportedComic(candidate);
+
+    final dao = database.libraryComicDao;
+    final results = await dao.getLibrary(
+      query: const LibraryQuery(search: 'silver surfer'),
+    );
+    final comic = await dao.getComicById(candidate.id);
+
+    expect(results.map((item) => item.id), [candidate.id]);
+    expect(comic, isNotNull);
+    expect(comic!.displayTitle, 'Silver Surfer #1');
+    expect(comic.publisher, 'Marvel');
+    expect(comic.coverPath, candidate.coverPath);
+    expect(await dao.getComicById('missing'), isNull);
+  });
+
   group('category integrity', () {
     test(
       'rejects case-insensitive duplicate names on create and rename',
