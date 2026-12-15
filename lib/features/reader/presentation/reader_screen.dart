@@ -171,6 +171,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         _opening = false;
       });
       documentAdopted = true;
+      _updatePageRequestWindow();
       unawaited(_saveReaderPreferences());
 
       if (mode == ReaderPresentationMode.continuousVertical) {
@@ -311,6 +312,48 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     if (selected != null && mounted) _goToPage(selected.pageIndex);
   }
 
+  Set<int> get _currentVisiblePageIndices {
+    final session = _session;
+    if (session == null) return const {};
+    if (_presentationMode == ReaderPresentationMode.continuousVertical) {
+      return {session.currentPageIndex};
+    }
+    final groups = _pageGroups;
+    final groupIndex = readerPageGroupIndexForPage(
+      groups,
+      session.currentPageIndex,
+    );
+    if (groupIndex < 0) return {session.currentPageIndex};
+    return groups[groupIndex].pageIndices.toSet();
+  }
+
+  Set<int> get _currentPreloadPageIndices {
+    final document = _document;
+    if (document == null) return const {};
+    final visible = _currentVisiblePageIndices;
+    final preload = <int>{};
+    for (final pageIndex in visible) {
+      if (pageIndex > 0) preload.add(pageIndex - 1);
+      if (pageIndex + 1 < document.pageCount) preload.add(pageIndex + 1);
+    }
+    preload.removeAll(visible);
+    return preload;
+  }
+
+  Set<int> get _currentRequestWindowPageIndices => {
+    ..._currentVisiblePageIndices,
+    ..._currentPreloadPageIndices,
+  };
+
+  void _updatePageRequestWindow() {
+    final document = _document;
+    if (document == null || _session == null) return;
+    document.updatePageRequestWindow(
+      visiblePageIndices: _currentVisiblePageIndices,
+      preloadPageIndices: _currentPreloadPageIndices,
+    );
+  }
+
   void _scheduleProgressSave() {
     _progressTimer?.cancel();
     _progressTimer = Timer(const Duration(milliseconds: 500), _saveProgress);
@@ -354,6 +397,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     final session = _session;
     if (session == null) return;
     session.goTo(index);
+    _updatePageRequestWindow();
     if (_presentationMode == ReaderPresentationMode.continuousVertical) {
       if (_verticalController.hasClients) {
         final height = _verticalController.position.viewportDimension;
@@ -414,6 +458,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     final page = (position.pixels / position.viewportDimension).round();
     if (page != session.currentPageIndex) {
       session.goTo(page);
+      _updatePageRequestWindow();
       _scheduleProgressSave();
       if (mounted) setState(() {});
     }
@@ -446,6 +491,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         );
       }
     });
+    _updatePageRequestWindow();
     if (mode == ReaderPresentationMode.continuousVertical) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_verticalController.hasClients) {
@@ -475,6 +521,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       );
     }
     setState(() {});
+    _updatePageRequestWindow();
   }
 
   Future<void> _showReaderSettings() async {
@@ -712,6 +759,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                               : _boxFit(session.fitMode),
                           quarterTurns: _rotationQuarterTurns,
                           backgroundColor: _backgroundColor,
+                          requestPriority:
+                              _currentVisiblePageIndices.contains(index)
+                              ? PageRequestPriority.visible
+                              : PageRequestPriority.preload,
+                          requestAllowed: _currentRequestWindowPageIndices
+                              .contains(index),
                         ),
                       )
                     : PageView.builder(
@@ -727,6 +780,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                           );
                           _scheduleProgressSave();
                           setState(() {});
+                          _updatePageRequestWindow();
                         },
                         itemBuilder: (context, groupIndex) {
                           final group = _pageGroups[groupIndex];
@@ -743,6 +797,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                   : _boxFit(session.fitMode),
                               quarterTurns: _rotationQuarterTurns,
                               backgroundColor: _backgroundColor,
+                              requestPriority:
+                                  _currentVisiblePageIndices.contains(index)
+                                  ? PageRequestPriority.visible
+                                  : PageRequestPriority.preload,
+                              requestAllowed: _currentRequestWindowPageIndices
+                                  .contains(index),
                             );
                           }
                           final indices =
@@ -766,6 +826,15 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                         : _boxFit(session.fitMode),
                                     quarterTurns: _rotationQuarterTurns,
                                     backgroundColor: _backgroundColor,
+                                    requestPriority:
+                                        _currentVisiblePageIndices.contains(
+                                          index,
+                                        )
+                                        ? PageRequestPriority.visible
+                                        : PageRequestPriority.preload,
+                                    requestAllowed:
+                                        _currentRequestWindowPageIndices
+                                            .contains(index),
                                   ),
                                 ),
                             ],
@@ -897,6 +966,8 @@ class _ReaderPage extends StatefulWidget {
     required this.fit,
     required this.quarterTurns,
     required this.backgroundColor,
+    required this.requestPriority,
+    required this.requestAllowed,
   });
   final ComicDocument document;
   final int pageIndex;
@@ -905,17 +976,26 @@ class _ReaderPage extends StatefulWidget {
   final BoxFit fit;
   final int quarterTurns;
   final Color backgroundColor;
+  final PageRequestPriority requestPriority;
+  final bool requestAllowed;
   @override
   State<_ReaderPage> createState() => _ReaderPageState();
 }
 
 class _ReaderPageState extends State<_ReaderPage> {
   late Future<Uint8List> _page;
-  Future<Uint8List> _load() => widget.document.loadPageImage(
-    widget.pageIndex,
-    targetWidth: widget.targetWidth,
-    targetHeight: widget.targetHeight,
-  );
+  Future<Uint8List> _load() {
+    if (!widget.requestAllowed) {
+      return Future<Uint8List>.error(const PageRequestCancelledException());
+    }
+    return widget.document.loadPageImage(
+      widget.pageIndex,
+      targetWidth: widget.targetWidth,
+      targetHeight: widget.targetHeight,
+      priority: widget.requestPriority,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -928,7 +1008,9 @@ class _ReaderPageState extends State<_ReaderPage> {
     if (oldWidget.document != widget.document ||
         oldWidget.pageIndex != widget.pageIndex ||
         oldWidget.targetWidth != widget.targetWidth ||
-        oldWidget.targetHeight != widget.targetHeight) {
+        oldWidget.targetHeight != widget.targetHeight ||
+        oldWidget.requestPriority != widget.requestPriority ||
+        oldWidget.requestAllowed != widget.requestAllowed) {
       _page = _load();
     }
   }
@@ -937,6 +1019,11 @@ class _ReaderPageState extends State<_ReaderPage> {
   Widget build(BuildContext context) => FutureBuilder<Uint8List>(
     future: _page,
     builder: (context, snapshot) {
+      if (snapshot.error is PageRequestCancelledException) {
+        return const Center(
+          child: CircularProgressIndicator(color: Colors.white),
+        );
+      }
       if (snapshot.hasError) {
         return Center(
           child: Column(
