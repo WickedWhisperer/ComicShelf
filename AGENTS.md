@@ -5756,3 +5756,8 @@ Category create and rename now check case-insensitive name collisions inside the
 ## 135. Feature-scoped database accessors (15 December 2026)
 
 The first database API extraction moves library-category SQL and transaction logic into LibraryCategoryDao, a Drift DatabaseAccessor attached to the single ComicShelfDatabase owner. The database continues to own the connection, schema and migrations. Existing database category methods remain thin forwarding methods during the transition so current callers can migrate incrementally without duplicating SQL or changing persistence semantics. Future feature slices should follow the same boundary: feature-owned accessors/repositories, one database owner, and tests at both the accessor contract and relevant user journey.
+
+
+## 136. Feature-scoped local comic queries (15 December 2026)
+
+The next database-boundary slice moves local library filtering, sorting, comic lookup and row mapping into LibraryComicDao, another Drift DatabaseAccessor attached to the single ComicShelfDatabase owner. Existing getLibrary and getComicById database methods remain forwarding methods so current presentation and application code retains its contract. Keep query semantics, parameter binding and deterministic secondary ordering unchanged. Add pagination as a separate, explicitly tested extension rather than silently changing the existing all-results query contract.

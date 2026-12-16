@@ -301,3 +301,11 @@ The Mihon/Komikku research informs boundaries and operational lessons; it does n
 - The next P1 architecture slice begins extracting feature-scoped persistence APIs without creating multiple database owners. The first slice isolates library-category SQL/transactions in a Drift accessor while retaining forwarding methods for incremental migration.
 - Keep the broader P1 work in view: move widget orchestration into feature application layers, add paginated library queries and query-plan review, fake-storage import/document tests, and migration rollback/foreign-key integrity coverage.
 - Reader/SAF profiling and physical Android validation remain separate gates. Do not interpret CI success as device verification, and do not begin source/provider work before the local-first core gates are addressed.
+
+
+## Execution status update — 15 December 2026 (library query boundary)
+
+- PR #45 is merged into main; LibraryCategoryDao now owns category SQL and category-assignment transactions while ComicShelfDatabase remains the sole connection/schema/migration owner.
+- The next P1 slice extracts local library filtering, sorting, comic lookup and row mapping into LibraryComicDao. Existing database methods remain compatibility forwarders; query behavior and ordering must remain unchanged.
+- Follow this extraction with a separate paginated query contract and query-plan review, then move widget orchestration into feature application/repository layers. Fake-storage import/document tests and migration rollback/foreign-key integrity coverage remain outstanding.
+- Physical Android verification of SAF, reader lifecycle, category interactions and library behavior remains a separate gate from CI.
